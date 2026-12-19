@@ -1,0 +1,71 @@
+/* ============================================
+   ACCURANT - V23.CSS  (Satu Dunia)
+   Semua halaman = tempat di satu ibu kota (gambar 21:9 di assets/, assets/dunia/).
+   1. Latar halaman yang dulu kosong
+   2. Tombol & bar mengikuti warna tempat (--pl = warna aksen tempat, --pk = warna gelap panel)
+   Dimuat PALING AKHIR.
+   ============================================ */
+
+/* ---------- 1. Latar baru ---------- */
+:root { --arena-image: url("../assets/dunia/arena-tempur.jpg"); }
+.bg-arena::before { opacity: 0; } /* lingkaran rune buatan tidak perlu: lantai arena sudah ada di gambar */
+#arena-bg-canvas { display: none; } /* latar kastil buatan (arenaFx.js) diganti gambar Benteng Arena */
+body[data-scene="battle"] .bg-arena { background: #07050d url("../assets/dunia/arena-tempur.jpg") center / cover no-repeat !important; filter: brightness(0.72); }
+
+body[data-screen="selection-screen"] .bg-page { opacity: 1; background-image: url("../assets/dunia/pilih-tim.jpg"); filter: brightness(0.62); transform: none; }
+body[data-screen="settings-screen"] .bg-page { opacity: 1; background-image: url("../assets/dunia/pengaturan.jpg"); filter: brightness(0.6); transform: none; }
+body[data-screen="data-screen"] .bg-page,
+body[data-screen="daftar-screen"] .bg-page { opacity: 1; background-image: url("../assets/dunia/daftar-karakter.jpg"); filter: brightness(0.6); transform: none; }
+body[data-screen="baca-screen"] .bg-page { opacity: 1; background-image: url("../assets/dunia/baca.jpg"); filter: brightness(0.55); transform: none; }
+body[data-screen="selection-screen"] .bg-still,
+body[data-screen="settings-screen"] .bg-still,
+body[data-screen="data-screen"] .bg-still,
+body[data-screen="daftar-screen"] .bg-still,
+body[data-screen="baca-screen"] .bg-still { opacity: 0; }
+
+/* Catatan: pojok meja kamar, sedikit lebih terang dari sebelumnya */
+.ct-bg { filter: blur(1px) brightness(0.45); background-position: 35% 60%; }
+
+/* Menang / Kalah: gambar memenuhi layar di belakang kotak hasil */
+.result-screen:has(.result-win) {
+  background: linear-gradient(180deg, rgba(4, 6, 12, 0.25), rgba(4, 6, 12, 0.6)), url("../assets/dunia/menang.jpg") center / cover no-repeat;
+}
+.result-screen:has(.result-lose) {
+  background: linear-gradient(180deg, rgba(4, 6, 12, 0.3), rgba(4, 6, 12, 0.65)), url("../assets/dunia/kalah.jpg") center / cover no-repeat;
+}
+.result-modal { background: rgba(10, 12, 20, 0.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+
+/* ---------- 2. Warna tiap tempat ----------
+   Diambil dari gambarnya: batu abu-biru + satu cahaya khas tempat itu. */
+body { --pl: 232, 200, 116; --pk: 8, 10, 18; }                                   /* bawaan: emas lilin */
+body[data-scene="home"] { --pl: 236, 178, 96; --pk: 10, 12, 20; }                 /* Beranda: anglo teras */
+body[data-screen="kamar-screen"], body[data-screen="catatan-screen"] { --pl: 240, 170, 90; --pk: 22, 12, 10; } /* perapian + tirai merah */
+body[data-screen="shop-screen"] { --pl: 226, 180, 110; --pk: 20, 14, 8; }         /* aula pasar: kayu & lentera */
+body[data-screen="shop-screen"][data-shopview="artifact"] { --pl: 186, 140, 255; --pk: 14, 10, 24; } /* kristal ungu */
+body[data-screen="museum-screen"] { --pl: 214, 120, 110; --pk: 18, 8, 10; }       /* karpet merah museum */
+body[data-screen="akademi-screen"], body[data-screen="belajar-screen"], body[data-screen="baca-screen"],
+body[data-screen="misi-screen"] { --pl: 150, 206, 190; --pk: 8, 14, 18; }        /* tembaga hijau katedral */
+body[data-screen="pelatihan-screen"], body[data-screen="peralatan-screen"], body[data-screen="berlatih-screen"],
+body.v20-train { --pl: 190, 160, 255; --pk: 12, 10, 24; }                          /* lingkaran sihir ungu */
+body[data-screen="arena-menu-screen"], body[data-screen="selection-screen"],
+body[data-scene="battle"]:not(.v20-train) { --pl: 222, 110, 96; --pk: 18, 8, 8; } /* panji merah benteng arena */
+body[data-screen="pergi-screen"], body[data-screen="petualang-screen"] { --pl: 228, 186, 120; --pk: 12, 12, 14; } /* obor gerbang */
+body[data-screen="settings-screen"] { --pl: 214, 176, 100; --pk: 16, 12, 8; }    /* kuningan jam */
+body[data-screen="data-screen"], body[data-screen="daftar-screen"] { --pl: 222, 186, 110; --pk: 10, 14, 26; } /* bingkai emas + karpet biru */
+
+/* tombol kembali, tombol di atas gambar, judul tempat */
+.back-btn, .v20-back, .mu-back {
+  background: rgba(var(--pk), 0.62) !important; border-color: rgba(var(--pl), 0.6) !important; color: #fff3da !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0 8px rgba(var(--pl), 0.12) !important;
+}
+.ak-hot .ak-label, .hot-label, .ak-title {
+  background: rgba(var(--pk), 0.68) !important; border-color: rgba(var(--pl), 0.7) !important; color: #fff3da !important;
+  box-shadow: 0 0 10px rgba(var(--pl), 0.28), 0 2px 6px rgba(0, 0, 0, 0.5) !important;
+}
+.ak-hot .ak-arrow { color: rgb(var(--pl)) !important; text-shadow: 0 0 6px rgba(var(--pl), 0.8); }
+.pl-btn, .pl-gear, .home-menu-btn, .result-btn {
+  border-color: rgba(var(--pl), 0.65) !important;
+  box-shadow: 0 0 10px rgba(var(--pl), 0.22), 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+}
+.v20-topbar { background: linear-gradient(180deg, rgba(var(--pk), 0.7), rgba(var(--pk), 0)); }
+.v20-toast { border-color: rgba(var(--pl), 0.6) !important; background: rgba(var(--pk), 0.85) !important; }

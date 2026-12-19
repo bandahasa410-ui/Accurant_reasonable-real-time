@@ -1,0 +1,572 @@
+import * as THREE from "three";
+import * as L from "./lib.js";
+import { buildHero } from "./hero.js";
+import { buildWorld } from "./world.js";
+import { buildLatih } from "./latih.js";
+import { buildTutor } from "./tutor.js";
+import { buildBenteng } from "./benteng.js";
+
+const Q = new URLSearchParams(location.search);
+const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+const low = isTouch || Q.has("low");
+// ?embed: dibuka dari dalam game (iframe). Tombol Keluar / Esc kembali ke layar game.
+const EMBED = Q.has("embed") && window.parent !== window;
+if (EMBED) document.body.classList.add("embed");
+function tellGame(type) { if (EMBED) { try { window.parent.postMessage({ type }, "*"); } catch (_) { } } }
+
+// kabut eksponensial biasa (bukan kuadrat): katedral & kota memudar pelan, tebing dan gunung tetap samar terlihat
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )", "exp( - fogDensity * vFogDepth )");
+
+const LEVELS = {
+  latih: { name: "Arena Pelatihan", build: buildLatih },
+  tutor: { name: "Arena Tutorial", build: buildTutor },
+  benteng: { name: "Benteng Arena", build: buildBenteng },
+};
+
+/* ---------- renderer & scene ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: Q.has("shot") });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1.5 : 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.getElementById("stage").appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const HAZE = 0x5d6473;                 // sama dengan warna cakrawala langit
+scene.background = new THREE.Color(HAZE);
+scene.fog = new THREE.FogExp2(HAZE, 0.0021);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.15, 2600);
+
+/* ---------- cahaya: langit mendung + matahari redup ---------- */
+const hemi = new THREE.HemisphereLight(0xa3acc0, 0x45392e, 1.55);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xc4cde0, 1.15);
+sun.position.set(-14, 32, 18);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+{ const c = sun.shadow.camera; c.left = -24; c.right = 24; c.top = 24; c.bottom = -24; c.near = 1; c.far = 95; }
+sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+/* ---------- dunia terbuka (dibangun sekali, dipindah sesuai arena) ---------- */
+const world = buildWorld();
+scene.add(world.group);
+scene.add(world.sky);
+
+/* ---------- murid ---------- */
+const hero = buildHero(THREE);
+hero.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+// ringankan untuk HP: tongkat digabung per bahan, bagian badan berbahan sama digabung jadi satu mesh berkulit
+function optimizeHero(h) {
+  L.mergeStatic(h.staff);
+  const sig = (m) => [m.type, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.emissiveIntensity, m.side, m.map ? m.map.uuid : "",
+    m.transparent, m.opacity, m.flatShading, m.alphaTest, m.vertexColors, m.shininess, m.specular && m.specular.getHexString()].join("|");
+  const groups = new Map(), list = [];
+  h.group.traverse(o => { if (o.isSkinnedMesh) list.push(o); });
+  for (const o of list) {
+    const k = sig(o.material) + "|" + o.parent.uuid + "|" + o.skeleton.uuid + "|" + o.bindMatrix.elements.map(v => v.toFixed(5)).join(",");
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(o);
+  }
+  for (const arr of groups.values()) {
+    if (arr.length < 2) continue;
+    const geos = arr.map(o => o.geometry.index ? o.geometry.toNonIndexed() : o.geometry);
+    const names = ["position", "normal", "skinIndex", "skinWeight", "uv"].filter(n => geos.every(g => g.attributes[n] && !g.attributes[n].isInterleavedBufferAttribute));
+    if (!names.includes("skinIndex") || !names.includes("normal")) continue;
+    const merged = new THREE.BufferGeometry();
+    for (const n of names) {
+      const a0 = geos[0].attributes[n], total = geos.reduce((s, g) => s + g.attributes[n].array.length, 0);
+      const out = new a0.array.constructor(total); let o = 0;
+      for (const g of geos) { out.set(g.attributes[n].array, o); o += g.attributes[n].array.length; }
+      merged.setAttribute(n, new THREE.BufferAttribute(out, a0.itemSize, a0.normalized));
+    }
+    const first = arr[0], sm = new THREE.SkinnedMesh(merged, first.material);
+    sm.name = arr.map(o => o.name).join("+"); sm.castShadow = first.castShadow; sm.receiveShadow = first.receiveShadow;
+    first.parent.add(sm); sm.bind(first.skeleton, first.bindMatrix);
+    for (const o of arr) o.parent.remove(o);
+  }
+}
+if (!Q.has("full")) optimizeHero(hero);
+scene.add(hero.group);
+let heroYaw = Math.PI;
+hero.group.rotation.y = heroYaw;
+
+const mixer = new THREE.AnimationMixer(hero.group);
+const ACT = {
+  idle: mixer.clipAction(hero.clips.idle),
+  run: mixer.clipAction(hero.clips.run),
+};
+const ATK = hero.attacks.map(a => {
+  const act = mixer.clipAction(a.clip);
+  act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true;
+  return { ...a, act, w: 0 };
+});
+for (const a of Object.values(ACT)) { a.play(); a.setEffectiveWeight(0); }
+for (const a of ATK) { a.act.play(); a.act.paused = true; a.act.setEffectiveWeight(0); }
+ACT.idle.setEffectiveWeight(1);
+
+const rig = new THREE.SkeletonHelper(hero.group);
+rig.visible = false;
+scene.add(rig);
+
+/* ---------- efek sihir (tembakan biasa, tanpa elemen) ---------- */
+function radialTex(stops) {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d"); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const glowTex = radialTex([[0, "rgba(255,255,255,1)"], [0.2, "rgba(190,220,255,0.95)"], [0.5, "rgba(90,150,255,0.45)"], [1, "rgba(40,90,255,0)"]]);
+const sparkTex = radialTex([[0, "rgba(255,255,255,1)"], [0.4, "rgba(160,200,255,0.8)"], [1, "rgba(60,120,255,0)"]]);
+const addMat = (map, op = 1) => new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op });
+const fx = [];       // partikel sementara
+function sprite(map, pos, size, life, vel, op = 1, grow = 0) {
+  const s = new THREE.Sprite(addMat(map, op)); s.position.copy(pos); s.scale.setScalar(size); scene.add(s);
+  fx.push({ s, life, max: life, vel: vel || new THREE.Vector3(), size, grow, op });
+  return s;
+}
+const bolts = [];
+const coreMat = new THREE.MeshBasicMaterial({ color: 0xe6f1ff });
+const coreGeo = new THREE.SphereGeometry(0.055, 12, 8);
+const boltLight = new THREE.PointLight(0x7fb0ff, 0, 6, 2); scene.add(boltLight);
+function fireBolt(from, dir, power) {
+  const core = new THREE.Mesh(coreGeo, coreMat); core.position.copy(from); scene.add(core);
+  core.scale.setScalar(power > 1 ? 1.7 : 1);
+  const glow = new THREE.Sprite(addMat(glowTex, 0.95)); glow.scale.setScalar(0.55); core.add(glow);
+  bolts.push({ core, dir: dir.clone(), power, dist: 0, t: 0 });
+  sprite(glowTex, from, power > 1 ? 0.45 : 0.25, 0.18, null, 1, 5);   // kilatan di ujung tongkat
+}
+function burst(pos, n = 14, color = sparkTex) {
+  sprite(glowTex, pos, 0.3, 0.25, null, 1, 6);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9 - 0.2, Math.random() - 0.5).normalize().multiplyScalar(2 + Math.random() * 3);
+    sprite(color, pos, 0.09 + Math.random() * 0.08, 0.35 + Math.random() * 0.25, v, 1, -0.2);
+  }
+}
+function removeBolt(i) { const b = bolts[i]; scene.remove(b.core); b.core.children.forEach(c => c.material && c.material.dispose()); bolts.splice(i, 1); }
+// angka kerusakan
+function dmgText(pos, txt) {
+  const c = document.createElement("canvas"); c.width = 128; c.height = 64;
+  const g = c.getContext("2d"); g.font = "800 48px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.lineWidth = 7; g.strokeStyle = "rgba(10,14,30,0.9)"; g.strokeText(txt, 64, 34); g.fillStyle = "#cfe3ff"; g.fillText(txt, 64, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); s.position.copy(pos); s.scale.set(1.1, 0.55, 1); s.renderOrder = 10; scene.add(s);
+  fx.push({ s, life: 0.9, max: 0.9, vel: new THREE.Vector3(0, 0.9, 0), size: 0, grow: 0, op: 1, text: true });
+}
+
+/* ---------- kendali (variabel dipakai juga oleh loadLevel) ---------- */
+const input = { jx: 0, jy: 0, keys: new Set(), atkHeld: false };
+let camYaw = 0, camPitch = 0.2, camDist = 5.4, camCur = 5.4;
+let atk = null;                        // { i, t, released, aimYaw }
+let comboNext = 0, comboTimer = 0;
+let runW = 0, speed = 0, time = 0, yawVel = 0, lean = 0;
+const camTarget = new THREE.Vector3(0, 1.5, 0);
+const dots = [...document.querySelectorAll("#combo i")];
+
+/* ---------- arena (level) ---------- */
+let level = null, levelKey = null;
+const dummies = [];
+const edges = [];                      // tepi batas arena {ax,az,nx,nz} dengan normal menghadap ke dalam
+function setBoundary(poly) {
+  edges.length = 0;
+  let cx = 0, cz = 0; for (const [x, z] of poly) { cx += x; cz += z; } cx /= poly.length; cz /= poly.length;
+  for (let i = 0; i < poly.length; i++) {
+    const [ax, az] = poly[i], [bx, bz] = poly[(i + 1) % poly.length];
+    const len = Math.hypot(bx - ax, bz - az); let nx = -(bz - az) / len, nz = (bx - ax) / len;
+    if ((cx - ax) * nx + (cz - az) * nz < 0) { nx = -nx; nz = -nz; }
+    edges.push({ ax, az, nx, nz });
+  }
+}
+function loadLevel(key) {
+  if (!LEVELS[key]) key = "latih";
+  // bersihkan arena lama
+  if (level) { scene.remove(level.group); L.disposeTree(level.group); }
+  for (const d of dummies) { scene.remove(d.g); L.disposeTree(d.g); }
+  dummies.length = 0;
+  for (let i = bolts.length - 1; i >= 0; i--) removeBolt(i);
+  for (const f of fx) { scene.remove(f.s); if (f.text && f.s.material.map) f.s.material.map.dispose(); f.s.material.dispose(); }
+  fx.length = 0;
+  // bangun arena baru
+  level = LEVELS[key].build(); levelKey = key;
+  scene.add(level.group);
+  world.place(key);
+  setBoundary(level.boundary);
+  for (const dd of level.dummies) {
+    const d = L.makeDummy(dd.type);
+    d.pivot.userData.dynamic = true; L.mergeStatic(d.g); L.mergeStatic(d.pivot);   // satu mesh per bahan
+    d.g.position.set(dd.x, 0, dd.z);
+    const f = dd.face || [level.spawn.x, level.spawn.z];
+    d.g.lookAt(f[0], 0, f[1]);
+    d.g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+    scene.add(d.g); dummies.push(d);
+  }
+  // murid kembali ke titik mulai
+  const sp = level.spawn;
+  hero.group.position.set(sp.x, 0, sp.z);
+  heroYaw = sp.yaw; hero.group.rotation.y = heroYaw;
+  camYaw = sp.camYaw; camPitch = 0.2; camDist = 5.4; camCur = camDist;
+  camTarget.set(sp.x, 1.5, sp.z);
+  atk = null; speed = 0; runW = 0; comboTimer = 0;
+  for (const a of ATK) { a.w = 0; a.fadeOut = false; a.act.paused = true; a.act.setEffectiveWeight(0); }
+  dots.forEach(d => d.classList.remove("on"));
+  document.getElementById("arenaName").textContent = LEVELS[key].name.toUpperCase();
+  document.querySelectorAll("#arenaMenu [data-k]").forEach(b => b.classList.toggle("on", b.dataset.k === key));
+  if (!EMBED) { try { localStorage.setItem("accurant3d.arena", key); } catch (_) { } }
+}
+
+/* ---------- tabrakan: murid tidak menembus tembok, tiang, peti, boneka ---------- */
+const HR = 0.32;                       // jari-jari badan murid
+function pushWalls(p, r) {
+  for (const e of edges) {
+    const d = (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz;
+    if (d < r) { p.x += e.nx * (r - d); p.z += e.nz * (r - d); }
+  }
+}
+function pushOut(p, r) {
+  for (let it = 0; it < 3; it++) {
+    pushWalls(p, r);
+    for (const b of level.boxes) {
+      const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1));
+      const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+      if (d >= r) continue;
+      if (d > 1e-5) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
+      else {          // di dalam kotak: keluar lewat sisi terdekat
+        const o = [[p.x - b.x0, -1, 0], [b.x1 - p.x, 1, 0], [p.z - b.z0, 0, -1], [b.z1 - p.z, 0, 1]].sort((u, v) => u[0] - v[0])[0];
+        p.x += o[1] * (o[0] + r); p.z += o[2] * (o[0] + r);
+      }
+    }
+    for (const c of level.circles) {
+      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
+      if (d < m && d > 1e-5) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; }
+    }
+    for (const dm of dummies) {
+      const dx = p.x - dm.g.position.x, dz = p.z - dm.g.position.z, d = Math.hypot(dx, dz), m = dm.r + r;
+      if (d < m && d > 1e-5) { p.x = dm.g.position.x + dx / d * m; p.z = dm.g.position.z + dz / d * m; }
+    }
+  }
+  pushWalls(p, r);                     // tembok selalu menang: tidak pernah terdorong keluar arena
+}
+// titik kamera boleh di sini? (di dalam batas arena, tidak di dalam tembok/menara)
+function camFree(p, m) {
+  if (p.y < 0.3) return false;
+  for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < m) return false;
+  for (const b of level.boxes) if (b.cam && p.y < b.h + m && p.x > b.x0 - m && p.x < b.x1 + m && p.z > b.z0 - m && p.z < b.z1 + m) return false;
+  return true;
+}
+// peluru menabrak sesuatu?
+function boltBlocked(p) {
+  for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < 0.06) return true;
+  for (const b of level.boxes) if (p.y < b.h && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return true;
+  for (const c of level.circles) if (p.y < (c.h ?? 2) && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
+  return false;
+}
+
+/* ---------- input sentuh / mouse / keyboard ---------- */
+const joy = document.getElementById("joy"), knob = document.getElementById("knob");
+const pointers = new Map();
+const JR = 52;
+const stageEl = renderer.domElement;
+stageEl.addEventListener("pointerdown", e => {
+  try { stageEl.setPointerCapture(e.pointerId); } catch (_) { }
+  const isJoy = e.pointerType !== "mouse" && e.clientX < innerWidth * 0.45 && ![...pointers.values()].some(p => p.joy);
+  pointers.set(e.pointerId, { joy: isJoy, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
+  if (isJoy) { const jh = document.getElementById("joyHint"); if (jh) jh.remove(); joy.style.left = e.clientX + "px"; joy.style.top = e.clientY + "px"; joy.classList.add("on"); knob.style.transform = "translate(-50%,-50%)"; }
+});
+stageEl.addEventListener("pointermove", e => {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  if (p.joy) {
+    let dx = e.clientX - p.x0, dy = e.clientY - p.y0; const l = Math.hypot(dx, dy);
+    if (l > JR) { dx *= JR / l; dy *= JR / l; }
+    input.jx = dx / JR; input.jy = dy / JR;
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  } else {
+    camYaw -= (e.clientX - p.x) * 0.0065;
+    camPitch = Math.min(1.15, Math.max(-0.12, camPitch + (e.clientY - p.y) * 0.0045));
+  }
+  p.x = e.clientX; p.y = e.clientY;
+});
+const endPtr = e => {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  if (p.joy) { input.jx = input.jy = 0; joy.classList.remove("on"); }
+  pointers.delete(e.pointerId);
+};
+stageEl.addEventListener("pointerup", endPtr);
+stageEl.addEventListener("pointercancel", endPtr);
+stageEl.addEventListener("wheel", e => { camDist = Math.min(10, Math.max(2.6, camDist + e.deltaY * 0.004)); e.preventDefault(); }, { passive: false });
+addEventListener("keydown", e => {
+  if (e.key === "Escape" && EMBED) { tellGame("accurant3d-exit"); return; }
+  input.keys.add(e.code);
+  if (e.code === "Space" || e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) { input.atkHeld = true; tryAttack(); } }
+});
+addEventListener("keyup", e => { input.keys.delete(e.code); if (e.code === "Space" || e.code === "KeyJ") input.atkHeld = false; });
+const btnAtk = document.getElementById("shoot");
+btnAtk.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); input.atkHeld = true; tryAttack(); });
+for (const ev of ["pointerup", "pointercancel", "pointerleave"]) btnAtk.addEventListener(ev, () => { input.atkHeld = false; });
+document.getElementById("btnRig").addEventListener("click", e => {
+  rig.visible = !rig.visible; e.currentTarget.classList.toggle("on", rig.visible);
+});
+let slow = 1;
+document.getElementById("btnSlow").addEventListener("click", e => {
+  slow = slow === 1 ? 0.25 : 1; e.currentTarget.classList.toggle("on", slow !== 1);
+});
+document.getElementById("btnExit").addEventListener("click", () => tellGame("accurant3d-exit"));
+document.getElementById("btnCam").addEventListener("click", () => { camYaw = heroYaw + Math.PI; camPitch = 0.2; camDist = 5.4; });
+
+// menu pilih arena
+const menu = document.getElementById("arenaMenu"), loadingEl = document.getElementById("loading");
+document.getElementById("btnArena").addEventListener("click", () => menu.classList.toggle("open"));
+menu.addEventListener("click", e => {
+  const b = e.target.closest("[data-k]");
+  if (!b) { if (e.target === menu) menu.classList.remove("open"); return; }
+  menu.classList.remove("open");
+  if (b.dataset.k === levelKey) return;
+  switchLevel(b.dataset.k);
+});
+function switchLevel(key) {
+  loadingEl.textContent = "Memuat " + LEVELS[key].name + "…";
+  loadingEl.classList.add("show");
+  input.jx = input.jy = 0; input.atkHeld = false;
+  setTimeout(() => {
+    loadLevel(key);
+    renderer.compile(scene, camera);
+    last = performance.now();
+    requestAnimationFrame(() => loadingEl.classList.remove("show"));
+  }, 40);
+}
+
+/* ---------- arah gerak dari joystick / keyboard (relatif kamera) ---------- */
+function moveInput() {
+  let mx = input.jx, my = input.jy;
+  if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) mx -= 1;
+  if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) mx += 1;
+  if (input.keys.has("KeyW") || input.keys.has("ArrowUp")) my -= 1;
+  if (input.keys.has("KeyS") || input.keys.has("ArrowDown")) my += 1;
+  let mag = Math.min(1, Math.hypot(mx, my));
+  if (mag < 0.15) mag = 0;
+  const dir = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)).multiplyScalar(-my)
+    .add(new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw)).multiplyScalar(mx));
+  if (dir.lengthSq() > 1e-6) dir.normalize();
+  return { dir, mag };
+}
+
+/* ---------- serangan dasar: 3 gerakan bergantian ---------- */
+const ASSIST = 10 * Math.PI / 180;     // bantuan bidik kecil: hanya kalau sasaran sudah hampir lurus (±10°)
+function aimYawFor() {
+  const { dir, mag } = moveInput();
+  let yaw = mag > 0 ? Math.atan2(dir.x, dir.z) : heroYaw;   // arah joystick, kalau diam: arah hadap
+  let best = null, bestA = ASSIST;
+  for (const d of dummies) {
+    const dx = d.g.position.x - hero.group.position.x, dz = d.g.position.z - hero.group.position.z;
+    if (Math.hypot(dx, dz) > 20) continue;
+    const a = Math.abs(angDiff(Math.atan2(dx, dz), yaw));
+    if (a < bestA) { bestA = a; best = Math.atan2(dx, dz); }
+  }
+  return best !== null ? best : yaw;
+}
+function tryAttack() {
+  if (atk && atk.t < ATK[atk.i].chain) return false;     // belum boleh lanjut combo
+  const i = comboTimer > 0 ? comboNext : 0;
+  if (atk) ATK[atk.i].fadeOut = true;
+  const a = ATK[i];
+  a.act.reset(); a.act.paused = false; a.act.play(); a.fadeOut = false;
+  atk = { i, t: 0, released: false, aimYaw: aimYawFor() };
+  comboNext = (i + 1) % 3; comboTimer = 1.3;
+  dots.forEach((d, k) => d.classList.toggle("on", k === i));
+  return true;
+}
+
+/* ---------- loop ---------- */
+let last = performance.now();
+const tmp = new THREE.Vector3(), off = new THREE.Vector3(), probe = new THREE.Vector3();
+const RUN_SPEED = 4.0;                 // lari santai (jogging)
+function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+
+function step(dtReal) {
+  const dt = Math.min(dtReal, 0.05) * slow;
+  time += dt;
+  const { dir, mag } = moveInput();
+
+  // serangan berjalan?
+  let rooted = false;
+  if (atk) {
+    const a = ATK[atk.i];
+    atk.t += dt;
+    rooted = atk.t < a.cancel;
+    heroYaw += angDiff(atk.aimYaw, heroYaw) * Math.min(1, dt * 22);
+    if (!atk.released && atk.t >= a.release) {
+      atk.released = true;
+      hero.group.updateMatrixWorld(true);
+      const from = hero.staffTip.getWorldPosition(new THREE.Vector3());
+      fireBolt(from, new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw)), a.power);
+    }
+    const done = atk.t >= a.clip.duration;
+    const cancel = !rooted && mag > 0;                   // gerak membatalkan sisa animasi (seperti game MOBA)
+    if (input.atkHeld && atk.t >= a.chain) tryAttack();
+    else if (done || cancel) { a.fadeOut = true; atk = null; }
+  }
+  comboTimer = Math.max(0, comboTimer - dt);
+  if (comboTimer === 0) dots.forEach(d => d.classList.remove("on"));
+
+  // gerak (lari santai) dengan percepatan halus
+  const want = rooted || atk ? 0 : (mag > 0 ? RUN_SPEED * Math.max(0.55, mag) : 0);
+  speed += (want - speed) * Math.min(1, dt * (want > speed ? 9 : 12));
+  const prevYaw = heroYaw;
+  if (!atk && mag > 0) heroYaw += angDiff(Math.atan2(dir.x, dir.z), heroYaw) * Math.min(1, dt * 11);
+  yawVel = angDiff(heroYaw, prevYaw) / Math.max(dt, 1e-4);
+  hero.group.rotation.y = heroYaw;
+  const hp = hero.group.position;
+  const px = hp.x, pz = hp.z;
+  if (speed > 0.02) hp.addScaledVector(tmp.set(Math.sin(heroYaw), 0, Math.cos(heroYaw)), speed * dt);
+  pushOut(hp, HR);
+  // menabrak tembok: langkah melambat (tidak berlari di tempat sambil menembus tembok)
+  if (speed > 0.02 && dt > 0) {
+    const moved = Math.hypot(hp.x - px, hp.z - pz) / dt;
+    if (moved < speed * 0.35) speed = Math.max(moved, speed * 0.6);
+  }
+
+  // bobot animasi (semua dicampur halus)
+  runW += (Math.min(1, speed / (RUN_SPEED * 0.5)) - runW) * Math.min(1, dt * 12);
+  let atkSum = 0;
+  for (const a of ATK) {
+    const target = atk && ATK[atk.i] === a && !a.fadeOut ? 1 : 0;
+    const rate = target > a.w ? 1 / 0.07 : 1 / 0.18;
+    a.w = target > a.w ? Math.min(target, a.w + dt * rate) : Math.max(target, a.w - dt * rate);
+    if (a.w === 0 && !(atk && ATK[atk.i] === a)) a.act.paused = true;
+    a.act.setEffectiveWeight(a.w); atkSum += a.w;
+  }
+  const loco = Math.max(0, 1 - atkSum);
+  ACT.idle.setEffectiveWeight(loco * (1 - runW));
+  ACT.run.setEffectiveWeight(loco * runW);
+  ACT.run.setEffectiveTimeScale(Math.max(0.6, speed / RUN_SPEED));
+  mixer.update(dt);
+
+  // condong ke arah belokan saat lari
+  const leanT = Math.max(-0.16, Math.min(0.16, -yawVel * 0.045)) * runW;
+  lean += (leanT - lean) * Math.min(1, dt * 8);
+  hero.bones.root.rotation.z = lean;
+
+  // kristal bercahaya saat mengayun
+  const charge = atk ? Math.min(1, atk.t / ATK[atk.i].release) : 0;
+  if (hero.crystalMat) hero.crystalMat.emissiveIntensity = 0.55 + charge * 2.2;
+
+  // peluru sihir (lurus, tanpa mengejar): pecah saat kena boneka, tembok, tiang, atau peti
+  boltLight.intensity = 0;
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.t += dt;
+    const stepLen = 16 * dt;
+    b.core.position.addScaledVector(b.dir, stepLen); b.dist += stepLen;
+    b.core.position.y += (1.25 - b.core.position.y) * Math.min(1, dt * 10);    // terbang setinggi dada
+    boltLight.position.copy(b.core.position); boltLight.intensity = 3;
+    if (Math.random() < 0.9) sprite(sparkTex, b.core.position, b.power > 1 ? 0.24 : 0.16, 0.22, b.dir.clone().multiplyScalar(-0.5), 0.7, -0.5);
+    let hit = null;
+    for (const d of dummies) {
+      const dx = d.g.position.x - b.core.position.x, dz = d.g.position.z - b.core.position.z;
+      if (Math.hypot(dx, dz) < (b.power > 1 ? 0.45 : 0.34) + (d.r - 0.35) && b.core.position.y > 0.5 && b.core.position.y < 2.0) { hit = d; break; }
+    }
+    if (hit || b.dist > 26 || boltBlocked(b.core.position)) {
+      burst(b.core.position, b.power > 1 ? 22 : 14);
+      if (hit) {
+        const push = b.dir.clone(); push.y = 0; push.normalize();
+        const inv = new THREE.Quaternion().copy(hit.g.quaternion).invert();
+        push.applyQuaternion(inv);
+        const k = (b.power > 1 ? 4.2 : 2.6) * (hit.type === "armor" ? 0.7 : 1);
+        hit.vx += push.z * k; hit.vz -= push.x * k;
+        hit.flash = 0.14; hit.hits++;
+        const dmg = b.power > 1 ? 24 + Math.floor(Math.random() * 6) : 10 + Math.floor(Math.random() * 6);
+        dmgText(hit.g.position.clone().setY(hit.type === "armor" ? 2.25 : 2.05), String(dmg));
+      }
+      removeBolt(i);
+    }
+  }
+
+  // partikel
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i]; f.life -= dt;
+    if (f.life <= 0) { scene.remove(f.s); if (f.text && f.s.material.map) f.s.material.map.dispose(); f.s.material.dispose(); fx.splice(i, 1); continue; }
+    const k = f.life / f.max;
+    f.s.position.addScaledVector(f.vel, dt);
+    if (!f.text) f.s.scale.setScalar(Math.max(0.01, f.size * (1 + f.grow * (1 - k))));
+    f.s.material.opacity = f.op * (f.text ? Math.min(1, k * 2) : k);
+  }
+
+  // boneka: pegas goyang + kilatan
+  for (const d of dummies) {
+    d.vx += (-d.ax * 60 - d.vx * 5) * dt; d.vz += (-d.az * 60 - d.vz * 5) * dt;
+    d.ax += d.vx * dt; d.az += d.vz * dt;
+    d.pivot.rotation.x = d.ax; d.pivot.rotation.z = d.az;
+    d.flash = Math.max(0, d.flash - dt);
+    const f = d.flash > 0 ? 1 : 0;
+    for (const m of d.mats) m.emissive.setRGB(0.25 * f, 0.4 * f, 0.9 * f);
+  }
+
+  level.update(time, dt);
+
+  // kamera orang ketiga: mengikuti halus, tidak pernah masuk ke tembok/menara
+  camTarget.lerp(tmp.copy(hp).setY(1.5), Math.min(1, dtReal * 9));
+  const cp = Math.cos(camPitch);
+  off.set(Math.sin(camYaw) * cp, Math.sin(camPitch), Math.cos(camYaw) * cp);
+  let allow = camDist;
+  const M = 0.3, N = 24;
+  for (let k = 1; k <= N; k++) {
+    const s = k / N * camDist;
+    if (!camFree(probe.copy(camTarget).addScaledVector(off, s), M)) {
+      let lo = (k - 1) / N * camDist, hi = s;
+      for (let j = 0; j < 8; j++) { const m = (lo + hi) / 2; if (camFree(probe.copy(camTarget).addScaledVector(off, m), M)) lo = m; else hi = m; }
+      allow = lo; break;
+    }
+  }
+  camCur = allow < camCur ? allow : camCur + (allow - camCur) * Math.min(1, dtReal * 5);
+  camera.position.copy(camTarget).addScaledVector(off, camCur);
+  hero.group.visible = camCur > 0.6;           // kamera terjepit tembok: murid disembunyikan, kamera tidak masuk ke tembok
+  camera.lookAt(camTarget);
+  camera.rotateX(0.12 * (1 - Math.min(1, Math.max(0, camPitch) / 0.9)));
+
+  world.update(time, camera);
+}
+
+function onResize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 70 : 55;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.classList.toggle("portrait", innerHeight > innerWidth);
+}
+addEventListener("resize", onResize); onResize();
+
+/* ---------- mulai ---------- */
+let startKey = Q.get("arena");
+if (!LEVELS[startKey]) { try { startKey = localStorage.getItem("accurant3d.arena"); } catch (_) { startKey = null; } }
+loadLevel(LEVELS[startKey] ? startKey : "latih");
+
+const fpsEl = document.getElementById("fps");
+let fc = 0, ft = 0;
+if (!Q.has("shot")) renderer.setAnimationLoop(() => {
+  const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+  step(dt);
+  renderer.render(scene, camera);
+  fc++; ft += dt; if (ft > 1) { fpsEl.textContent = Math.round(fc / ft) + " fps"; fc = 0; ft = 0; }
+});
+loadingEl.classList.remove("show");
+requestAnimationFrame(() => tellGame("accurant3d-ready"));
+if (EMBED) addEventListener("load", () => { try { window.focus(); } catch (_) { } });
+
+// dipanggil game sebelum iframe ditutup: hentikan loop & lepaskan WebGL
+window.__rtDispose = () => {
+  renderer.setAnimationLoop(null);
+  try { renderer.dispose(); renderer.forceContextLoss(); } catch (_) { }
+};
+
+// untuk uji otomatis
+window.__test = {
+  input, tryAttack, hero, dummies, loadLevel, world, scene, camera, renderer,
+  get level() { return level; },
+  setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; camCur = d; },
+  setHero: (x, z, yaw) => { hero.group.position.set(x, 0, z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5, z); },
+  setSlow: v => slow = v, step, render: () => renderer.render(scene, camera),
+  advance(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n; i++) step(1 / 30); renderer.render(scene, camera); },
+  state: () => ({ level: levelKey, atk: atk && { i: atk.i, t: +atk.t.toFixed(2) }, speed: +speed.toFixed(2), pos: [+hero.group.position.x.toFixed(2), +hero.group.position.z.toFixed(2)], cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+};
+if (Q.has("shot")) { step(1 / 30); renderer.render(scene, camera); }
+window.done = true;

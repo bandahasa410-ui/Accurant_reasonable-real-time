@@ -1,0 +1,53 @@
+/* ============================================
+   ACCURANT STAGE - REALTIME.CSS
+   Layar arena real-time 3D (iframe) dan kartu karakter terkunci.
+   Pasangan js/realtime.js. Dimuat paling akhir.
+   ============================================ */
+
+/* ---------- Arena 3D layar penuh ---------- */
+#rt-overlay {
+  position: fixed; inset: 0; z-index: 9000; background: #22252d;
+  opacity: 0; transition: opacity 0.25s ease;
+}
+#rt-overlay.show { opacity: 1; }
+.rt-frame { display: block; width: 100%; height: 100%; border: 0; background: #22252d; }
+body.rt-open { overflow: hidden; }
+
+/* ---------- Kartu terkunci (Bertempur & Berlatih) ---------- */
+.rt-locked { cursor: not-allowed; }
+.rt-locked .char-portrait { filter: grayscale(0.9) brightness(0.55); }
+.selection-card.rt-locked .sel-portrait-wrap { background: radial-gradient(circle, rgba(120, 130, 150, 0.18), transparent 70%); }
+.rt-locked .selection-name,
+.rt-locked .bt-char-name { color: #a9a6a0; }
+.rt-locked .selection-role { opacity: 0.55; }
+.selection-card.rt-locked { border-color: #3f4a5e; background: linear-gradient(160deg, #222a39 0%, #161b25 60%); }
+.selection-card.rt-locked .sel-rarity { background: #3d4659; color: #c4cad6; }
+.bt-char.rt-locked { border-color: rgba(140, 150, 170, 0.25); background: rgba(10, 12, 22, 0.6); }
+
+.rt-lock {
+  position: absolute; display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: rgba(12, 14, 22, 0.85); border: 1px solid rgba(220, 200, 150, 0.55); color: #e8d7a8;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); pointer-events: none;
+}
+.rt-lock .ic { width: 14px; height: 14px; }
+.selection-card .sel-portrait-wrap { position: relative; }
+.selection-card .rt-lock { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.bt-char .rt-lock { top: 14px; left: 50%; margin-left: -12px; width: 24px; height: 24px; }
+
+.rt-lock-note {
+  font-size: 0.5rem; letter-spacing: 0.4px; color: #e8c874; opacity: 0.85;
+  padding: 1px 6px; border-radius: 999px; background: rgba(232, 200, 116, 0.1); border: 1px solid rgba(232, 200, 116, 0.28);
+  white-space: nowrap;
+}
+
+.rt-divider-locked .sel-divider-line { background: linear-gradient(90deg, transparent, #5c6578, transparent); }
+.rt-divider-locked .sel-divider-text { color: #9aa3b5; font-size: 0.66rem; }
+
+.team-strip-slot.rt-slot-locked { opacity: 0.4; }
+
+.rt-shake { animation: rt-shake 0.4s ease; }
+@keyframes rt-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+
+/* Murid Akademi: wajah dari model 3D */
+.rt-hero .portrait-img { object-position: 50% 30%; }

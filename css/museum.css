@@ -1,0 +1,214 @@
+/* ============================================
+   ACCURANT - MUSEUM.CSS  (v15: Museum Artefak)
+   Layar penuh: gedung -> ruang (buram) -> galeri. Lihat js/museum.js.
+   ============================================ */
+
+.museum-screen { position: fixed; inset: 0; z-index: 30; }
+.mu-root {
+  --tc: #f0a64a; --tc-rgb: 240, 166, 74;
+  position: absolute; inset: 0; overflow: hidden; color: var(--color-text);
+  font-family: 'Georgia', 'Times New Roman', serif;
+}
+
+/* ---------- latar ---------- */
+.mu-bg { position: absolute; inset: 0; background: #07090f center / cover no-repeat; }
+.mu-bg-gate { background-image: url("../assets/museum/museum-gedung.jpg"); animation: mu-kenburns 22s ease-in-out infinite alternate; }
+.mu-bg-hall { background-image: url("../assets/museum/museum-ruang.jpg"); }
+.mu-blur { inset: -24px; filter: blur(7px) brightness(0.62) saturate(1.05); animation: mu-fade 0.5s ease-out both; }
+.mu-dim { filter: blur(9px) brightness(0.42) saturate(1.1); }
+.mu-vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(4, 6, 12, 0.55) 0%, rgba(4, 6, 12, 0) 22%, rgba(4, 6, 12, 0) 70%, rgba(4, 6, 12, 0.7) 100%),
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%);
+}
+@keyframes mu-kenburns { from { transform: scale(1.02); } to { transform: scale(1.1) translateY(-1.5%); } }
+@keyframes mu-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.mu-back { position: absolute; left: 12px; top: 10px; z-index: 3; }
+.mu-gal-top .mu-back { position: static; }
+
+/* ---------- 1. GEDUNG ---------- */
+.mu-gate-center {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  animation: mu-rise 0.7s ease-out both;
+}
+.mu-gate-kicker { font-size: 0.68rem; letter-spacing: 6px; padding-left: 6px; text-transform: uppercase; color: #e9cf8e; opacity: 0.85; text-shadow: 0 1px 4px #000; }
+.mu-gate-title {
+  font-size: 1.5rem; letter-spacing: 3px; color: #fff4d6; margin-bottom: 8px;
+  text-shadow: 0 0 18px rgba(255, 170, 70, 0.55), 0 2px 6px #000;
+}
+.mu-enter {
+  position: relative; padding: 7px 26px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 214, 140, 0.75);
+  background: linear-gradient(180deg, rgba(60, 40, 18, 0.78), rgba(20, 13, 6, 0.85));
+  color: #ffe7b0; font-family: inherit; font-size: 0.85rem; letter-spacing: 4px;
+  box-shadow: 0 0 0 0 rgba(255, 190, 90, 0.5), 0 4px 14px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  animation: mu-pulse 2.4s ease-in-out infinite;
+}
+.mu-enter-label { padding-left: 4px; }
+.mu-enter:active { transform: scale(0.96); }
+@keyframes mu-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 190, 90, 0.45), 0 4px 14px rgba(0, 0, 0, 0.6); }
+  50% { box-shadow: 0 0 0 9px rgba(255, 190, 90, 0), 0 4px 14px rgba(0, 0, 0, 0.6); }
+}
+@keyframes mu-rise { from { opacity: 0; transform: translate(-50%, -40%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.mu-leaving .mu-bg-gate { transition: transform 0.4s ease-in, opacity 0.4s ease-in; transform: scale(1.25); opacity: 0; animation: none; }
+.mu-leaving .mu-gate-center { transition: opacity 0.25s; opacity: 0; }
+
+/* ---------- 2. RUANG ---------- */
+.mu-hall-panel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2;
+  width: min(340px, 86vw); display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+  animation: mu-rise 0.5s ease-out both;
+}
+.mu-hall-title {
+  text-align: center; font-size: 1.35rem; letter-spacing: 3px; color: #fff1cf;
+  text-shadow: 0 0 14px rgba(255, 180, 80, 0.5), 0 2px 6px #000;
+}
+.mu-tier-list { display: flex; flex-direction: column; gap: 8px; }
+.mu-tier {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 14px; cursor: pointer;
+  border-radius: 10px; border: 1px solid rgba(var(--tc-rgb), 0.75);
+  background: linear-gradient(180deg, rgba(var(--tc-rgb), 0.32), rgba(12, 10, 16, 0.82));
+  color: #fff; font-family: inherit; box-shadow: 0 0 16px rgba(var(--tc-rgb), 0.28), 0 4px 12px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  animation: mu-tier-in 0.4s ease-out both; animation-delay: calc(0.1s + var(--i) * 0.08s);
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.mu-tier:not(:disabled):active { transform: scale(0.97); }
+.mu-tier-name { font-size: 1.05rem; letter-spacing: 3px; text-shadow: 0 0 10px rgba(var(--tc-rgb), 0.9), 0 1px 3px #000; }
+.mu-tier-sub { font-size: 0.6rem; letter-spacing: 0.5px; color: rgba(255, 255, 255, 0.75); }
+.mu-tier.locked, .mu-tier:disabled {
+  cursor: not-allowed; border-color: rgba(150, 150, 165, 0.35); box-shadow: none;
+  background: linear-gradient(180deg, rgba(60, 62, 72, 0.55), rgba(16, 17, 22, 0.82));
+  filter: grayscale(0.9); opacity: 0.7;
+}
+.mu-tier.locked .mu-tier-name { color: #b9bcc6; text-shadow: none; }
+.mu-tier.locked .mu-tier-sub { color: #9da1ad; }
+@keyframes mu-tier-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- 3. GALERI ---------- */
+.mu-stage-gallery { display: flex; flex-direction: column; }
+.mu-gal-top {
+  position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 8px 12px 4px;
+}
+.mu-gal-title { flex: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.mu-gal-tier { font-size: 1.05rem; letter-spacing: 5px; padding-left: 5px; text-transform: uppercase; color: #fff; text-shadow: 0 0 12px rgba(var(--tc-rgb), 0.9), 0 1px 3px #000; }
+.mu-gal-theme { font-size: 0.58rem; letter-spacing: 1px; color: rgba(var(--tc-rgb), 1); }
+.mu-gal-count { min-width: 80px; text-align: right; font-size: 0.62rem; color: #c9c2b4; }
+
+.mu-gal-body {
+  position: relative; z-index: 2; flex: 1; min-height: 0; display: grid; gap: 10px; padding: 4px 12px 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 36%);
+}
+
+.mu-showcase {
+  min-height: 0; display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 12px; align-items: center;
+  padding: 10px; border-radius: 14px; border: 1px solid rgba(var(--tc-rgb), 0.45);
+  background: linear-gradient(160deg, rgba(var(--tc-rgb), 0.14), rgba(8, 9, 14, 0.78) 55%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 0 30px rgba(var(--tc-rgb), 0.08);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  animation: mu-fade 0.35s ease-out both;
+}
+.mu-show-frame {
+  position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 100%; border-radius: 10px; overflow: hidden;
+  border: 1px solid rgba(var(--tc-rgb), 0.6); box-shadow: 0 0 22px rgba(var(--tc-rgb), 0.35);
+}
+.mu-show-frame::after { /* kilau kaca etalase */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0) 35%, rgba(255, 255, 255, 0.12) 48%, rgba(255, 255, 255, 0) 60%);
+  background-size: 250% 100%; animation: mu-shine 5s ease-in-out infinite;
+}
+@keyframes mu-shine { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.mu-show-img { width: 100%; height: 100%; object-fit: cover; display: block; animation: mu-zoom 0.5s ease-out both; }
+@keyframes mu-zoom { from { transform: scale(1.08); opacity: 0.4; } to { transform: none; opacity: 1; } }
+
+.mu-show-info { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.mu-show-name { font-size: 1.05rem; line-height: 1.15; color: #fff3da; text-shadow: 0 0 10px rgba(var(--tc-rgb), 0.6); }
+.mu-show-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.mu-stat {
+  display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; border-radius: 7px;
+  background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(var(--tc-rgb), 0.3);
+}
+.mu-stat-k { font-size: 0.5rem; letter-spacing: 1px; text-transform: uppercase; color: rgba(var(--tc-rgb), 1); }
+.mu-stat-v { font-size: 0.72rem; line-height: 1.15; color: #fff; }
+.mu-show-eff { font-size: 0.7rem; line-height: 1.4; color: #ddd6c8; }
+.mu-show-note { font-size: 0.56rem; letter-spacing: 0.5px; color: #8f8a80; font-style: italic; }
+
+.mu-shelf {
+  min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  align-content: start; padding: 2px 4px 2px 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+.mu-item {
+  display: flex; flex-direction: column; gap: 3px; padding: 4px; cursor: pointer; border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(8, 9, 14, 0.72); color: #e6dfd2; font-family: inherit;
+  animation: mu-tier-in 0.35s ease-out both; animation-delay: calc(var(--i) * 0.04s);
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+.mu-item:active { transform: scale(0.97); }
+.mu-item-pic { aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; background: #0b0d14; }
+.mu-item-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mu-item-name { font-size: 0.58rem; line-height: 1.2; text-align: center; min-height: 2.4em; display: flex; align-items: center; justify-content: center; }
+.mu-item.selected { border-color: rgba(var(--tc-rgb), 0.95); box-shadow: 0 0 12px rgba(var(--tc-rgb), 0.5); color: #fff; }
+
+/* HP menyamping yang pendek */
+@media (orientation: landscape) and (max-height: 430px) {
+  .mu-gal-top { padding: 6px 10px 2px; }
+  .mu-gal-body { padding: 2px 10px 8px; gap: 8px; }
+  .mu-showcase { padding: 8px; gap: 10px; }
+  .mu-show-name { font-size: 0.95rem; }
+  .mu-show-eff { font-size: 0.64rem; }
+  .mu-hall-panel { gap: 7px; }
+  .mu-tier { padding: 6px 12px; }
+}
+
+/* Layar potret: semua ditumpuk dan digulir */
+@media (orientation: portrait) {
+  .mu-gal-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .mu-showcase { grid-template-columns: 1fr; }
+  .mu-show-frame { max-width: 320px; margin: 0 auto; }
+  .mu-shelf { overflow: visible; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ---------- v16: Label koleksi ala museum ---------- */
+.mu-showcase { grid-template-columns: minmax(0, 42%) minmax(0, 1fr); align-items: stretch; }
+.mu-show-frame { align-self: center; }
+.mu-label {
+  position: relative; min-width: 0; align-self: center; max-height: 100%; overflow-y: auto; scrollbar-width: none;
+  padding: 10px 12px 9px; border-radius: 3px; color: #2a241b;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 30%),
+    linear-gradient(180deg, #f3ecdc, #e6dcc6);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  font-family: 'Georgia', 'Times New Roman', serif; animation: mu-fade 0.35s ease-out both;
+}
+.mu-label::-webkit-scrollbar { display: none; }
+.mu-label::before, .mu-label::after { /* paku penahan label */
+  content: ""; position: absolute; top: 6px; width: 5px; height: 5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d8d2c4, #6d665a); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+}
+.mu-label::before { left: 6px; }
+.mu-label::after { right: 6px; }
+.mu-label-acc { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 0.5rem; letter-spacing: 1.5px; color: #7a6e5a; text-align: right; padding-right: 8px; }
+.mu-label-name { font-size: 0.98rem; font-weight: bold; line-height: 1.15; color: #1d1812; margin-top: 2px; }
+.mu-label-meta { font-size: 0.62rem; font-style: italic; color: #5d5446; margin-top: 2px; }
+.mu-label-rule { height: 1px; margin: 6px 0; background: linear-gradient(90deg, #8a7c63, rgba(138, 124, 99, 0.15)); }
+.mu-label-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-size: 0.62rem; line-height: 1.3; }
+.mu-label-facts dt { color: #7a6e5a; font-variant: small-caps; letter-spacing: 0.5px; }
+.mu-label-facts dd { margin: 0; color: #2a241b; }
+.mu-label-desc { margin: 0; font-size: 0.62rem; line-height: 1.4; color: #3a3226; }
+.mu-label-lock {
+  margin-top: 7px; padding: 4px 7px; border-radius: 2px; font-size: 0.58rem; letter-spacing: 0.3px;
+  color: #7a1d1d; background: rgba(160, 40, 40, 0.1); border-left: 3px solid #a03030;
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .mu-label { padding: 8px 10px 7px; }
+  .mu-label-name { font-size: 0.88rem; }
+  .mu-label-facts, .mu-label-desc { font-size: 0.58rem; }
+}
+@media (orientation: portrait) {
+  .mu-label { max-height: none; }
+}

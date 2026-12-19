@@ -1,0 +1,160 @@
+/* ============================================
+   ACCURANT ARENA - V17.CSS (dimuat paling akhir)
+   Tampilan lebih ringkas supaya gambar latar terlihat:
+   1. Menu Arena: tombol Roulette & Roster kecil, pas di tengah.
+   2. Pilih kesulitan (Roulette): kartu kecil di tengah, latar benteng buram.
+   3. Beranda: kartu "Masuk Arena" lebih kecil.
+   4. Toko & Toko Ramuan: pintu lebih kecil, di tengah layar.
+   5. Ramuan Jadi, Racik Ramuan, Daftar: panel tembus pandang.
+   6. Toko Artefak: latar ruang artefak + kartu kecil berjajar.
+   ============================================ */
+
+/* ---------- 1. Menu Arena ---------- */
+.arena-menu-cards {
+  flex: 0 0 auto; width: min(420px, 100%); margin: auto; gap: 10px;
+}
+.arena-card { flex: none; min-height: 0; border-radius: 10px; }
+.arena-card-body { max-width: 74%; gap: 2px; padding: 10px 12px 10px 18px; }
+.arena-card-name { font-size: 1.3rem; letter-spacing: 3px; }
+.arena-card-sub { font-size: 0.7rem; letter-spacing: 1px; }
+.arena-card-desc { font-size: 0.62rem; line-height: 1.35; }
+.arena-card-sigil { width: 66px; right: 5%; }
+.arena-card::after { top: 18%; bottom: 18%; }
+
+/* ---------- 2. Pilih kesulitan ---------- */
+#difficulty-panel.dp-panel {
+  flex: 0 0 auto; width: min(640px, 100%); margin: auto; align-self: center; gap: 8px;
+}
+.dp-card {
+  padding: 10px 8px 9px; gap: 3px; border-radius: 10px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--dp) 30%, transparent), transparent 62%),
+    linear-gradient(180deg, rgba(21, 31, 56, 0.72) 0%, rgba(11, 17, 32, 0.8) 100%);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+.dp-sigil { width: 34px; height: 34px; }
+.dp-title { font-size: 1rem; }
+.dp-sub { font-size: 0.66rem; }
+.dp-desc { font-size: 0.6rem; line-height: 1.35; }
+.dp-reward { font-size: 0.66rem; padding: 4px; }
+#selection-screen[data-phase="difficulty"] { display: flex; flex-direction: column; }
+/* HP mendatar: 4 kartu tetap sebaris (tidak jadi 2x2 yang memenuhi layar) */
+@media (orientation: landscape) {
+  #difficulty-panel.dp-panel { flex-wrap: nowrap; }
+  .dp-card { flex: 1 1 0; }
+}
+
+/* Layar pilih tim & kesulitan memakai gambar benteng yang dibuat buram */
+body[data-screen="selection-screen"] .bg-page {
+  opacity: 1; background-image: url("../assets/bg/arena-menu.jpg");
+  filter: blur(6px) brightness(0.48); transform: scale(1.06);
+}
+body[data-screen="selection-screen"] .bg-still { opacity: 0; }
+
+/* ---------- 3. Beranda: kartu Masuk Arena ---------- */
+@media (orientation: landscape) {
+  .home-screen .lobby-play { align-self: center; justify-self: end; width: min(190px, 100%); }
+  .lobby-play .lobby-play-main {
+    flex: none; height: clamp(84px, 30vh, 120px); border-radius: 10px;
+    background: linear-gradient(180deg, rgba(128, 98, 44, 0.5), rgba(34, 26, 12, 0.72));
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+}
+
+/* ---------- 4. Toko & Toko Ramuan: pintu di tengah ---------- */
+.v16-shop-hub, .v16-potion-menu {
+  max-width: 560px; min-height: calc(100vh - 100px); min-height: calc(100dvh - 100px); justify-content: center;
+}
+.v16-shop-hub .v16-head, .v16-potion-menu .v16-head { margin-bottom: 10px; }
+.v16-door { min-height: 76px; gap: 10px; padding: 10px 12px; border-radius: 12px; }
+.v16-door-label { font-size: 0.98rem; letter-spacing: 1px; }
+.v16-door-sub { font-size: 0.6rem; }
+.v16-door-go { font-size: 1.3rem; }
+
+/* ---------- 5. Panel tembus pandang ---------- */
+/* Ramuan Jadi */
+.v16-ready .sh-ppanel { background: linear-gradient(180deg, rgba(18, 16, 34, 0.42), rgba(8, 9, 16, 0.5)); }
+.v16-ready .sh-pcard {
+  background: linear-gradient(180deg, rgba(var(--acc), 0.18), rgba(8, 9, 16, 0.64) 58%);
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+}
+.v16-ready { max-width: 760px; }
+.v16-ready .sh-ppanel { gap: 6px; padding: 8px; }
+.v16-ready .sh-pgrid { gap: 6px; }
+.v16-ready .sh-pcard { gap: 2px; padding: 6px 6px 6px; }
+.v16-ready .sh-pcard-art { width: 34px; height: 34px; }
+.v16-ready .sh-pcard-img { height: 30px; }
+.v16-ready .sh-pcard-name { font-size: 0.74rem; }
+.v16-ready .sh-pcard-eff { font-size: 0.56rem; min-height: 2.5em; -webkit-line-clamp: 2; }
+.v16-ready .sh-pcard-buy { padding: 2px 6px; font-size: 0.72rem; }
+/* Racik Ramuan */
+.v16-craft .rk-menu, .v16-craft .rk-box {
+  background: linear-gradient(180deg, rgba(14, 26, 22, 0.58), rgba(7, 10, 12, 0.66));
+}
+/* Daftar */
+.rg-region { background: linear-gradient(180deg, rgba(14, 20, 36, 0.66), rgba(8, 12, 22, 0.7)); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.rg-panel { background: radial-gradient(ellipse at 50% 0%, rgba(var(--rc-rgb), 0.34), rgba(8, 12, 22, 0.74) 62%); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.rg-ranks { background: rgba(0, 0, 0, 0.5); }
+
+/* ---------- 6. Toko Artefak ---------- */
+body[data-screen="shop-screen"][data-shopview="artifact"] .bg-page {
+  background-image: url("../assets/bg/toko-artefak.jpg"); filter: brightness(0.6); transform: none;
+}
+.v17-art {
+  width: 100%; max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center;
+  min-height: calc(100vh - 100px); min-height: calc(100dvh - 100px);
+}
+.v17-art .v16-head { margin-bottom: 10px; }
+.v17-agrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 560px), (orientation: portrait) { .v17-agrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.v17-acard {
+  --ac: 232, 200, 116;
+  position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 12px;
+  border: 1px solid rgba(var(--ac), 0.5);
+  background: linear-gradient(180deg, rgba(var(--ac), 0.16), rgba(8, 9, 14, 0.72) 55%);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: v16-rise 0.45s ease-out both; animation-delay: calc(0.08s + var(--i) * 0.07s);
+}
+/* Kotak gambar (atas) */
+.v17-acard-art {
+  position: relative; height: 82px; display: flex; align-items: center; justify-content: center;
+  color: rgb(var(--ac));
+  background: radial-gradient(circle at 50% 50%, rgba(var(--ac), 0.32), rgba(var(--ac), 0) 62%);
+  border-bottom: 1px solid rgba(var(--ac), 0.25);
+}
+.v17-acard-art > .v17-glyph { width: 42px; height: 42px; filter: drop-shadow(0 0 8px rgba(var(--ac), 0.8)); animation: v17-float 3.6s ease-in-out infinite; }
+.v17-acard-art.has-img { height: 92px; background: #07080c; }
+.v17-acard-art > img { width: 100%; height: 100%; object-fit: cover; object-position: center 55%; }
+@keyframes v17-float { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(-3px); } }
+.v17-acard-owned {
+  position: absolute; left: 6px; top: 6px; padding: 1px 6px; border-radius: 6px;
+  font-size: 0.52rem; color: rgba(255, 255, 255, 0.78); white-space: nowrap; background: rgba(0, 0, 0, 0.5);
+}
+.v17-acard-buy {
+  position: absolute; right: 6px; bottom: 6px;
+  display: inline-flex; align-items: center; justify-content: center; padding: 3px 8px; border-radius: 8px;
+  font-family: inherit; font-size: 0.7rem; color: #fff1cf; cursor: pointer;
+  border: 1px solid rgba(232, 200, 116, 0.75); background: linear-gradient(180deg, rgba(128, 98, 44, 0.8), rgba(34, 26, 12, 0.92));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.v17-acard-buy:disabled { opacity: 0.55; cursor: default; }
+.v17-acard-buy:not(:disabled):active { transform: scale(0.96); }
+
+/* Isi (bawah): nama, kotak tebal efek, keterangan, (sasaran) */
+.v17-acard-body { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 7px 9px 9px; }
+.v17-acard-name { font-size: 0.84rem; letter-spacing: 0.5px; color: #fff3da; text-shadow: 0 0 8px rgba(var(--ac), 0.6), 0 1px 3px #000; }
+.v17-acard-eff {
+  padding: 3px 6px; border-radius: 6px; text-align: center;
+  font-size: 0.66rem; font-weight: bold; letter-spacing: 0.5px; color: #fff;
+  border: 2px solid rgb(var(--ac)); background: rgba(var(--ac), 0.2);
+  box-shadow: 0 0 10px rgba(var(--ac), 0.35), inset 0 0 8px rgba(var(--ac), 0.2);
+}
+.v17-acard-desc {
+  font-size: 0.6rem; line-height: 1.35; color: rgba(255, 255, 255, 0.78);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.v17-acard-target { margin-top: auto; padding-top: 2px; font-size: 0.6rem; font-style: italic; color: rgb(var(--ac)); }
+
+@media (prefers-reduced-motion: reduce) { .v17-acard, .v17-acard-art > .v17-glyph { animation: none; } }

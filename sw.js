@@ -1,0 +1,183 @@
+/* ACCURANT - sw.js
+   Service worker supaya game bisa dipasang ke layar utama dan tetap jalan offline.
+   - Saat dipasang, semua file inti langsung disimpan (precache), jadi offline
+     sudah jalan sejak kunjungan pertama, bukan hanya file yang pernah dibuka.
+   - Strategi: ambil dari internet dulu (update langsung terlihat), kalau gagal
+     pakai salinan di cache.
+   - NAIKKAN CACHE_VERSION setiap rilis supaya cache lama dibersihkan.
+   - Nama cache "accurant-stage-...": Accurant Arena ada di alamat github.io yang
+     sama, jadi masing-masing hanya membersihkan cache miliknya sendiri. */
+const CACHE_VERSION = "2.2.1";
+const CACHE_PREFIX = "accurant-stage-";
+const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
+
+const CORE_FILES = [
+  "./",
+  "index.html",
+  "manifest.json",
+  "icon-192.png",
+  "icon-512.png",
+  "assets/lobby-poster.jpg",
+  "assets/bg/beranda.jpg",
+  "assets/bg/arena-menu.jpg",
+  "assets/bg/toko.jpg",
+  "assets/bg/toko-artefak.jpg",
+  "assets/bg/alkemis.jpg",
+  "assets/bg/alat-seduh.svg",
+  "css/arena-loading.css",
+  "css/baca.css",
+  "css/v19.css",
+  "css/v20.css",
+  "css/profil.css",
+  "css/v22.css",
+  "css/v23.css",
+  "css/v24.css",
+  "assets/dunia/arena-tempur.jpg",
+  "assets/dunia/pilih-tim.jpg",
+  "assets/dunia/pengaturan.jpg",
+  "assets/dunia/daftar-karakter.jpg",
+  "assets/dunia/baca.jpg",
+  "assets/dunia/menang.jpg",
+  "assets/dunia/kalah.jpg",
+  "assets/museum/museum-ruang.jpg",
+  "assets/museum/museum-gedung.jpg",
+  "assets/v20/kamar.jpg",
+  "assets/v20/kastil.jpg",
+  "assets/v20/akademi.jpg",
+  "assets/v20/kelas.jpg",
+  "assets/v20/pelatihan.jpg",
+  "assets/v20/peralatan.jpg",
+  "assets/v20/pena.png",
+  "assets/v20/tongkat-1.jpg",
+  "assets/v20/tongkat-2.jpg",
+  "assets/v20/tongkat-3.jpg",
+  "assets/v20/tongkat-4.jpg",
+  "assets/v20/tongkat-5.jpg",
+  "assets/v20/tongkat-6.jpg",
+  "assets/v20/latihan-tanya.jpg",
+  "assets/v20/tut-boneka3.jpg",
+  "assets/v20/tut-boneka5.jpg",
+  "assets/v20/petualang.jpg",
+  "assets/v20/arena-latih-1.jpg",
+  "assets/v20/misi.jpg",
+  "assets/v20/pergi-petualang.jpg",
+  "assets/v20/pergi-tempur.jpg",
+  "assets/v20/pangkat/seed.webp",
+  "assets/v20/pangkat/sprout.webp",
+  "assets/v20/pangkat/grove.webp",
+  "assets/v20/pangkat/forest.webp",
+  "assets/v20/pangkat/ridge.webp",
+  "assets/v20/pangkat/summit.webp",
+  "css/arena-menu.css",
+  "css/arena-polish.css",
+  "css/arena-ui.css",
+  "css/fighters.css",
+  "css/home.css",
+  "css/museum.css",
+  "css/shop-hub.css",
+  "css/shop-regions.css",
+  "css/style.css",
+  "css/v16.css",
+  "css/v17.css",
+  "js/account.js",
+  "js/ambience.js",
+  "js/arena.js",
+  "js/arenaFx.js",
+  "js/arenaIntro.js",
+  "js/bag.js",
+  "js/baca.js",
+  "js/banner.js",
+  "js/battle.js",
+  "js/battleMenu.js",
+  "js/blackHole.js",
+  "js/characters.js",
+  "js/charactersExtra.js",
+  "js/concepts.js",
+  "js/craft.js",
+  "js/difficulty.js",
+  "js/emblems.js",
+  "js/enemyAI.js",
+  "js/fighters.js",
+  "js/formation.js",
+  "js/items.js",
+  "js/main.js",
+  "js/mechanics.js",
+  "js/museum.js",
+  "js/orientation.js",
+  "js/potionArt.js",
+  "js/potions.js",
+  "js/progression.js",
+  "js/selection.js",
+  "js/shop.js",
+  "js/shopHub.js",
+  "js/shopRegions.js",
+  "js/showcase.js",
+  "js/storage.js",
+  "js/systemEmblems.js",
+  "js/uiPatches.js",
+  "js/unlocks.js",
+  "js/v16.js",
+  "js/v17.js",
+  "js/v20.js",
+  "js/tutorial.js",
+  "js/profil.js",
+  "js/v22.js",
+  "js/v24.js",
+  "js/backButton.js",
+  "js/stageData.js",
+  "js/realtime.js",
+  "css/realtime.css",
+  "assets/realtime/murid_akademi.webp",
+  // Arena real-time 3D
+  "arena3d/index.html",
+  "arena3d/main.js",
+  "arena3d/lib.js",
+  "arena3d/hero.js",
+  "arena3d/world.js",
+  "arena3d/latih.js",
+  "arena3d/tutor.js",
+  "arena3d/benteng.js",
+  "arena3d/three.module.js",
+  "arena3d/three.core.js"
+];
+
+self.addEventListener("install", function (event) {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(function (c) {
+      // Satu per satu: kalau satu file gagal, sisanya tetap tersimpan.
+      return Promise.all(CORE_FILES.map(function (url) {
+        return c.add(url).catch(function () { /* abaikan */ });
+      }));
+    }).then(function () { return self.skipWaiting(); })
+  );
+});
+
+self.addEventListener("activate", function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.map(function (k) {
+        if (k.indexOf(CACHE_PREFIX) === 0 && k !== CACHE_NAME) return caches.delete(k);
+      }));
+    }).then(function () { return self.clients.claim(); })
+  );
+});
+
+self.addEventListener("fetch", function (event) {
+  if (event.request.method !== "GET") return;
+  // Video & musik diminta per potongan (Range) dan tidak bisa disimpan di sini.
+  if (/\.(mp4|mp3)(\?|$)/i.test(event.request.url)) return;
+  event.respondWith(
+    fetch(event.request).then(function (res) {
+      // Hanya simpan jawaban yang berhasil (jangan simpan halaman error 404/500).
+      if (res && res.ok && res.type === "basic") {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then(function (c) { c.put(event.request, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(event.request, { ignoreSearch: true }).then(function (hit) {
+        return hit || (event.request.mode === "navigate" ? caches.match("index.html") : undefined);
+      });
+    })
+  );
+});

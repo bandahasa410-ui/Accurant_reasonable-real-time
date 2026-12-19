@@ -1,0 +1,23 @@
+/* ============================================
+   ACCURANT ARENA - V19.CSS (dimuat paling akhir)
+   Profil beranda dibuat lebih kecil supaya latar lebih terlihat.
+   (Nanti foto profil akan membuka halaman profil sendiri.)
+   ============================================ */
+.home-screen .profile-left {
+  gap: 8px; max-width: 200px; padding: 5px 15px 7px 7px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.home-screen .profile-left::after {
+  background: radial-gradient(circle at 26px 50%, rgba(232, 200, 116, 0.2), rgba(232, 200, 116, 0) 44px);
+}
+.home-screen .avatar-btn { width: 38px; height: 38px; min-width: 38px; }
+.avatar-ring { inset: -3px; }
+.home-screen .avatar-img { font-size: 1.05rem; }
+.avatar-cam { right: -4px; top: -4px; width: 14px; height: 14px; font-size: 0.42rem; }
+.home-screen .avatar-level { bottom: -5px; padding: 0 5px; font-size: 0.46rem; }
+
+.home-screen .profile-info { width: 118px; gap: 1px; }
+.profile-title { font-size: 0.44rem; letter-spacing: 2px; }
+.home-screen .player-name-input { font-size: 0.74rem; }
+.home-screen .exp-bar { height: 5px; margin-top: 2px; }
+.home-screen .exp-text { font-size: 0.46rem; }
