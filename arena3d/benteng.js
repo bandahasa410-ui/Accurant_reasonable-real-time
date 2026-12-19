@@ -387,6 +387,15 @@ export function buildBenteng() {
     for (let i = 0; i < 11; i++) add(new THREE.BoxGeometry(0.9, 0.8, 1.6), M.stoneLight, new THREE.Vector3(-7 + i * 1.4, 13.9, towerZ + 0.6));
   }
 
+  /* ---------- pintu keluar ke Ruang Pelatihan (seberang gerbang utama) ---------- */
+  let exit;
+  {
+    const a = Math.PI, G = new THREE.Group(); G.position.copy(at(a, R)); G.rotation.y = -a; group.add(G);
+    const door = Lib.exitDoor(G, { w: 1.5, spring: 1.3, frameW: 2.3, frameH: 2.95, depth: 0.32, frameMat: M.stoneLight, signY: 2.8, signW: 1.45, viewZ: 0.08 });
+    const ep = at(a, R - 0.32 - 1.35), ip = at(a, R + 0.8);
+    exit = { x: ep.x, z: ep.z, r: 1.5, yaw: Math.atan2(Math.sin(a), -Math.cos(a)), inX: ip.x, inZ: ip.z, door };
+  }
+
   Lib.mergeStatic(group);
 
   /* ---------- batas & data level ---------- */
@@ -396,12 +405,13 @@ export function buildBenteng() {
 
   return {
     key: "benteng", name: "Benteng Arena", group, cloths,
-    boundary, boxes, circles,
+    boundary, boxes, circles, exit,
     spawn: { x: 0, z: 9, yaw: Math.PI, camYaw: 0 },
     dummies: [[0, -6], [-6.5, -2.5], [6.8, -1.5], [-11, 5], [10.5, 7.5]].map(([x, z]) => ({ x, z, type: "straw" })),
     update(t, dt) {
       for (const f of fires) Lib.updateFire(f, t);
       for (const c of cloths) c.step(dt, t);
+      exit.door.update(t, exit.near);
     },
   };
 }

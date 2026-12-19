@@ -13,7 +13,7 @@
      tas, panel skill). Saat bertarung, back membuka menu jeda (MENU).
    - Di Beranda: back pertama memunculkan pesan, back kedua dalam 2 detik
      menutup game.
-   Arena real-time 3D (realtime.js) yang sedang terbuka ditutup lebih dulu.
+   Arena real-time 3D (realtime.js) yang sedang terbuka: back membuka jendela "Keluar?".
    Dimuat setelah v24.js, sebelum realtime.js.
    ============================================ */
 
@@ -86,8 +86,8 @@
 
   /** Menjalankan satu "back". true = sudah ditangani di dalam game. */
   function handleBack() {
-    // Arena real-time 3D yang terbuka ditutup dulu (realtime.js)
-    if (window.AccurantRealtime && window.AccurantRealtime.isOpen()) { window.AccurantRealtime.close(); return true; }
+    // Arena real-time 3D yang terbuka: tanya "Keluar?" dulu (realtime.js)
+    if (window.AccurantRealtime && window.AccurantRealtime.isOpen()) { window.AccurantRealtime.back(); return true; }
     if (closeSpecialPanels()) return true;
     const target = findBackTarget();
     if (target) { target.click(); return true; }

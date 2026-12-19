@@ -51,3 +51,10 @@ body.rt-open { overflow: hidden; }
 
 /* Murid Akademi: wajah dari model 3D */
 .rt-hero .portrait-img { object-position: 50% 30%; }
+
+/* ---------- Layar loading lama (arenaIntro.js) di depan arena 3D ---------- */
+.arena-intro.rt-intro { z-index: 9500; }
+/* Gambar loading per arena (assets/realtime/loading-*.jpg), kalau sudah ada */
+.ai-bg { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.6s ease; pointer-events: none; }
+.ai-bg.on { opacity: 0.6; }
+.ai-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(5, 8, 15, 0.55) 0%, rgba(5, 8, 15, 0.2) 45%, rgba(3, 5, 10, 0.75) 100%); }

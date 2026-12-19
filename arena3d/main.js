@@ -12,7 +12,7 @@ const low = isTouch || Q.has("low");
 // ?embed: dibuka dari dalam game (iframe). Tombol Keluar / Esc kembali ke layar game.
 const EMBED = Q.has("embed") && window.parent !== window;
 if (EMBED) document.body.classList.add("embed");
-function tellGame(type) { if (EMBED) { try { window.parent.postMessage({ type }, "*"); } catch (_) { } } }
+function tellGame(type, extra) { if (EMBED) { try { window.parent.postMessage(Object.assign({ type }, extra), "*"); } catch (_) { } } }
 
 // kabut eksponensial biasa (bukan kuadrat): katedral & kota memudar pelan, tebing dan gunung tetap samar terlihat
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )", "exp( - fogDensity * vFogDepth )");
@@ -208,6 +208,7 @@ function loadLevel(key) {
   camYaw = sp.camYaw; camPitch = 0.2; camDist = 5.4; camCur = camDist;
   camTarget.set(sp.x, 1.5, sp.z);
   atk = null; speed = 0; runW = 0; comboTimer = 0;
+  if (typeof closeAsk === "function") { closeAsk(); exiting = null; doorArmed = true; fadeEl.style.opacity = "0"; }
   for (const a of ATK) { a.w = 0; a.fadeOut = false; a.act.paused = true; a.act.setEffectiveWeight(0); }
   dots.forEach(d => d.classList.remove("on"));
   document.getElementById("arenaName").textContent = LEVELS[key].name.toUpperCase();
@@ -295,7 +296,7 @@ stageEl.addEventListener("pointerup", endPtr);
 stageEl.addEventListener("pointercancel", endPtr);
 stageEl.addEventListener("wheel", e => { camDist = Math.min(10, Math.max(2.6, camDist + e.deltaY * 0.004)); e.preventDefault(); }, { passive: false });
 addEventListener("keydown", e => {
-  if (e.key === "Escape" && EMBED) { tellGame("accurant3d-exit"); return; }
+  if (e.key === "Escape") { toggleAsk(); return; }
   input.keys.add(e.code);
   if (e.code === "Space" || e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) { input.atkHeld = true; tryAttack(); } }
 });
@@ -310,7 +311,45 @@ let slow = 1;
 document.getElementById("btnSlow").addEventListener("click", e => {
   slow = slow === 1 ? 0.25 : 1; e.currentTarget.classList.toggle("on", slow !== 1);
 });
-document.getElementById("btnExit").addEventListener("click", () => tellGame("accurant3d-exit"));
+/* ---------- keluar: pintu ke Ruang Pelatihan, tombol Keluar, Esc, tombol back HP ---------- */
+const askEl = document.getElementById("doorAsk"), askTitle = document.getElementById("doorAskTitle"), fadeEl = document.getElementById("fade");
+let askFrom = null;                    // "door" | "menu" | null
+let doorArmed = true;                  // pintu baru bertanya lagi setelah murid menjauh
+let exiting = null;                    // { kind, t }
+function openAsk(from) {
+  if (exiting) return;
+  askFrom = from;
+  askTitle.textContent = from === "door" ? "Pintu ke Ruang Pelatihan" : "Keluar dari arena?";
+  askEl.classList.add("open");
+}
+function closeAsk() { askEl.classList.remove("open"); askFrom = null; }
+function toggleAsk() { if (askFrom) closeAsk(); else openAsk("menu"); }
+function startExit() {
+  if (exiting || !askFrom) return;
+  const kind = askFrom === "door" && level.exit ? "door" : "menu";
+  closeAsk();
+  exiting = { kind, t: 0 };
+  input.jx = input.jy = 0; input.atkHeld = false; input.keys.clear(); joy.classList.remove("on");
+  pointers.clear();
+}
+function finishExit() {
+  const kind = exiting.kind;
+  if (EMBED) { tellGame("accurant3d-exit", { to: kind === "door" ? "pelatihan" : "back" }); return; }
+  // dibuka sendiri (bukan dari game): kembali ke titik mulai
+  exiting = null; doorArmed = false;
+  if (level.exit) level.exit.door.setOpen(0);
+  const sp = level.spawn; hero.group.position.set(sp.x, 0, sp.z); heroYaw = sp.yaw; camYaw = sp.camYaw; camPitch = 0.2; camDist = 5.4; camCur = camDist;
+  camTarget.set(sp.x, 1.5, sp.z); speed = 0;
+  fadeEl.style.opacity = "0";
+}
+document.getElementById("btnExit").addEventListener("click", () => openAsk("menu"));
+document.getElementById("doorStay").addEventListener("click", closeAsk);
+document.getElementById("doorExit").addEventListener("click", startExit);
+addEventListener("message", e => {
+  if (e.source !== window.parent || !e.data) return;
+  if (e.data.type === "accurant3d-back") toggleAsk();   // tombol back HP (diteruskan game)
+});
+
 document.getElementById("btnCam").addEventListener("click", () => { camYaw = heroYaw + Math.PI; camPitch = 0.2; camDist = 5.4; });
 
 // menu pilih arena
@@ -365,6 +404,7 @@ function aimYawFor() {
   return best !== null ? best : yaw;
 }
 function tryAttack() {
+  if (exiting) return;
   if (atk && atk.t < ATK[atk.i].chain) return false;     // belum boleh lanjut combo
   const i = comboTimer > 0 ? comboNext : 0;
   if (atk) ATK[atk.i].fadeOut = true;
@@ -382,10 +422,33 @@ const tmp = new THREE.Vector3(), off = new THREE.Vector3(), probe = new THREE.Ve
 const RUN_SPEED = 4.0;                 // lari santai (jogging)
 function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 
+// jalan otomatis saat keluar: pintu terbuka, murid berbalik ke pintu lalu melangkah masuk, layar menggelap
+function exitMove(dtReal) {
+  const e = exiting, ex = level.exit;
+  e.t += dtReal;
+  const none = { dir: new THREE.Vector3(), mag: 0 };
+  if (e.kind !== "door") {
+    fadeEl.style.opacity = String(Math.min(1, e.t / 0.45));
+    if (e.t > 0.55 && !e.done) { e.done = true; finishExit(); }
+    return none;
+  }
+  ex.door.setOpen(e.t / 0.9);
+  heroYaw += angDiff(ex.yaw, heroYaw) * Math.min(1, dtReal * 7);
+  camYaw += angDiff(ex.yaw + Math.PI, camYaw) * Math.min(1, dtReal * 3.5);
+  camPitch += (0.14 - camPitch) * Math.min(1, dtReal * 3);
+  camDist += (4.3 - camDist) * Math.min(1, dtReal * 3);
+  fadeEl.style.opacity = String(Math.max(0, Math.min(1, (e.t - 1.05) / 0.85)));
+  if (e.t > 2.05 && !e.done) { e.done = true; finishExit(); }
+  if (e.t < 0.75) return none;
+  const hp = hero.group.position, dx = ex.inX - hp.x, dz = ex.inZ - hp.z, len = Math.hypot(dx, dz);
+  if (len < 0.15) return none;
+  return { dir: new THREE.Vector3(dx / len, 0, dz / len), mag: 0.62 };
+}
+
 function step(dtReal) {
   const dt = Math.min(dtReal, 0.05) * slow;
   time += dt;
-  const { dir, mag } = moveInput();
+  const { dir, mag } = exiting ? exitMove(dtReal) : moveInput();
 
   // serangan berjalan?
   let rooted = false;
@@ -418,7 +481,7 @@ function step(dtReal) {
   const hp = hero.group.position;
   const px = hp.x, pz = hp.z;
   if (speed > 0.02) hp.addScaledVector(tmp.set(Math.sin(heroYaw), 0, Math.cos(heroYaw)), speed * dt);
-  pushOut(hp, HR);
+  if (!exiting || exiting.kind !== "door") pushOut(hp, HR);   // keluar lewat pintu: boleh masuk ke lengkung pintu
   // menabrak tembok: langkah melambat (tidak berlari di tempat sambil menembus tembok)
   if (speed > 0.02 && dt > 0) {
     const moved = Math.hypot(hp.x - px, hp.z - pz) / dt;
@@ -499,6 +562,17 @@ function step(dtReal) {
     d.flash = Math.max(0, d.flash - dt);
     const f = d.flash > 0 ? 1 : 0;
     for (const m of d.mats) m.emissive.setRGB(0.25 * f, 0.4 * f, 0.9 * f);
+  }
+
+  // pintu keluar: dekat lingkaran di depan pintu -> tanya dulu
+  const ex = level.exit;
+  if (ex) {
+    const d = Math.hypot(hp.x - ex.x, hp.z - ex.z);
+    ex.near = d < ex.r && !exiting;
+    if (!exiting) {
+      if (d < ex.r) { if (doorArmed && !askFrom) { openAsk("door"); doorArmed = false; } }
+      else if (d > ex.r + 0.6) { doorArmed = true; if (askFrom === "door") closeAsk(); }
+    }
   }
 
   level.update(time, dt);

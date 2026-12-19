@@ -769,3 +769,117 @@ export function disposeTree(root) {
     }
   });
 }
+
+/* ================= pintu keluar ke Ruang Pelatihan =================
+   Pintu kayu ganda di lengkung batu, menempel di tembok (+Z lokal = ke arah halaman).
+   Tertutup selama bermain; saat keluar daun pintu terbuka ke arah halaman dan aula
+   Ruang Pelatihan (gambar halaman game) terlihat di baliknya. */
+let ruangTex = null;
+function ruangPelatihanTex() {
+  if (!ruangTex) {
+    ruangTex = new THREE.TextureLoader().load(new URL("./ruang_pelatihan.jpg", import.meta.url).href);
+    ruangTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return ruangTex;
+}
+const signTexCache = {};
+function signTex(text) {
+  if (signTexCache[text]) return signTexCache[text];
+  const t = canvasTex(512, 112, (g, w, h) => {
+    g.fillStyle = "#2c2119"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(0,0,0,${0.05 + rnd() * 0.08})`; g.fillRect(0, rnd() * h, w, 1 + rnd() * 2); }
+    g.strokeStyle = "#b8955a"; g.lineWidth = 5; g.strokeRect(7, 7, w - 14, h - 14);
+    g.strokeStyle = "rgba(184,149,90,0.45)"; g.lineWidth = 2; g.strokeRect(16, 16, w - 32, h - 32);
+    g.fillStyle = "#e9cf94"; g.font = "bold 50px Georgia, 'Times New Roman', serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 4; g.fillText(text, w / 2, h / 2 + 3);
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(1, 1);
+  signTexCache[text] = t;
+  return t;
+}
+let markerTex = null;
+function doorMarkerTex() {
+  if (markerTex) return markerTex;
+  markerTex = canvasTex(256, 256, (g, w, h) => {
+    const c = w / 2;
+    g.clearRect(0, 0, w, h);
+    const rg = g.createRadialGradient(c, c, 20, c, c, c);
+    rg.addColorStop(0, "rgba(190,170,255,0.0)"); rg.addColorStop(0.55, "rgba(170,150,255,0.18)"); rg.addColorStop(0.82, "rgba(200,185,255,0.55)"); rg.addColorStop(0.9, "rgba(200,185,255,0.15)"); rg.addColorStop(1, "rgba(200,185,255,0)");
+    g.fillStyle = rg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(225,215,255,0.8)"; g.lineWidth = 2;
+    g.beginPath(); g.arc(c, c, c * 0.72, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.moveTo(c + Math.cos(a) * c * 0.6, c + Math.sin(a) * c * 0.6); g.lineTo(c + Math.cos(a) * c * 0.68, c + Math.sin(a) * c * 0.68); g.stroke(); }
+  });
+  markerTex.wrapS = markerTex.wrapT = THREE.ClampToEdgeWrapping; markerTex.repeat.set(1, 1);
+  return markerTex;
+}
+function leafShape(W, spring, side) {   // separuh lengkung; side -1 = daun kiri, +1 = daun kanan
+  const s = new THREE.Shape(), apex = spring + W * Math.sin(Math.PI / 3), N = 12;
+  s.moveTo(0, 0); s.lineTo(side * W / 2, 0); s.lineTo(side * W / 2, spring);
+  for (let i = 1; i <= N; i++) { const y = spring + (apex - spring) * i / N; s.lineTo(side * archHalf(W, spring, y), y); }
+  s.lineTo(0, apex); s.closePath();
+  return s;
+}
+export function exitDoor(parent, { x = 0, w = 2.0, spring = 2.3, frameW = 3.2, frameH = 4.4, depth = 0.36, frameMat, sign = "RUANG PELATIHAN", signY = null, signW = 1.7, viewZ = 0.05 } = {}) {
+  const root = new THREE.Group(); root.position.x = x; parent.add(root);
+  const apex = spring + w * Math.sin(Math.PI / 3);
+  const fm = frameMat || lam({ color: 0x8c949f });
+  const fr = new THREE.Mesh(frameWithArch(frameW, frameH, w, spring, depth), fm); fr.castShadow = fr.receiveShadow = true; root.add(fr);
+  const step = new THREE.Mesh(new THREE.BoxGeometry(frameW - 0.3, 0.14, 0.7), fm); step.position.set(0, 0.07, depth + 0.3); step.receiveShadow = true; root.add(step);
+
+  // aula Ruang Pelatihan di balik pintu (tidak kena kabut, selalu terang)
+  const vg = new THREE.ShapeGeometry(archShape(w, spring), 12);
+  const vuv = vg.attributes.uv, vp = vg.attributes.position;
+  for (let i = 0; i < vuv.count; i++) vuv.setXY(i, (vp.getX(i) + w / 2) / w, vp.getY(i) / apex);
+  const vm = new THREE.MeshBasicMaterial({ map: ruangPelatihanTex(), fog: false });
+  vm.userData.keepMap = true;
+  const view = new THREE.Mesh(vg, vm); view.position.z = viewZ; view.userData.dynamic = true; root.add(view);
+
+  // daun pintu ganda di muka lengkung, membuka ke arah halaman
+  const W = w + 0.12, wApex = spring + W * Math.sin(Math.PI / 3);
+  const planks = texPlanks({ base: [92, 63, 41], n: 4 }); planks.wrapS = planks.wrapT = THREE.ClampToEdgeWrapping;
+  const wood = lam({ map: planks }), iron = lam({ color: 0x24262a });
+  const leaves = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(side * W / 2, 0, depth + 0.005); root.add(pivot);
+    const g = new THREE.ExtrudeGeometry(leafShape(W, spring, side), { depth: 0.07, bevelEnabled: false, curveSegments: 6 });
+    const uv = g.attributes.uv, ps = g.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (ps.getX(i) + W / 2) / W, ps.getY(i) / wApex);
+    const leaf = new THREE.Mesh(g, wood); leaf.position.x = -side * W / 2; leaf.castShadow = true; leaf.receiveShadow = true; pivot.add(leaf);
+    for (const y of [0.55, Math.min(spring, 2.0)]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.14, 0.07, 0.03), iron);
+      band.position.set(-side * (W / 4 + 0.02), y, 0.085); pivot.add(band);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.017, 6, 16), iron); ring.position.set(-side * (W / 2 - 0.22), Math.min(1.25, spring * 0.6), 0.1); pivot.add(ring);
+    pivot.traverse(o => { if (o.isMesh) o.userData.dynamic = true; });
+    leaves.push({ pivot, side });
+  }
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.05, apex - 0.1, 0.02), iron); seam.position.set(0, (apex - 0.1) / 2, depth + 0.085); seam.userData.dynamic = true; root.add(seam);
+
+  // papan nama di atas lengkung
+  if (sign) {
+    const sh = signW * 112 / 512;
+    const sm = new THREE.MeshLambertMaterial({ map: signTex(sign) }); sm.userData.keepMap = true;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(signW, sh, 0.06), [lam({ color: 0x2c2119 }), lam({ color: 0x2c2119 }), lam({ color: 0x2c2119 }), lam({ color: 0x2c2119 }), sm, lam({ color: 0x2c2119 })]);
+    plate.position.set(0, signY == null ? apex + (frameH - apex) / 2 : signY, depth + 0.04); root.add(plate);
+  }
+
+  // lingkaran bercahaya di lantai depan pintu: tempat berdiri untuk keluar
+  const mk = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ map: doorMarkerTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  mk.material.userData.keepMap = true;
+  mk.rotation.x = -Math.PI / 2; mk.position.set(0, 0.025, depth + 1.35); mk.renderOrder = 2; root.add(mk);
+
+  let openK = 0;
+  return {
+    root, apex, markerZ: depth + 1.35,
+    setOpen(k) {
+      openK = Math.max(0, Math.min(1, k));
+      const e = openK * openK * (3 - 2 * openK);
+      for (const l of leaves) l.pivot.rotation.y = l.side * e * 1.7;   // kiri: putar negatif, kanan: positif -> keduanya ke arah halaman
+      seam.visible = openK < 0.02;
+    },
+    update(t, near) {
+      mk.material.opacity = (near ? 0.85 : 0.45) + Math.sin(t * 2.2) * (near ? 0.15 : 0.12);
+    },
+  };
+}

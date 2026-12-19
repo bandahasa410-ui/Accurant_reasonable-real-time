@@ -102,10 +102,10 @@ export function buildLatih() {
     AB(cx - TW / 2, cx + TW / 2, cz - TW / 2, cz + TW / 2, TH, true);
   }
 
-  /* pintu kayu lengkung (belakang & depan) */
+  /* pintu kayu lengkung di belakang; pintu depan = pintu keluar ke Ruang Pelatihan */
   const doorTex = L.texPlanks({ base: [96, 66, 42], n: 6 });
   doorTex.wrapS = doorTex.wrapT = THREE.ClampToEdgeWrapping;
-  for (const side of ["back", "front"]) {
+  for (const side of ["back"]) {
     const g = G[side];
     const fr = new THREE.Mesh(L.frameWithArch(3.2, 4.4, 2.0, 2.3, 0.36), B.m.get("trim").material); fr.castShadow = fr.receiveShadow = true; g.add(fr);
     const dg = new THREE.ShapeGeometry(L.archShape(2.0, 2.3), 10);
@@ -118,6 +118,11 @@ export function buildLatih() {
     const step = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 0.7), B.m.get("trim").material); step.position.set(0, 0.08, 0.35); step.receiveShadow = true; g.add(step);
     const [a, b] = toWorld(side, -1.6, 0), [c, d] = toWorld(side, 1.6, 0.72); AB(a, c, b, d, 4.4, false);   // termasuk anak tangga
   }
+
+  const exitDoor = L.exitDoor(G.front, { w: 2.0, spring: 2.3, frameW: 3.2, frameH: 4.4, depth: 0.36, frameMat: B.m.get("trim").material, signY: 4.95, signW: 2.5 });
+  { const [a, b] = toWorld("front", -1.6, 0), [c, d] = toWorld("front", 1.6, 0.66); AB(a, c, b, d, 4.4, false); }
+  const [exX, exZ] = toWorld("front", 0, 0.36 + 1.35), [inX, inZ] = toWorld("front", 0, -0.8);
+  const exit = { x: exX, z: exZ, r: 1.5, yaw: frames.front.rot + Math.PI, inX, inZ, door: exitDoor };
 
   /* obor */
   const fires = [];
@@ -155,7 +160,7 @@ export function buildLatih() {
   return {
     key: "latih", name: "Arena Pelatihan", group, cloths,
     boundary: [[-W + 0.22, -D + 0.22], [W - 0.22, -D + 0.22], [W - 0.22, D - 0.22], [-W + 0.22, D - 0.22]],   // permukaan kaki tembok
-    boxes, circles: [],
+    boxes, circles: [], exit,
     spawn: { x: 0, z: 2.5, yaw: Math.PI, camYaw: 0 },
     dummies: [{ x: -6, z: -9, type: "straw" }, { x: 0, z: -10.5, type: "straw" }, { x: 6, z: -9, type: "straw" }],
     circlesFx: [circle],
@@ -164,6 +169,7 @@ export function buildLatih() {
       for (const c of cloths) c.step(dt, t);
       circle.update(t, dt);
       fog.update(t);
+      exitDoor.update(t, exit.near);
     },
   };
 }

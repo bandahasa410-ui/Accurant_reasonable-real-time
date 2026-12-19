@@ -13,6 +13,8 @@
 
    File ini MANDIRI: dia membungkus startBattle (main.js), jadi
    selection.js dan tombol Ulang otomatis ikut. Harus dimuat SETELAH main.js.
+   Layar yang sama dipakai realtime.js saat masuk arena 3D
+   (window.AccurantArenaIntro.play), dengan gambar latar per arena kalau ada.
    ============================================ */
 
 (function setupArenaIntro() {
@@ -114,19 +116,37 @@
     return "Arena";
   }
 
-  const originalStartBattle = startBattle;
-
-  startBattle = function (chosenTeam) {
-    if (busy) return; // cegah ketukan ganda
+  /**
+   * Layar loading arena. Bisa dipakai file lain (realtime.js: arena 3D).
+   * opts.stage     : nama tempat di bawah "MEMASUKI ARENA"
+   * opts.bg        : gambar latar (opsional; kalau gagal dimuat, tampilan lama tetap)
+   * opts.onStart() : dipanggil saat layar loading muncul
+   * opts.onFull()  : dipanggil saat bar penuh
+   * opts.waitReady(done): tunda memudar sampai done() dipanggil
+   * opts.keepMusicHeld: musik tetap hening setelah layar loading hilang
+   * opts.cls       : kelas tambahan untuk layar loading
+   */
+  function play(opts) {
+    opts = opts || {};
+    if (busy) return false; // cegah ketukan ganda
     busy = true;
 
     const overlay = buildOverlay();
-    overlay.querySelector(".ai-stage").textContent = stageLabel();
+    if (opts.cls) overlay.classList.add(opts.cls);
+    if (opts.bg) {
+      const bg = el("div", "ai-bg");
+      const img = new Image();
+      img.onload = function () { bg.style.backgroundImage = "url('" + opts.bg + "')"; bg.classList.add("on"); };
+      img.src = opts.bg;
+      overlay.insertBefore(bg, overlay.firstChild);
+    }
+    overlay.querySelector(".ai-stage").textContent = opts.stage || stageLabel();
     const flavorEl = overlay.querySelector(".ai-flavor");
     flavorEl.textContent = FLAVOR[Math.floor(Math.random() * FLAVOR.length)];
     document.body.appendChild(overlay);
 
     if (window.AccurantAudio) window.AccurantAudio.holdMusic(true); // musik latar memudar & hening
+    try { if (opts.onStart) opts.onStart(); } catch (err) { console.error(err); }
 
     // paksa reflow supaya transisi masuk berjalan
     void overlay.offsetWidth;
@@ -146,18 +166,28 @@
     // Bar penuh: buka arena di balik layar, lalu pudarkan layar loading dengan halus
     setTimeout(function () {
       clearTimeout(flavorTimer);
-      try {
-        originalStartBattle.call(window, chosenTeam); // main.js: pindah ke arena & mulai battle
-      } catch (err) {
-        console.error(err);
-      }
-      if (window.AccurantAudio) window.AccurantAudio.holdMusic(false); // arena aktif -> ambience.js tetap menahan musik
-
-      overlay.classList.add("leave");
-      setTimeout(function () {
-        overlay.remove();
-        busy = false;
-      }, FADE_OUT_MS + 100);
+      try { if (opts.onFull) opts.onFull(); } catch (err) { console.error(err); }
+      let finished = false;
+      const finish = function () {
+        if (finished) return;
+        finished = true;
+        if (window.AccurantAudio && !opts.keepMusicHeld) window.AccurantAudio.holdMusic(false); // arena aktif -> ambience.js tetap menahan musik
+        overlay.classList.add("leave");
+        setTimeout(function () {
+          overlay.remove();
+          busy = false;
+        }, FADE_OUT_MS + 100);
+      };
+      if (opts.waitReady) opts.waitReady(finish); else finish();
     }, LOAD_MS);
+    return true;
+  }
+
+  window.AccurantArenaIntro = { play: play };
+
+  const originalStartBattle = startBattle;
+
+  startBattle = function (chosenTeam) {
+    play({ onFull: function () { originalStartBattle.call(window, chosenTeam); } }); // main.js: pindah ke arena & mulai battle
   };
 })();

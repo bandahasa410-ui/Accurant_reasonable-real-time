@@ -157,6 +157,12 @@ export function buildTutor() {
     L.noise(g, w, h, 3000, 0.18, false);
   });
   ringTex.wrapS = ringTex.wrapT = THREE.ClampToEdgeWrapping;
+  const toWorldF = (lx, lz) => [-lx, Z1 - lz];   // bingkai "front": rot = PI
+  const exitDoor = L.exitDoor(G.front, { x: 7, w: 2.0, spring: 2.1, frameW: 3.1, frameH: 4.2, depth: 0.36, frameMat: B.m.get("trim").material, signY: 4.75, signW: 2.4 });
+  { const [a, b] = toWorldF(7 - 1.55, 0), [c, d] = toWorldF(7 + 1.55, 0.66); AB(a, c, b, d, 4.2, false); }
+  const [exX, exZ] = toWorldF(7, 0.36 + 1.35), [inX, inZ] = toWorldF(7, -0.8);
+  const exit = { x: exX, z: exZ, r: 1.5, yaw: frames.front.rot + Math.PI, inX, inZ, door: exitDoor };
+
   for (const [x, z] of [[12.3, -6.8], [12.6, -3.0]]) {
     const r = -Math.PI / 2;
     for (const s of [-1, 1]) B.add("wood", new THREE.BoxGeometry(0.08, 1.5, 0.08), L.M4(x + 0.18, 0.72, z + s * 0.42, 0, 0, -0.18), 1);
@@ -183,7 +189,7 @@ export function buildTutor() {
   return {
     key: "tutor", name: "Arena Tutorial", group, cloths,
     boundary: [[X0, Z0], [X1 - 0.22, Z0], [X1 - 0.22, Z1], [X0, Z1]],   // tembok timur punya kaki tembok 0.21 m
-    boxes, circles,
+    boxes, circles, exit,
     spawn: { x: -7, z: 5.5, yaw: Math.PI, camYaw: 0 },
     dummies,
     update(t, dt) {
@@ -191,6 +197,7 @@ export function buildTutor() {
       for (const c of cloths) c.step(dt, t);
       circleA.update(t, dt); circleB.update(t, dt);
       fog.update(t);
+      exitDoor.update(t, exit.near);
     },
   };
 }

@@ -1,5 +1,13 @@
 # Catatan Update Accurant Stage
 
+## v2.2.2 (19 Des 2026) · Pintu ke Ruang Pelatihan
+
+| Bagian | Sekarang |
+|---|---|
+| Pintu keluar | Di ketiga arena 3D ada pintu kayu lengkung berpapan "Ruang Pelatihan" (Arena Pelatihan: tembok di belakang titik mulai; Arena Tutorial: tembok selatan di belakang lingkaran sihir; Benteng Arena: seberang gerbang utama). Mendekati lingkaran bercahaya di depan pintu memunculkan jendela "Pintu ke Ruang Pelatihan · Nanti progres mu hilang lho. Ga dapat hadiah, mampus." dengan tombol Keluar dan Tetap di sini. Keluar: pintu terbuka, aula Ruang Pelatihan terlihat di baliknya, murid melangkah masuk, layar menggelap, lalu tiba di halaman Ruang Pelatihan. Menjauh dari pintu menutup jendelanya. |
+| Tombol keluar lain | "← Keluar", Esc, dan tombol back HP sekarang menanyakan hal yang sama dulu ("Keluar dari arena?"), lalu kembali ke layar sebelumnya. Back sekali lagi saat jendela terbuka = batal. |
+| Loading screen | Loading screen lama ("MEMASUKI ARENA", lingkaran rune, bar) dipakai lagi setiap masuk arena 3D, dan menunggu sampai arena siap. Gambar latar per map bisa ditambahkan: `assets/realtime/loading-latih.jpg`, `loading-tutor.jpg`, `loading-benteng.jpg` (kalau belum ada, tampilan lama saja). |
+
 ## v2.2.1 (19 Des 2026) · Accurant Stage: real-time 3D
 
 | Bagian | Sekarang |

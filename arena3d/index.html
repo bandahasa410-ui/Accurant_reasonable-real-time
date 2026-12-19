@@ -43,6 +43,17 @@
   body.embed #btnExit { display: block; }
   body.embed #title { left: calc(max(10px, env(safe-area-inset-left)) + 96px); }
   body.embed #btnArena, body.embed #btnRig, body.embed #btnSlow, body.embed #fps { display: none; }
+  #doorAsk { display: none; position: fixed; z-index: 7; left: 50%; top: 46%; transform: translate(-50%, -50%); width: min(340px, 76vw); padding: 14px 16px 13px; text-align: center;
+    background: linear-gradient(180deg, rgba(34,30,40,.96), rgba(20,18,26,.96)); border: 1px solid rgba(201,176,122,.65); border-radius: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.55), inset 0 0 18px rgba(201,176,122,.08); }
+  #doorAsk.open { display: block; animation: askIn .18s ease-out; }
+  @keyframes askIn { from { opacity: 0; transform: translate(-50%, -44%); } }
+  #doorAskTitle { display: block; font: 700 15px Georgia, "Times New Roman", serif; letter-spacing: .04em; color: #f3e6c8; }
+  #doorAsk p { margin: 7px 0 12px; font-size: 13px; line-height: 1.4; color: #ddd6c8; }
+  #doorAsk .row { display: flex; gap: 10px; justify-content: center; }
+  #doorAsk button { flex: 1; min-height: 38px; border-radius: 9px; font: 700 13px system-ui, sans-serif; letter-spacing: .03em; color: #eef0f6; background: rgba(48,54,72,.95); border: 1px solid rgba(170,185,220,.4); }
+  #doorAsk #doorExit { background: linear-gradient(180deg, #a3392f, #7a2520); border-color: #e59a86; color: #fff3ea; }
+  #doorAsk button:active { transform: scale(.96); }
+  #fade { position: fixed; inset: 0; z-index: 10; background: #000; opacity: 0; pointer-events: none; }
   @media (max-height: 420px) { #title > span { display: none; } }
   @media (pointer: fine) { #joyHint { display: none; } }
 </style>
@@ -59,6 +70,8 @@
 <button id="shoot" type="button">SERANG</button>
 <div class="hud" id="combo"><i></i><i></i><i></i></div>
 <div class="hud" id="fps"></div>
+<div id="doorAsk" role="dialog" aria-labelledby="doorAskTitle"><b id="doorAskTitle">Pintu ke Ruang Pelatihan</b><p>Nanti progres mu hilang lho. Ga dapat hadiah, mampus.</p><div class="row"><button id="doorStay" type="button">Tetap di sini</button><button id="doorExit" type="button">Keluar</button></div></div>
+<div id="fade"></div>
 <div class="hud" id="rotate">Putar HP ke posisi tidur (landscape)<br>biar arenanya pas.</div>
 <script type="module" src="./main.js"></script>
 </body>

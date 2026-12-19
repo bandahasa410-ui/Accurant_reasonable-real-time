@@ -5,8 +5,11 @@
    - Bertempur (Roulette / Roster) -> Benteng Arena 3D
    - Berlatih                       -> Arena Pelatihan 3D
    - Tutorial                       -> Arena Tutorial 3D
-   Arena 3D dibuka di atas layar game (iframe layar penuh). Tombol "← Keluar",
-   Esc, atau tombol back HP menutupnya dan kembali ke layar sebelumnya.
+   Arena 3D dibuka di atas layar game (iframe layar penuh), didahului layar
+   loading lama (arenaIntro.js) dengan gambar per arena kalau sudah ada.
+   Keluar selalu ditanya dulu ("Nanti progres mu hilang lho..."):
+   - lewat pintu di arena -> tiba di Ruang Pelatihan
+   - tombol "← Keluar", Esc, tombol back HP -> kembali ke layar sebelumnya
 
    Untuk sementara hanya Murid Akademi (model 3D) yang bisa dipakai.
    Semua karakter lain tetap tampil di layar pilih karakter, tapi terkunci
@@ -25,12 +28,16 @@ const RT_LOCK_TEXT = "Belum bisa dipakai";
 const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial" };
 
 /* ---------- Layar arena 3D (iframe) ---------- */
+// Gambar loading per arena (prompt di catatan). Kalau belum ada, layar loading lama tampil seperti biasa.
+const RT_LOADING_BG = { benteng: "assets/realtime/loading-benteng.jpg", latih: "assets/realtime/loading-latih.jpg", tutor: "assets/realtime/loading-tutor.jpg" };
+
 const AccurantRealtime = (function () {
   let overlay = null;
   let frame = null;
+  let ready = false;       // arena 3D sudah tampil (pesan accurant3d-ready)
+  let onReady = null;
 
-  function open(arena) {
-    if (overlay) return;
+  function build(arena) {
     overlay = document.createElement("div");
     overlay.id = "rt-overlay";
     frame = document.createElement("iframe");
@@ -49,6 +56,26 @@ const AccurantRealtime = (function () {
     overlay.classList.add("show");
   }
 
+  function open(arena) {
+    if (overlay) return;
+    ready = false;
+    onReady = null;
+    const intro = window.AccurantArenaIntro; // arenaIntro.js: layar loading lama ("MEMASUKI ARENA")
+    if (!intro) { build(arena); return; }
+    intro.play({
+      stage: RT_ARENA_NAME[arena],
+      bg: RT_LOADING_BG[arena],
+      cls: "rt-intro",
+      keepMusicHeld: true,
+      onStart: function () { build(arena); }, // arena 3D dimuat di balik layar loading
+      waitReady: function (done) {
+        if (ready || !overlay) { done(); return; }
+        onReady = done;
+        setTimeout(function () { if (onReady === done) { onReady = null; done(); } }, 15000); // jaga-jaga: jangan menunggu selamanya
+      }
+    });
+  }
+
   function close() {
     if (!overlay) return;
     try {
@@ -57,18 +84,33 @@ const AccurantRealtime = (function () {
     overlay.remove();
     overlay = null;
     frame = null;
+    ready = false;
+    if (onReady) { const f = onReady; onReady = null; f(); }
     document.body.classList.remove("rt-open");
     if (window.AccurantAudio) window.AccurantAudio.holdMusic(false);
   }
 
   function isOpen() { return !!overlay; }
 
+  // Tombol back HP: arena 3D menampilkan jendela "Keluar?" dulu (back lagi = batal).
+  function back() {
+    if (!overlay) return;
+    if (!ready) { close(); return; }
+    try { frame.contentWindow.postMessage({ type: "accurant3d-back" }, "*"); } catch (e) { close(); }
+  }
+
   window.addEventListener("message", function (e) {
     if (!frame || e.source !== frame.contentWindow || !e.data) return;
-    if (e.data.type === "accurant3d-exit") close();
+    if (e.data.type === "accurant3d-ready") {
+      ready = true;
+      if (onReady) { const f = onReady; onReady = null; f(); }
+    } else if (e.data.type === "accurant3d-exit") {
+      close();
+      if (e.data.to === "pelatihan" && typeof goToPelatihan === "function") goToPelatihan(); // lewat pintu: tiba di Ruang Pelatihan (v20.js)
+    }
   });
 
-  return { open: open, close: close, isOpen: isOpen };
+  return { open: open, close: close, isOpen: isOpen, back: back };
 })();
 window.AccurantRealtime = AccurantRealtime;
 

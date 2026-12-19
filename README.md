@@ -16,7 +16,8 @@ Buka `index.html` di browser. Game juga bisa dipasang seperti aplikasi (PWA).
 ## Kontrol arena 3D
 - HP: geser di layar kiri untuk lari, geser di layar kanan untuk putar kamera, tombol SERANG (bisa ditahan untuk combo 3 serangan).
 - Komputer: WASD / panah untuk lari, Spasi untuk serang.
-- Tombol "← Keluar", Esc, atau tombol back HP: kembali ke game.
+- Pintu "Ruang Pelatihan" di tiap arena: keluar ke Ruang Pelatihan (ditanya dulu).
+- Tombol "← Keluar", Esc, atau tombol back HP: ditanya dulu, lalu kembali ke layar sebelumnya.
 - Arena 3D juga bisa dibuka sendiri: `arena3d/index.html?arena=latih` (atau `tutor`, `benteng`).
 
 ## Folder
