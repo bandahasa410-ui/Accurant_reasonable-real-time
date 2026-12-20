@@ -759,6 +759,11 @@ export function buildHero(THREE, opt = {}) {
     [0.52, DOWN, [0, -0.135, 0.07]],
     [0.85, {}]
   ]);
+  // 6) melompat: lutut ditekuk, lengan sedikit naik (dipakai selama di udara)
+  const AIR = { hips: [-4, 0, 0], spine: [8, 0, 0], chest: [4, 0, 0], head: [-6, 0, 0],
+    thigh_L: [-62, 0, -4], shin_L: [84, 0, 0], foot_L: [-12, 0, 0], thigh_R: [-24, 0, 4], shin_R: [52, 0, 0], foot_R: [-18, 0, 0],
+    upperArm_L: [-34, 0, -38], forearm_L: [-52, 0, 0], upperArm_R: [-38, 0, ARMIN + 14], forearm_R: [-46, 0, 0], hand_R: { aim: V(0, -0.3, 1) } };
+  const jump = attackClip("Lompat", 0.6, [[0, AIR, [0, 0.04, 0]], [0.6, AIR, [0, 0.04, 0]]]);
   const attacks = [
     { clip: atk1, release: 0.2, chain: 0.4, cancel: 0.3, power: 1 },
     { clip: atk2, release: 0.24, chain: 0.44, cancel: 0.34, power: 1 },
@@ -767,5 +772,5 @@ export function buildHero(THREE, opt = {}) {
     { clip: cast2, release: 0.3, chain: 0.62, cancel: 0.55, power: 0, name: "plant" }
   ];
 
-  return { group, skeleton, bones: B, staff, staffTip, clips: { idle, run, atk1, atk2, atk3, cast1, cast2 }, attacks, parts, crystalMat: crysMat };
+  return { group, skeleton, bones: B, staff, staffTip, clips: { idle, run, jump, atk1, atk2, atk3, cast1, cast2 }, attacks, parts, crystalMat: crysMat };
 }

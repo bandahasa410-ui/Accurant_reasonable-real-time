@@ -1,5 +1,19 @@
 # Catatan Update Accurant Stage
 
+## v2.4.0 (20 Des 2026) · Duel bot 1 lawan 1, lompat, lari
+
+| Bagian | Sekarang |
+|---|---|
+| Sistem giliran dihapus | Semua kode pertarungan giliran lama dibuang (layar battle, panel skill giliran, AI giliran, tingkat kesulitan, formasi, konsep, banner, efek arena lama, layar hasil lama). Accurant Stage sekarang hanya real-time. Toko, Museum, Kamar, Ramuan, Artefak, Misi tetap ada. |
+| Duel bot 1v1 | Bertempur membuka duel real-time 1 lawan 1 di Benteng Arena 3D melawan bot yang memakai murid. **Roulette**: pilih muridmu, lawan diacak sistem. **Roster**: pilih muridmu, lalu "Pilih Lawan ›" dan pilih murid lawan. Hitung mundur 3-2-1-MULAI!, lalu bot mengejar, menembak, menghindar ke samping, lari, kadang lompat, dan memakai keempat skill muridnya (skill bertahan saat HP tipis, pamungkas kalau siap). Skill dan status bekerja dua arah: stun, beku, bisu, tidur, segel skill 4, cermin, pembalik damage, black hole, dsb. juga mengenai pemain. |
+| Hasil duel | HP salah satu habis: murid roboh, muncul "MENANG!" atau "KALAH" (lama duel, sisa HP) dengan tombol Tanding lagi dan Keluar. Hasil masuk Kabar terakhir di Kamar. Hadiah duel real-time menyusul. |
+| Lompat | Tombol LOMPAT (di kiri tombol skill) atau tombol J. Tinggi lompatan sekitar 0,9 m. |
+| Lari | Tombol LARI di kiri (ketuk untuk nyala/mati) atau tahan Shift. Lari 6,6 m/dtk (jalan biasa 4 m/dtk) dan **memakan 1 MP setiap 2 meter** yang benar-benar ditempuh. MP habis: lari berhenti sendiri. |
+| Bar HP dan mana | HP dan MP murid tampil sebagai bar (HP hijau, mana biru) di kiri atas. Lawan punya bar sendiri di kanan atas (HP merah) dan bar kecil di atas kepalanya. |
+| Stun poin | Stun poin menumpuk sebagai persen dari MP target; 100% = stun 1,5 detik, lalu turun pelan sendiri. |
+| Layar game | Ruang Belajar (Baca, Ensiklopedia, Kuis), Daftar Karakter, dan Kamar sekarang memakai data real-time: HP, Mana, Regen, 4 skill dengan MP dan cooldown detik. Bacaan Kontrol menjelaskan lompat dan lari. |
+| Belum | Bot 3 lawan 3, model 3D per murid, hadiah duel, dan memakai ramuan/item saat real-time. |
+
 ## v2.3.0 (20 Des 2026) · 30 murid bisa dimainkan
 
 | Bagian | Sekarang |

@@ -7,10 +7,8 @@
       Dua yang tidak dipilih harus dibeli di Toko.
    2. (dihapus) dulu: gambar karakter Artifact / Mutation / Confer dikosongkan.
       Sekarang mereka memakai lambang dari systemEmblems.js.
-   3. Keluar dari arena (mis. langsung ke beranda): banner, timer, dan bar
-      "Giliran musuhmu" dibersihkan supaya tidak ikut tampil di beranda.
-   4. Teks kesulitan & keterangan aturan Roulette di layar pilih tim.
-   5. Ramuan penawar juga menghilangkan Blind.
+   3-6. (dihapus) tambalan pertarungan giliran lama (banner, timer giliran,
+      teks kesulitan, panel skill). Accurant Stage memakai pertarungan real-time 3D.
    ============================================ */
 
 /* ---------- 1. AKUN PEMULA ---------- */
@@ -177,95 +175,3 @@ function showStarterPick(onDone) {
 /* ---------- 2. (dihapus) Gambar kosong Artifact / Mutation / Confer ----------
    Dulu bagian ini mengosongkan gambar karakter tiga sistem itu karena lambangnya
    belum ada. Sekarang lambangnya ada (systemEmblems.js), jadi pengosongan dihapus. */
-
-
-/* ---------- 3. BERSIHKAN ELEMEN ARENA SAAT KELUAR ARENA ---------- */
-function cleanupArenaOverlays() {
-  try { clearBanners(); } catch (e) { /* banner.js */ }
-  try { hideEnemyThinking(); } catch (e) { /* battle.js */ }
-  try { stopPlayerTimer(); hideTurnControls(); } catch (e) { /* mechanics.js */ }
-  const sp = document.getElementById("skill-panel");
-  if (sp) sp.classList.add("hidden");
-  document.body.classList.remove("skill-panel-open");
-}
-
-hideAllScreens = (function (orig) {
-  return function () {
-    const wasInBattle = !document.getElementById("battle-screen").classList.contains("hidden");
-    orig();
-    if (wasInBattle) cleanupArenaOverlays(); // pindah dari arena ke layar lain
-  };
-})(hideAllScreens);
-
-
-/* ---------- 4. TEKS KESULITAN ---------- */
-if (typeof DIFFICULTY_STYLE !== "undefined") {
-  DIFFICULTY_STYLE.easy.roulette = "4 lawan Junior. Mereka agak bodoh dan sering salah langkah. Tanpa timer giliran.";
-  DIFFICULTY_STYLE.normal.roulette = "4 lawan Junior-Senior yang membaca keadaan. Tanpa timer giliran.";
-  DIFFICULTY_STYLE.hard.roulette = "Acak: 4 lawan setara, 3 lawan satu kedudukan di atasmu, atau 1 Master + 1 teman. Giliranmu 10 detik.";
-  DIFFICULTY_STYLE.extreme.roulette = "Acak: 2 Master + 2 Abyss, 2 Abyss + 1 Vanguard, atau 1 Vanguard + 1 Sentinel. Giliranmu 5 detik.";
-  DIFFICULTY_STYLE.easy.roster = "Musuh bertarung sembarangan dan sering salah langkah. Stat musuh tidak berubah. Tanpa timer.";
-  DIFFICULTY_STYLE.normal.roster = "Musuh membaca keadaan: perisai, penyembuhan, dan stun. Tanpa timer giliran.";
-  DIFFICULTY_STYLE.hard.roster = "Stat musuh tidak berubah, tetapi AI lebih pintar dan nekat. Giliranmu 10 detik.";
-  DIFFICULTY_STYLE.extreme.roster = "Stat musuh tidak berubah, tetapi AI paling pintar dan paling nekat. Giliranmu 5 detik.";
-}
-
-if (typeof updateStartButton === "function") {
-  updateStartButton = (function (orig) {
-    return function () {
-      orig();
-      if (arenaMode === "roulette" && selectionPhase === "player" && selectedCharacterIds.length >= MIN_TEAM_SIZE) {
-        const hint = document.getElementById("arena-reward-hint");
-        if (hint) hint.textContent += " · " + describeRouletteRule(buildChosenTeam()); // arena.js
-      }
-    };
-  })(updateStartButton);
-}
-
-
-/* ---------- 5. RAMUAN PENAWAR JUGA MENGHILANGKAN BLIND ---------- */
-// (items.js dimuat setelah mechanics.js, jadi pembungkusnya dipasang di sini)
-applyItemEffect = (function (orig) {
-  return function (item, target, userLabel) {
-    const result = orig(item, target, userLabel);
-    if (item.effect && item.effect.type === "cleanse" && target) {
-      target.statusEffects = target.statusEffects.filter(function (e) { return e.type !== "blind"; });
-    }
-    return result;
-  };
-})(applyItemEffect);
-
-/* ---------- 6. LAYAR PENDEK: panel skill tidak menutupi target ----------
-   Di HP kecil (tinggi layar <= 430px) panel skill menutupi musuh baris bawah,
-   padahal pemain harus mengetuk musuh itu sebagai target. Saat skill sudah
-   dipilih dan menunggu target, panel diringkas: hanya skill terpilih + Batal. */
-(function compactTargetingPanel() {
-  if (typeof showSkillPanel !== "function") return;
-  const original = showSkillPanel;
-  showSkillPanel = function (unit) {
-    original.apply(this, arguments);
-    const panel = document.getElementById("skill-panel");
-    const targeting = !!(pendingSkill && typeof skillNeedsManualTarget === "function" && skillNeedsManualTarget(pendingSkill));
-    if (panel) panel.classList.toggle("targeting", targeting);
-    // Clay meniru skill musuh: 12 skill -> panel ringkas & bisa digulir
-    const list = document.getElementById("skill-list");
-    if (list) list.classList.toggle("many", list.children.length > 7);
-  };
-  const st = document.createElement("style");
-  st.textContent = `
-@media (max-height: 430px) {
-  #skill-panel.targeting .skill-btn:not(.skill-selected) { display: none; }
-  #skill-panel.targeting .skill-list { grid-template-columns: 1fr; }
-  #skill-panel.targeting .skill-panel-title::after { content: "  ·  ketuk target"; color: #ffd84a; }
-}
-#skill-panel { max-height: 66vh; overflow-y: auto; overscroll-behavior: contain; }
-.skill-list.many { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.skill-list.many .skill-preview { display: none; }
-@media (max-width: 760px) { .skill-list.many { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* Nama karakter: jangan dipotong di tengah kata ("Gara n"). Kalau tidak muat, diberi "…". */
-.fh-name-text { overflow-wrap: normal; word-break: normal; }
-@media (max-width: 760px), (max-height: 430px) {
-  .fh-name-text { display: block; white-space: nowrap; text-overflow: ellipsis; font-size: .92em; }
-}`;
-  document.head.appendChild(st);
-})();

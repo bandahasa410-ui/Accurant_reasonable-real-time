@@ -5,7 +5,8 @@ import { buildWorld } from "./world.js";
 import { buildLatih } from "./latih.js";
 import { buildTutor } from "./tutor.js";
 import { buildBenteng } from "./benteng.js";
-import { createSkills } from "./skills.js";
+import { createSkills, makeStatBox } from "./skills.js";
+import { createBot } from "./bot.js";
 
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
@@ -14,6 +15,9 @@ const low = isTouch || Q.has("low");
 const EMBED = Q.has("embed") && window.parent !== window;
 if (EMBED) document.body.classList.add("embed");
 function tellGame(type, extra) { if (EMBED) { try { window.parent.postMessage(Object.assign({ type }, extra), "*"); } catch (_) { } } }
+// ?lawan=<id murid>: duel 1 lawan 1 melawan bot murid di Benteng Arena (tanpa boneka)
+const LAWAN = (Q.get("lawan") || "").toLowerCase();
+const DUEL = !!LAWAN && (window.ACCURANT_MURID || []).some(m => m.id === LAWAN) && (Q.get("arena") || "benteng") === "benteng";
 
 // kabut eksponensial biasa (bukan kuadrat): katedral & kota memudar pelan, tebing dan gunung tetap samar terlihat
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )", "exp( - fogDensity * vFogDepth )");
@@ -97,6 +101,7 @@ const mixer = new THREE.AnimationMixer(hero.group);
 const ACT = {
   idle: mixer.clipAction(hero.clips.idle),
   run: mixer.clipAction(hero.clips.run),
+  jump: mixer.clipAction(hero.clips.jump),
 };
 const ATK = hero.attacks.map(a => {
   const act = mixer.clipAction(a.clip);
@@ -131,11 +136,14 @@ const bolts = [];
 const coreMat = new THREE.MeshBasicMaterial({ color: 0xe6f1ff });
 const coreGeo = new THREE.SphereGeometry(0.055, 12, 8);
 const boltLight = new THREE.PointLight(0x7fb0ff, 0, 6, 2); scene.add(boltLight);
-function fireBolt(from, dir, power) {
-  const core = new THREE.Mesh(coreGeo, coreMat); core.position.copy(from); scene.add(core);
+const foeMat = new THREE.MeshBasicMaterial({ color: 0xffe2dc });
+const foeGlowTex = radialTex([[0, "rgba(255,255,255,1)"], [0.2, "rgba(255,210,200,0.95)"], [0.5, "rgba(255,110,90,0.45)"], [1, "rgba(255,60,40,0)"]]);
+function fireBolt(from, dir, power, owner) {
+  const foe = owner === "bot";                       // tembakan bot: kemerahan supaya mudah dibedakan
+  const core = new THREE.Mesh(coreGeo, foe ? foeMat : coreMat); core.position.copy(from); scene.add(core);
   core.scale.setScalar(power > 1 ? 1.7 : 1);
-  const glow = new THREE.Sprite(addMat(glowTex, 0.95)); glow.scale.setScalar(0.55); core.add(glow);
-  bolts.push({ core, dir: dir.clone(), power, dist: 0, t: 0 });
+  const glow = new THREE.Sprite(addMat(foe ? foeGlowTex : glowTex, 0.95)); glow.scale.setScalar(0.55); core.add(glow);
+  bolts.push({ core, dir: dir.clone(), power, dist: 0, t: 0, owner: owner || "player" });
   sprite(glowTex, from, power > 1 ? 0.45 : 0.25, 0.18, null, 1, 5);   // kilatan di ujung tongkat
 }
 function burst(pos, n = 14, color = sparkTex) {
@@ -162,6 +170,9 @@ let camYaw = 0, camPitch = 0.2, camDist = 5.4, camCur = 5.4;
 let atk = null;                        // { i, t, released, aimYaw }
 let comboNext = 0, comboTimer = 0;
 let runW = 0, speed = 0, time = 0, yawVel = 0, lean = 0;
+let vy = 0, airW = 0, sprintOn = false, sprintAcc = 0;   // lompat & lari
+let bot = null, duel = null, playerKO = false, playerUnit = null;   // duel 1 lawan 1 (?lawan=)
+const slide = new THREE.Vector3();     // dorongan dari skill lawan yang belum dijalankan
 const camTarget = new THREE.Vector3(0, 1.5, 0);
 const dots = [...document.querySelectorAll("#combo i")];
 
@@ -194,7 +205,7 @@ function loadLevel(key) {
   scene.add(level.group);
   world.place(key);
   setBoundary(level.boundary);
-  for (const dd of level.dummies) {
+  for (const dd of (DUEL ? [] : level.dummies)) {
     const d = L.makeDummy(dd.type);
     d.pivot.userData.dynamic = true; L.mergeStatic(d.g); L.mergeStatic(d.pivot);   // satu mesh per bahan
     d.g.position.set(dd.x, 0, dd.z);
@@ -209,7 +220,7 @@ function loadLevel(key) {
   heroYaw = sp.yaw; hero.group.rotation.y = heroYaw;
   camYaw = sp.camYaw; camPitch = 0.2; camDist = 5.4; camCur = camDist;
   camTarget.set(sp.x, 1.5, sp.z);
-  atk = null; speed = 0; runW = 0; comboTimer = 0;
+  atk = null; speed = 0; runW = 0; comboTimer = 0; vy = 0;
   if (typeof closeAsk === "function") { closeAsk(); exiting = null; doorArmed = true; fadeEl.style.opacity = "0"; }
   for (const a of ATK) { a.w = 0; a.fadeOut = false; a.act.paused = true; a.act.setEffectiveWeight(0); }
   dots.forEach(d => d.classList.remove("on"));
@@ -301,9 +312,25 @@ stageEl.addEventListener("wheel", e => { camDist = Math.min(10, Math.max(2.6, ca
 addEventListener("keydown", e => {
   if (e.key === "Escape") { toggleAsk(); return; }
   input.keys.add(e.code);
-  if (e.code === "Space" || e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) { input.atkHeld = true; tryAttack(); } }
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { input.atkHeld = true; tryAttack(); } }
+  if (e.code === "KeyJ" && !e.repeat) tryJump();
 });
-addEventListener("keyup", e => { input.keys.delete(e.code); if (e.code === "Space" || e.code === "KeyJ") input.atkHeld = false; });
+addEventListener("keyup", e => { input.keys.delete(e.code); if (e.code === "Space") input.atkHeld = false; });
+// LOMPAT (gratis) & LARI (nyala/mati, makan 1 MP tiap 2 meter)
+const btnJump = document.getElementById("btnJump"), btnRun = document.getElementById("btnRun");
+btnJump.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); tryJump(); });
+btnRun.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); setSprint(!sprintOn); });
+function setSprint(on) {
+  if (on && SK && SK.H.mp < 1) { runMsg("MP habis, belum bisa lari"); on = false; }
+  sprintOn = on; btnRun.classList.toggle("on", on);
+}
+function runMsg(t) { const el = document.getElementById("castName"); if (!el) return; el.textContent = t; el.classList.add("on", "warn"); clearTimeout(runMsg.t); runMsg.t = setTimeout(() => el.classList.remove("on", "warn"), 1100); }
+function tryJump() {
+  if (exiting || hero.group.position.y > 0.01 || vy !== 0) return;
+  if (SK && (SK.locked() || SK.rooted())) return;
+  if (duel && !duel.running) return;
+  vy = JUMP_V;
+}
 const btnAtk = document.getElementById("shoot");
 btnAtk.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); input.atkHeld = true; tryAttack(); });
 for (const ev of ["pointerup", "pointercancel", "pointerleave"]) btnAtk.addEventListener(ev, () => { input.atkHeld = false; });
@@ -409,12 +436,14 @@ function aimYawFor() {
 }
 function tryAttack() {
   if (exiting) return;
+  if (SK && SK.actBlocked()) return false;
+  if (duel && !duel.running) return false;
   if (atk && atk.t < ATK[atk.i].chain) return false;     // belum boleh lanjut combo
   const i = comboTimer > 0 ? comboNext : 0;
   if (atk) ATK[atk.i].fadeOut = true;
   const a = ATK[i];
   a.act.reset(); a.act.paused = false; a.act.play(); a.fadeOut = false;
-  atk = { i, t: 0, released: false, aimYaw: aimYawFor() };
+  atk = { i, t: 0, released: false, aimYaw: aimYawFor() + (SK && SK.blind() ? (Math.random() - 0.5) * 0.9 : 0) };   // buta: tembakan meleset
   comboNext = (i + 1) % 3; comboTimer = 1.3;
   dots.forEach((d, k) => d.classList.toggle("on", k === i));
   return true;
@@ -434,7 +463,10 @@ function startCast(name, yaw, fn) {
 /* ---------- loop ---------- */
 let last = performance.now();
 const tmp = new THREE.Vector3(), off = new THREE.Vector3(), probe = new THREE.Vector3();
-const RUN_SPEED = 4.0;                 // lari santai (jogging)
+const RUN_SPEED = 4.0;                 // jalan cepat / jogging
+const SPRINT_SPEED = 6.6;              // LARI: lebih cepat, makan MP
+const SPRINT_MP_PER_M = 0.5;           // 1 MP tiap 2 meter
+const JUMP_V = 5.3, GRAV = 15;         // lompat setinggi ~0,9 m
 function angDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 
 // jalan otomatis saat keluar: pintu terbuka, murid berbalik ke pintu lalu melangkah masuk, layar menggelap
@@ -489,9 +521,11 @@ function step(dtReal) {
   comboTimer = Math.max(0, comboTimer - dt);
   if (comboTimer === 0) dots.forEach(d => d.classList.remove("on"));
 
-  // gerak (lari santai) dengan percepatan halus
-  const locked = SK && SK.locked();
-  const want = rooted || atk || locked ? 0 : (mag > 0 ? RUN_SPEED * (SK ? SK.speedMul() : 1) * Math.max(0.55, mag) : 0);
+  // gerak dengan percepatan halus; LARI lebih cepat (makan MP)
+  const locked = SK && (SK.locked() || SK.rooted() || (duel && !duel.running && !exiting));
+  const sprinting = (sprintOn || input.keys.has("ShiftLeft") || input.keys.has("ShiftRight")) && mag > 0 && !(SK && SK.heavy()) && !(SK && SK.H.mp < 1);
+  if (sprintOn && SK && SK.H.mp < 1) { setSprint(false); runMsg("MP habis, lari berhenti"); }
+  const want = rooted || atk || locked ? 0 : (mag > 0 ? (sprinting ? SPRINT_SPEED : RUN_SPEED) * (SK ? SK.speedMul() : 1) * Math.max(0.55, mag) : 0);
   speed += (want - speed) * Math.min(1, dt * (want > speed ? 9 : 12));
   const prevYaw = heroYaw;
   if (!atk && !locked && mag > 0) heroYaw += angDiff(Math.atan2(dir.x, dir.z), heroYaw) * Math.min(1, dt * 11);
@@ -506,6 +540,14 @@ function step(dtReal) {
     const moved = Math.hypot(hp.x - px, hp.z - pz) / dt;
     if (moved < speed * 0.35) speed = Math.max(moved, speed * 0.6);
   }
+  if (slide.lengthSq() > 1e-6) { const sl = slide.clone().multiplyScalar(Math.min(1, dt * 8)); hp.add(sl); slide.sub(sl); pushOut(hp, HR); }   // terdorong skill lawan
+  // lari: 1 MP tiap 2 meter yang benar-benar ditempuh
+  if (sprinting && SK && !exiting) {
+    sprintAcc += Math.hypot(hp.x - px, hp.z - pz) * SPRINT_MP_PER_M;
+    if (sprintAcc >= 1) { const n = Math.floor(sprintAcc); sprintAcc -= n; SK.H.mp = Math.max(0, SK.H.mp - n); }
+  }
+  // lompat
+  if (vy !== 0 || hp.y > 0) { vy -= GRAV * dt; hp.y = Math.max(0, hp.y + vy * dt); if (hp.y <= 0) { if (vy < -3) sprite(sparkTex, tmp.copy(hp).setY(0.05), 0.5, 0.25, null, 0.5, 3); vy = 0; } }
 
   // bobot animasi (semua dicampur halus)
   runW += (Math.min(1, speed / (RUN_SPEED * 0.5)) - runW) * Math.min(1, dt * 12);
@@ -518,10 +560,13 @@ function step(dtReal) {
     a.act.setEffectiveWeight(a.w); atkSum += a.w;
   }
   const loco = Math.max(0, 1 - atkSum);
-  ACT.idle.setEffectiveWeight(loco * (1 - runW));
-  ACT.run.setEffectiveWeight(loco * runW);
+  airW += ((hp.y > 0.05 ? 1 : 0) - airW) * Math.min(1, dt * 14);
+  ACT.jump.setEffectiveWeight(loco * airW);
+  ACT.idle.setEffectiveWeight(loco * (1 - airW) * (1 - runW));
+  ACT.run.setEffectiveWeight(loco * (1 - airW) * runW);
   ACT.run.setEffectiveTimeScale(Math.max(0.6, speed / RUN_SPEED));
-  mixer.update(dt);
+  mixer.update(playerKO ? 0 : dt);
+  hero.bones.root.rotation.x += ((playerKO ? -1.45 : 0) - hero.bones.root.rotation.x) * Math.min(1, dt * 4);   // kalah: rebah
 
   // condong ke arah belokan saat lari
   const leanT = Math.max(-0.16, Math.min(0.16, -yawVel * 0.045)) * runW;
@@ -543,7 +588,17 @@ function step(dtReal) {
     boltLight.position.copy(b.core.position); boltLight.intensity = 3;
     if (Math.random() < 0.9) sprite(sparkTex, b.core.position, b.power > 1 ? 0.24 : 0.16, 0.22, b.dir.clone().multiplyScalar(-0.5), 0.7, -0.5);
     const bdmg = b.power > 1 ? 21 + Math.floor(Math.random() * 6) : 11 + Math.floor(Math.random() * 6);   // tembakan biasa 11-26, tanpa elemen
-    if (SK && SK.absorb(b.core.position, bdmg)) { burst(b.core.position, 10); removeBolt(i); continue; }   // diserap black hole Loid
+    if ((SK && SK.absorb(b.core.position, bdmg)) || (bot && bot.sk.absorb(b.core.position, bdmg))) { burst(b.core.position, 10); removeBolt(i); continue; }   // diserap black hole Loid
+    if (b.owner === "bot") {      // tembakan bot: kena pemain?
+      const dx = hp.x - b.core.position.x, dz = hp.z - b.core.position.z, cy = b.core.position.y - hp.y;
+      const hitMe = !playerKO && Math.hypot(dx, dz) < (b.power > 1 ? 0.45 : 0.36) && cy > 0.3 && cy < 2.0;
+      if (hitMe || b.dist > 26 || boltBlocked(b.core.position)) {
+        burst(b.core.position, b.power > 1 ? 22 : 14);
+        if (hitMe && bot) bot.sk.hitBasic(playerUnit, bdmg, b.dir, b.power > 1 ? 4 : 2.6);
+        removeBolt(i);
+      }
+      continue;
+    }
     let hit = null;
     for (const d of dummies) {
       if (d.ko) continue;
@@ -586,6 +641,8 @@ function step(dtReal) {
   }
 
   if (SK) SK.update(dt);
+  if (bot) bot.update(dt);
+  if (duel) duelStep(dtReal);
 
   // pintu keluar: dekat lingkaran di depan pintu -> tanya dulu
   const ex = level.exit;
@@ -620,6 +677,7 @@ function step(dtReal) {
   camera.lookAt(camTarget);
   camera.rotateX(0.12 * (1 - Math.min(1, Math.max(0, camPitch) / 0.9)));
   if (SK) SK.camShake(camera);
+  if (bot) placeTag();
 
   world.update(time, camera);
 }
@@ -638,6 +696,7 @@ let muridId = Q.get("murid");
 if (!muridId && !EMBED) { try { muridId = localStorage.getItem("accurant3d.murid"); } catch (_) { } }
 SK = createSkills({
   scene, hero, dummies, muridId, lights: { hemi, sun },
+  self: () => (bot ? playerUnit : null), foe: () => (bot ? bot.unit : null),
   blocked: (p) => boltBlocked(p),
   pushWalls: (p, r) => pushWalls(p, r),
   moveHero: (p, wallsOnly) => { hero.group.position.set(p.x, 0, p.z); if (wallsOnly) pushWalls(hero.group.position, HR); else pushOut(hero.group.position, HR); },
@@ -645,7 +704,7 @@ SK = createSkills({
   setYaw: (y) => { heroYaw = y; hero.group.rotation.y = y; },
   camYaw: () => camYaw,
   aimYaw: () => aimYawFor(),
-  busy: () => !!(exiting || askFrom),
+  busy: () => !!(exiting || askFrom || (duel && !duel.running)),
   casting: () => !!(atk && atk.skill && !atk.released),
   playCast: startCast,
   makeGhost: () => {          // bayangan Julian: murid kedua tembus pandang yang meniru gerak
@@ -659,10 +718,109 @@ SK = createSkills({
 if (hero.crystalMat) { hero.crystalMat.emissive = new THREE.Color(SK.murid.warna); hero.crystalMat.color = new THREE.Color(SK.murid.warna).lerp(new THREE.Color(0xffffff), 0.4); }
 if (!EMBED) { try { localStorage.setItem("accurant3d.murid", SK.murid.id); } catch (_) { } }
 
+/* ---------- duel 1 lawan 1 melawan bot murid (Benteng Arena, ?lawan=) ---------- */
+// murid pemain sebagai "unit" di daftar sasaran bot: HP/MP milik pemain, serangan bot lewat SK.defend
+playerUnit = {
+  g: hero.group, pivot: new THREE.Object3D(), mats: [], r: HR, type: "murid", mobile: true,
+  vx: 0, vz: 0, ax: 0, az: 0, hits: 0, flash: 0, isPlayer: true,
+  get hp() { return SK.H.hp; }, set hp(v) { SK.H.hp = Math.max(0, v); },
+  get mp() { return SK.H.mp; }, set mp(v) { SK.H.mp = Math.max(0, v); },
+  get maxHp() { return SK.H.maxHp; }, set maxHp(v) { },
+  get maxMp() { return SK.H.maxMp; }, set maxMp(v) { },
+  ext: {
+    defend: (v, o) => SK.defend(v, o),
+    push: (dir, m) => { const v = dir.clone(); v.y = 0; if (v.lengthSq() < 1e-6) return; v.setLength(m); slide.add(v); },
+    pullTo: (P, dt) => { const hp = hero.group.position, v = P.clone().sub(hp).setY(0), l = v.length(); if (l > 0.05) { hp.addScaledVector(v.normalize(), Math.min(l, 3.2 * dt)); pushWalls(hp, HR); } },
+    onKO: () => duelOver(false),
+  },
+};
+const duelUI = {};
+function setupDuel() {
+  const sp = level.spawn;
+  const foeSpot = { x: -sp.x * 0.85, z: -sp.z * 0.85 };     // seberang titik mulai pemain
+  bot = createBot({
+    scene, foeId: LAWAN, pos: foeSpot, yaw: Math.atan2(sp.x - foeSpot.x, sp.z - foeSpot.z),
+    playerUnit, playerPos: () => hero.group.position,
+    blocked: (p) => boltBlocked(p), pushWalls: (p, r) => pushWalls(p, r), pushOut: (p, r) => pushOut(p, r),
+    optimize: Q.has("full") ? null : optimizeHero,
+    makeGhost: () => { const g = buildHero(THREE); const mat = new THREE.MeshBasicMaterial({ color: 0xffd6cf, transparent: true, opacity: 0.36, depthWrite: false }); g.group.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; } }); g.group.visible = false; scene.add(g.group); return g; },
+    running: () => !!(duel && duel.running),
+    onBasic: (from, dir, power) => fireBolt(from, dir, power, "bot"),
+    onKO: () => duelOver(true),
+  });
+  dummies.push(bot.unit); SK.initUnit(bot.unit);
+  // HUD lawan (kanan atas) + papan nama kecil di atas kepala
+  duelUI.stat = makeStatBox("eStat", bot.murid, "foe");
+  duelUI.tag = document.createElement("div"); duelUI.tag.className = "hud etag";
+  duelUI.tag.innerHTML = `<b></b><span class="hp"><i></i></span><span class="mp"><i></i></span>`;
+  duelUI.tag.querySelector("b").textContent = bot.murid.nama;
+  duelUI.tag.style.setProperty("--c", bot.murid.warna);
+  document.body.appendChild(duelUI.tag);
+  duelUI.count = document.getElementById("countdown");
+  document.getElementById("resAgain").addEventListener("click", () => { hideResult(); restartDuel(); });
+  document.getElementById("resExit").addEventListener("click", () => { hideResult(); askFrom = "menu"; startExit(); });
+  document.getElementById("arenaName").textContent = "DUEL · " + SK.murid.nama.toUpperCase() + " VS " + bot.murid.nama.toUpperCase();
+  restartDuel();
+}
+function restartDuel() {
+  const sp = level.spawn, foeSpot = { x: -sp.x * 0.85, z: -sp.z * 0.85 };
+  hero.group.position.set(sp.x, 0, sp.z); heroYaw = sp.yaw; hero.group.rotation.y = heroYaw;
+  camYaw = sp.camYaw; camPitch = 0.2; camDist = 5.4; camTarget.set(sp.x, 1.5, sp.z);
+  for (let i = bolts.length - 1; i >= 0; i--) removeBolt(i);
+  atk = null; speed = 0; vy = 0; slide.set(0, 0, 0); playerKO = false; setSprint(false);
+  hero.bones.root.rotation.x = 0;
+  SK.reset();
+  bot.reset(foeSpot, Math.atan2(sp.x - foeSpot.x, sp.z - foeSpot.z));
+  SK.initUnit(bot.unit);
+  duel = { running: false, t: 0, count: 3.2, over: null, overT: 0 };
+}
+function duelStep(dtReal) {
+  const d = duel;
+  if (d.count > 0) {
+    d.count -= dtReal;
+    const n = Math.ceil(d.count - 0.2);
+    const txt = d.count <= 0.2 ? "MULAI!" : String(Math.max(1, n));
+    if (duelUI.count.textContent !== txt) { duelUI.count.textContent = txt; duelUI.count.classList.remove("pop"); void duelUI.count.offsetWidth; duelUI.count.classList.add("pop"); }
+    duelUI.count.classList.add("show");
+    if (d.count <= 0) { d.running = true; setTimeout(() => duelUI.count.classList.remove("show"), 650); }
+  } else if (d.running) d.t += dtReal;
+  if (d.over && !d.shown) { d.overT += dtReal; if (d.overT > 1.4) { d.shown = true; showResult(d.over === "win"); } }
+  const H = bot.sk.H; duelUI.stat.set(H.hp, H.maxHp, H.mp, H.maxMp, H.shieldT > 0 ? (H.blocks ? "Tahan " + H.blocks + "x" : H.shield > 0 ? "Shield " + Math.round(H.shield) : "") : "");
+}
+function duelOver(won) {
+  if (!duel || duel.over) return;
+  duel.running = false; duel.over = won ? "win" : "lose"; duel.overT = 0;
+  if (!won) { playerKO = true; atk = null; setSprint(false); }
+  tellGame("accurant3d-result", { won, foe: LAWAN, murid: SK.murid.id, time: Math.round(duel.t) });
+}
+function showResult(won) {
+  const el = document.getElementById("duelResult");
+  el.classList.toggle("win", won); el.classList.toggle("lose", !won);
+  document.getElementById("resTitle").textContent = won ? "MENANG!" : "KALAH";
+  document.getElementById("resSub").textContent = SK.murid.nama + " vs " + bot.murid.nama + " · " + Math.round(duel.t) + " detik" +
+    (won ? " · sisa HP " + Math.round(SK.H.hp) + "/" + SK.H.maxHp : " · HP " + bot.murid.nama + " tersisa " + Math.round(bot.sk.H.hp));
+  document.getElementById("resNote").textContent = "Hadiah duel real-time menyusul.";
+  el.classList.add("open"); document.body.classList.add("duel-end");
+}
+function hideResult() { document.getElementById("duelResult").classList.remove("open"); document.body.classList.remove("duel-end"); }
+const tagV = new THREE.Vector3();
+function placeTag() {
+  const t = duelUI.tag; if (!t) return;
+  tagV.copy(bot.group.position).setY(bot.group.position.y + 2.0).project(camera);
+  const on = tagV.z < 1 && !bot.unit.ko && !(duel && duel.count > 0.2) && Math.abs(tagV.x) < 1.1 && Math.abs(tagV.y) < 1.1;
+  t.style.display = on ? "" : "none"; if (!on) return;
+  t.style.transform = `translate(${((tagV.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - tagV.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+  const H = bot.sk.H;
+  t.querySelector(".hp i").style.width = Math.max(0, H.hp / H.maxHp * 100).toFixed(1) + "%";
+  t.querySelector(".mp i").style.width = Math.max(0, H.mp / H.maxMp * 100).toFixed(1) + "%";
+}
+
 /* ---------- mulai ---------- */
 let startKey = Q.get("arena");
 if (!LEVELS[startKey]) { try { startKey = localStorage.getItem("accurant3d.arena"); } catch (_) { startKey = null; } }
+if (DUEL) startKey = "benteng";
 loadLevel(LEVELS[startKey] ? startKey : "latih");
+if (DUEL) { document.body.classList.add("duel"); setupDuel(); }
 
 const fpsEl = document.getElementById("fps");
 let fc = 0, ft = 0;
@@ -686,6 +844,7 @@ window.__rtDispose = () => {
 window.__test = {
   input, tryAttack, hero, dummies, loadLevel, world, scene, camera, renderer,
   get sk() { return SK; }, cast: (i, aim) => SK.cast(i, aim),
+  get bot() { return bot; }, get duel() { return duel; }, get playerUnit() { return playerUnit; }, tryJump: () => tryJump(), setSprint: (on) => setSprint(on),
   get level() { return level; },
   setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; camCur = d; },
   setHero: (x, z, yaw) => { hero.group.position.set(x, 0, z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5, z); },

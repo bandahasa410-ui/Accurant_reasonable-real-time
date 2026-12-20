@@ -7,7 +7,7 @@
    - NAIKKAN CACHE_VERSION setiap rilis supaya cache lama dibersihkan.
    - Nama cache "accurant-stage-...": Accurant Arena ada di alamat github.io yang
      sama, jadi masing-masing hanya membersihkan cache miliknya sendiri. */
-const CACHE_VERSION = "2.3.0";
+const CACHE_VERSION = "2.4.0";
 const CACHE_PREFIX = "accurant-stage-";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -70,8 +70,6 @@ const CORE_FILES = [
   "assets/v20/pangkat/summit.webp",
   "css/arena-menu.css",
   "css/arena-polish.css",
-  "css/arena-ui.css",
-  "css/fighters.css",
   "css/home.css",
   "css/museum.css",
   "css/shop-hub.css",
@@ -82,32 +80,20 @@ const CORE_FILES = [
   "js/account.js",
   "js/ambience.js",
   "js/arena.js",
-  "js/arenaFx.js",
   "js/arenaIntro.js",
   "js/bag.js",
   "js/baca.js",
-  "js/banner.js",
-  "js/battle.js",
-  "js/battleMenu.js",
-  "js/blackHole.js",
   "js/characters.js",
   "js/charactersExtra.js",
-  "js/concepts.js",
   "js/craft.js",
-  "js/difficulty.js",
   "js/emblems.js",
-  "js/enemyAI.js",
-  "js/fighters.js",
-  "js/formation.js",
   "js/items.js",
   "js/main.js",
-  "js/mechanics.js",
   "js/museum.js",
   "js/orientation.js",
   "js/potionArt.js",
   "js/potions.js",
   "js/progression.js",
-  "js/selection.js",
   "js/shop.js",
   "js/shopHub.js",
   "js/shopRegions.js",
@@ -119,13 +105,13 @@ const CORE_FILES = [
   "js/v16.js",
   "js/v17.js",
   "js/v20.js",
-  "js/tutorial.js",
   "js/profil.js",
   "js/v22.js",
   "js/v24.js",
   "js/backButton.js",
   "js/stageData.js",
   "js/realtime.js",
+  "js/stageMurid.js",
   "css/realtime.css",
   "assets/realtime/murid_akademi.webp",
   // Arena real-time 3D
@@ -133,6 +119,7 @@ const CORE_FILES = [
   "arena3d/main.js",
   "arena3d/murid.js",
   "arena3d/skills.js",
+  "arena3d/bot.js",
   "arena3d/lib.js",
   "arena3d/hero.js",
   "arena3d/world.js",

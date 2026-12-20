@@ -44,7 +44,14 @@ body.rt-open { overflow: hidden; }
 .rt-divider-locked .sel-divider-line { background: linear-gradient(90deg, transparent, #5c6578, transparent); }
 .rt-divider-locked .sel-divider-text { color: #9aa3b5; font-size: 0.66rem; }
 
-.team-strip-slot.rt-slot-locked { opacity: 0.4; }
+/* Bar bawah layar pilih: muridmu VS lawan */
+.team-strip { align-items: center; }
+.team-strip-slot.filled { border-color: var(--rt-c, #c9a24b); }
+.team-strip-slot.rt-slot-unknown { color: #9aa3b5; font-weight: bold; font-size: 1.1rem; justify-content: center; }
+.rt-strip-vs { font: bold 0.8rem 'Georgia', serif; color: #ff9a7a; letter-spacing: 1px; text-shadow: 0 0 8px rgba(255, 110, 80, 0.6); }
+.rt-divider-foe .sel-divider-line { background: linear-gradient(90deg, transparent, #c8604a, transparent); }
+.rt-divider-foe .sel-divider-text { color: #ff9a7a; }
+#selection-screen[data-phase="enemy"] .selection-card.rt-murid.selected .selection-badge { background: #c8452f; color: #fff; }
 
 .rt-shake { animation: rt-shake 0.4s ease; }
 @keyframes rt-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }

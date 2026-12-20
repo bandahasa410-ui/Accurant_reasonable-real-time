@@ -11,8 +11,7 @@
    4. Akademi Sihir: Ruang Belajar (pintu), Ruang Pelatihan (di antara dua api unggun),
       Ambil Misi (ruang perang, isinya menyusul).
    5. Ruang Pelatihan: tombol Berlatih & Tutorial, "Lihat Peralatan" (6 tongkat, belum dijual).
-   6. Berlatih: lawan Junior/Senior, 1-2 karakter, Easy/Normal/Hard.
-   Tutorial ada di js/tutorial.js.
+   6. Berlatih & Tutorial: arena real-time 3D (js/realtime.js).
 
    Gambar latar memenuhi layar (zoom / "cover"): v20Scene() membuat kotak seukuran gambar
    yang menutup seluruh layar, bagian yang lebih dari layar terpotong.
@@ -201,36 +200,18 @@ resetAllData = (function (orig) { // storage.js
   };
 })(resetAllData);
 
-// Catatan menang/kalah (tutorial tidak dihitung: tutorial.js menyela lebih dulu)
-/** Catat pertarungan untuk "Kabar Terakhir" di Kamar. */
-function v20PushHistory(won) {
+/**
+ * Catat hasil duel real-time untuk "Kabar Terakhir" di Kamar
+ * (dipanggil realtime.js saat duel di Benteng Arena selesai).
+ */
+function v20PushHistory(won, modeName, foeName) {
   try {
-    const mode = (typeof lastBattle !== "undefined" && lastBattle && lastBattle.mode) || "";
-    const names = (typeof ARENA_MODE_NAME !== "undefined" && ARENA_MODE_NAME[mode]) || "Pertarungan";
-    const foes = (typeof allUnits !== "undefined" ? allUnits : []).filter(function (u) { return u.team === "enemy"; })
-      .map(function (u) { return u.name; }).slice(0, 3).join(", ");
-    v20State.history.unshift({ w: !!won, m: names, e: foes, d: Date.now() });
+    if (won) v20State.stats.wins += 1; else v20State.stats.losses += 1;
+    v20State.history.unshift({ w: !!won, m: modeName || "Duel", e: foeName || "", d: Date.now() });
     v20State.history = v20State.history.slice(0, V20_HISTORY_MAX);
+    if (typeof saveGame === "function") saveGame(); // storage.js
   } catch (e) { /* abaikan */ }
 }
-
-handleBattleWin = (function (orig) { // account.js
-  return function () {
-    v20State.stats.wins += 1;
-    v20PushHistory(true);
-    return orig.apply(this, arguments); // menyimpan lewat addAccountRewards
-  };
-})(handleBattleWin);
-
-handleBattleLoss = (function (orig) { // account.js
-  return function () {
-    v20State.stats.losses += 1;
-    v20PushHistory(false);
-    const r = orig.apply(this, arguments);
-    if (typeof saveGame === "function") saveGame();
-    return r;
-  };
-})(handleBattleLoss);
 
 /* ---------- 2. Pangkat (sementara mengikuti level akun) ----------
    6 pangkat dari Alex (4 Des 2026), lambangnya di assets/v20/pangkat/. */
@@ -304,9 +285,6 @@ function goToPergi() {
     if (t.closest("#avatar-btn")) return take(goToKamar);                 // dulu: pilih foto dari galeri
     if (t.closest("#daftar-back-btn")) return take(goToKamar);            // dulu: ke Beranda
     if (t.closest("#arena-menu-back-btn")) return take(goToPergi);        // dulu: ke Beranda
-    if (t.closest("#result-arena-btn") && typeof lastBattle !== "undefined" && lastBattle && lastBattle.mode === "latihan") {
-      return take(goToPelatihan);                                         // hasil latihan: kembali ke Ruang Pelatihan
-    }
   }, true);
 })();
 
@@ -424,7 +402,7 @@ function goToPelatihan() {
   const tut = v20El("button", "pl-btn pl-tut", "Tutorial");
   tut.type = "button";
   tut.addEventListener("click", function () {
-    if (typeof startTutorial === "function") startTutorial(); // tutorial.js
+    if (typeof startTutorial === "function") startTutorial(); // realtime.js: Arena Tutorial 3D
   });
   center.appendChild(train);
   center.appendChild(tut);
@@ -435,7 +413,7 @@ const V20_WANDS = [
   { img: "assets/v20/tongkat-1.jpg", name: "Tongkat Safir Rune", plus: "Sihir Es & Air +",
     desc: "Safir di ujungnya memperkuat sihir es dan air. Rune di gagangnya menyimpan sisa mana, jadi mantra berikutnya lebih hemat." },
   { img: "assets/v20/tongkat-2.jpg", name: "Tongkat Akar Kelana", plus: "Kecepatan +",
-    desc: "Dari akar pohon tua yang ringan. Penggunanya bergerak lebih gesit dan lebih sering mendapat giliran duluan." },
+    desc: "Dari akar pohon tua yang ringan. Penggunanya bergerak lebih gesit dan lebih cepat sampai ke posisi." },
   { img: "assets/v20/tongkat-3.jpg", name: "Tongkat Pelajar Rune", plus: "Stabil",
     desc: "Tongkat murid akademi. Kekuatannya biasa saja, tetapi mantranya jarang meleset. Cocok untuk pemula." },
   { img: "assets/v20/tongkat-4.jpg", name: "Tongkat Bisikan Roh", plus: "Stun lebih lama",
@@ -479,195 +457,8 @@ function goToPeralatan() {
 }
 
 
-/* ---------- 8. Berlatih: lawan Junior/Senior, 1-2 karakter, Easy/Normal/Hard ---------- */
-const V20_TRAIN_MAX = 2;
-const V20_TRAIN_DIFFS = ["easy", "normal", "hard"];
-const V20_TRAIN_FOES = {
-  Junior: { title: "Junior", sub: "Lawan setingkat murid baru. Cocok untuk pemanasan." },
-  Senior: { title: "Senior", sub: "Kakak tingkat. Lebih tebal dan lebih keras pukulannya." }
-};
-let berlatih = { step: "foe", foe: null, team: [] };
-
-if (typeof ARENA_MODE_NAME !== "undefined") ARENA_MODE_NAME.latihan = "Latihan"; // arena.js
-
+/* ---------- 8. Berlatih: pilih murid -> Arena Pelatihan 3D (isi layar: realtime.js) ---------- */
 function goToBerlatih() {
-  berlatih = { step: "foe", foe: null, team: savedTrainTeam() };
   v20Show("berlatih-screen");
-  renderBerlatih();
+  renderBerlatih(); // realtime.js
 }
-
-function savedTrainTeam() {
-  const ok = getAvailableCharacters().map(function (c) { return c.id; });
-  return (savedFormationIds || []).filter(function (id) { return ok.indexOf(id) !== -1; }).slice(0, V20_TRAIN_MAX);
-}
-
-function berlatihBack() {
-  if (berlatih.step === "diff") berlatih.step = "team";
-  else if (berlatih.step === "team") berlatih.step = "foe";
-  else { goToPelatihan(); return; }
-  renderBerlatih();
-}
-
-function rankChars(rank) {
-  return CHARACTER_DATABASE.filter(function (c) {
-    return c.rank === rank && (typeof isCharacterVisible !== "function" || isCharacterVisible(c)); // progression/unlocks.js
-  });
-}
-
-function renderBerlatih() {
-  const s = document.getElementById("berlatih-screen");
-  s.innerHTML = "";
-  s.appendChild(v20El("div", "bt-bg"));
-  s.appendChild(v20El("div", "v20-vignette"));
-  const top = v20El("div", "v20-topbar");
-  top.appendChild(v20Back(berlatih.step === "foe" ? "Ruang Pelatihan" : "Kembali", berlatihBack));
-  const steps = v20El("div", "bt-steps");
-  [["foe", "Lawan"], ["team", "Tim"], ["diff", "Kesulitan"]].forEach(function (st, i) {
-    const order = ["foe", "team", "diff"];
-    const cls = st[0] === berlatih.step ? " now" : (order.indexOf(st[0]) < order.indexOf(berlatih.step) ? " done" : "");
-    steps.appendChild(v20El("span", "bt-step" + cls, (i + 1) + ". " + st[1]));
-  });
-  top.appendChild(steps);
-  s.appendChild(top);
-
-  const wrap = v20El("div", "bt-wrap");
-  s.appendChild(wrap);
-
-  if (berlatih.step === "foe") {
-    wrap.appendChild(v20El("h2", "bt-title", "Siapa lawanmu?"));
-    const row = v20El("div", "bt-foes");
-    Object.keys(V20_TRAIN_FOES).forEach(function (rank, i) {
-      const f = V20_TRAIN_FOES[rank];
-      const b = v20El("button", "bt-foe bt-foe-" + rank.toLowerCase());
-      b.type = "button";
-      b.style.setProperty("--i", String(i));
-      const faces = v20El("span", "bt-faces");
-      rankChars(rank).slice(0, 4).forEach(function (c) {
-        const p = v20El("span", "char-portrait bt-face");
-        setPortrait(p, c); // selection.js
-        faces.appendChild(p);
-      });
-      b.appendChild(faces);
-      b.appendChild(v20El("span", "bt-foe-name", f.title));
-      b.appendChild(v20El("span", "bt-foe-sub", f.sub));
-      b.addEventListener("click", function () { berlatih.foe = rank; berlatih.step = "team"; renderBerlatih(); });
-      row.appendChild(b);
-    });
-    wrap.appendChild(row);
-    return;
-  }
-
-  if (berlatih.step === "team") {
-    wrap.appendChild(v20El("h2", "bt-title", "Pilih karaktermu (1-2)"));
-    const chars = getAvailableCharacters();
-    if (!chars.length) {
-      wrap.appendChild(v20El("p", "bt-empty", "Kamu belum punya karakter."));
-      return;
-    }
-    const grid = v20El("div", "bt-grid");
-    chars.forEach(function (c) {
-      const idx = berlatih.team.indexOf(c.id);
-      const card = v20El("button", "bt-char" + (idx !== -1 ? " picked" : ""));
-      card.type = "button";
-      const p = v20El("span", "char-portrait bt-char-portrait");
-      setPortrait(p, c);
-      card.appendChild(p);
-      card.appendChild(v20El("span", "bt-char-name", c.name));
-      card.appendChild(v20El("span", "bt-char-rank", c.role || "")); // tanpa kedudukan: tampilkan kelas
-      if (idx !== -1) card.appendChild(v20El("span", "bt-char-num", String(idx + 1)));
-      card.addEventListener("click", function () {
-        const i = berlatih.team.indexOf(c.id);
-        if (i !== -1) berlatih.team.splice(i, 1);
-        else if (berlatih.team.length < V20_TRAIN_MAX) berlatih.team.push(c.id);
-        else { berlatih.team.shift(); berlatih.team.push(c.id); }
-        berlatihScroll = grid.scrollTop; // posisi gulir tetap setelah digambar ulang
-        renderBerlatih();
-      });
-      grid.appendChild(card);
-    });
-    wrap.appendChild(grid);
-    if (berlatihScroll) grid.scrollTop = berlatihScroll;
-
-    const foot = v20El("div", "bt-foot");
-    foot.appendChild(v20El("span", "bt-foot-note", "Lawan: " + berlatih.foe + " · jumlah lawan = jumlah timmu"));
-    const next = v20El("button", "bt-next", berlatih.team.length ? "Lanjut (" + berlatih.team.length + ")" : "Pilih minimal 1");
-    next.type = "button";
-    next.disabled = !berlatih.team.length;
-    next.addEventListener("click", function () { berlatihScroll = 0; berlatih.step = "diff"; renderBerlatih(); });
-    foot.appendChild(next);
-    wrap.appendChild(foot);
-    return;
-  }
-
-  // Kesulitan
-  wrap.appendChild(v20El("h2", "bt-title", "Pilih kesulitan"));
-  const row = v20El("div", "bt-diffs");
-  V20_TRAIN_DIFFS.forEach(function (key, i) {
-    const b = v20El("button", "dp-card dp-" + key + " bt-diff");
-    b.type = "button";
-    b.style.setProperty("--i", String(i));
-    const sig = v20El("span", "dp-sigil");
-    sig.innerHTML = difficultySigil(i + 1); // selection.js
-    b.appendChild(sig);
-    b.appendChild(v20El("span", "dp-title", DIFFICULTY_LEVELS[key].label));
-    b.appendChild(v20El("span", "dp-sub", DIFFICULTY_STYLE[key].name));
-    b.appendChild(v20El("span", "dp-desc", DIFFICULTY_STYLE[key].roster));
-    b.appendChild(v20El("span", "dp-reward", "Hadiah dasar ×" + ROSTER_REWARD[key]));
-    b.addEventListener("click", function () { startTraining(key); });
-    row.appendChild(b);
-  });
-  wrap.appendChild(row);
-}
-let berlatihScroll = 0;
-
-function startTraining(diffKey) {
-  const team = buildTeamFromIds(berlatih.team).filter(Boolean); // selection.js
-  if (!team.length) return;
-  const ids = berlatih.team.slice();
-  let pool = rankChars(berlatih.foe).filter(function (c) { return ids.indexOf(c.id) === -1; });
-  if (pool.length < team.length) pool = rankChars(berlatih.foe);
-  pool = shuffled(pool); // arena.js
-  const foes = [];
-  for (let i = 0; i < team.length; i++) foes.push(pool[i % pool.length]);
-  arenaMode = "latihan";
-  currentDifficulty = diffKey;
-  freeBattleEnemyTeam = foes;
-  document.body.dataset.trainBg = "arena1"; // satu gambar arena latihan (css/v20.css bagian 12)
-  startBattle(team); // main.js (+ arenaIntro.js)
-}
-
-// Latihan tidak menimpa formasi 4 orang yang tersimpan untuk Arena.
-saveCurrentFormation = (function (orig) { // formation.js
-  return function (ids) {
-    if (typeof arenaMode !== "undefined" && arenaMode === "latihan") return;
-    return orig.apply(this, arguments);
-  };
-})(saveCurrentFormation);
-
-// Latar arena latihan (gambar ruang pelatihan; diganti gambar arena latihan saat sudah ada)
-(function setupTrainBg() {
-  const bg = document.getElementById("app-bg");
-  if (bg && !bg.querySelector(".bg-train")) {
-    const d = v20El("div", "bg-train");
-    const shade = bg.querySelector(".bg-shade");
-    bg.insertBefore(d, shade || null);
-  }
-})();
-
-initBattle = (function (orig) { // battle.js (+ mechanics.js, progression.js)
-  return function () {
-    const training = (typeof arenaMode !== "undefined" && arenaMode === "latihan") || !!window.v20TutorialActive;
-    document.body.classList.toggle("v20-train", training);
-    return orig.apply(this, arguments);
-  };
-})(initBattle);
-
-// Tombol hasil: "Ruang Pelatihan" untuk latihan, "Menu Arena" untuk arena biasa.
-showResultScreen = (function (orig) { // account.js (+ progression.js)
-  return function () {
-    const r = orig.apply(this, arguments);
-    const btn = document.getElementById("result-arena-btn");
-    if (btn) btn.textContent = (typeof lastBattle !== "undefined" && lastBattle && lastBattle.mode === "latihan") ? "⚔ Ruang Pelatihan" : "⚔ Menu Arena";
-    return r;
-  };
-})(showResultScreen);

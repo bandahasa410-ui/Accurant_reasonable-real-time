@@ -3,18 +3,16 @@
    Animasi loading saat memasuki arena (tanpa suara, tanpa efek ledakan).
 
    Alur (sekitar 3 detik):
-   1. Pemain menekan "Mulai Pertarungan" (atau "Ulang")
+   1. Pemain masuk arena 3D (Mulai Duel / Mulai Latihan / Tutorial)
    2. Musik latar memudar & hening, layar gelap muncul dengan
       lingkaran rune, bara api, dan bar pemuatan
-   3. Bar penuh -> arena dibuka di balik layar, lalu layar loading
+   3. Arena 3D dimuat di balik layar; setelah siap, layar loading
       memudar pelan sampai arena terlihat
-   4. Musik latar TETAP hening selama peperangan. Setelah layar hasil
-      muncul, musik kembali mengalun pelan.
+   4. Musik latar TETAP hening selama di arena. Setelah keluar arena,
+      musik kembali mengalun pelan.
 
-   File ini MANDIRI: dia membungkus startBattle (main.js), jadi
-   selection.js dan tombol Ulang otomatis ikut. Harus dimuat SETELAH main.js.
-   Layar yang sama dipakai realtime.js saat masuk arena 3D
-   (window.AccurantArenaIntro.play), dengan gambar latar per arena kalau ada.
+   Dipakai realtime.js lewat window.AccurantArenaIntro.play, dengan gambar
+   latar per arena kalau ada.
    ============================================ */
 
 (function setupArenaIntro() {
@@ -183,11 +181,5 @@
     return true;
   }
 
-  window.AccurantArenaIntro = { play: play };
-
-  const originalStartBattle = startBattle;
-
-  startBattle = function (chosenTeam) {
-    play({ onFull: function () { originalStartBattle.call(window, chosenTeam); } }); // main.js: pindah ke arena & mulai battle
-  };
+  window.AccurantArenaIntro = { play: play }; // dipakai realtime.js sebelum setiap arena 3D
 })();

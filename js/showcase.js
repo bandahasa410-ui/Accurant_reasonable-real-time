@@ -19,9 +19,7 @@ const showcaseState = {
 const SHOWCASE_STATS = [
   { key: "maxHP", label: "HP" },
   { key: "maxMana", label: "Mana" },
-  { key: "attack", label: "ATK" },
-  { key: "defense", label: "DEF" },
-  { key: "speed", label: "SPD" }
+  { key: "regen", label: "Regen" }
 ];
 
 function showcaseTabs(mode) {
@@ -107,7 +105,7 @@ function buildShowcasePanel(character, mode, rerender) {
   character.skills.forEach(function (skill) {
     const line = scEl("div", "sc-skill");
     line.appendChild(scEl("span", "sc-skill-name", skill.name));
-    line.appendChild(scEl("span", "sc-skill-meta", skill.manaCost + " mana · " + getTargetLabel(skill.target))); // battle.js
+    line.appendChild(scEl("span", "sc-skill-meta", stageSkillMeta(skill))); // stageMurid.js
     skills.appendChild(line);
   });
   panel.appendChild(skills);
@@ -252,7 +250,7 @@ function buildCollectionCard(character) {
   character.skills.forEach(function (skill) {
     const line = scEl("div", "col-skill");
     line.appendChild(scEl("span", "col-skill-name", skill.name));
-    line.appendChild(scEl("span", "col-skill-meta", skill.manaCost + " mana · " + getTargetLabel(skill.target))); // battle.js
+    line.appendChild(scEl("span", "col-skill-meta", stageSkillMeta(skill))); // stageMurid.js
     skills.appendChild(line);
   });
   card.appendChild(skills);

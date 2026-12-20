@@ -6,11 +6,10 @@
    LATAR (body[data-scene] + body[data-screen], gayanya di style.css & v16.css):
    - home   : gambar assets/bg/beranda.jpg
    - menu   : gambar diam yang diburamkan; Menu Arena & Toko punya gambar sendiri
-   - battle : latar arena buatan CSS (bisa diganti file assets/arena-bg.jpg)
 
    MUSIK (assets/bgm.mp3):
    - Selalu mulai dari detik 0 setiap game dibuka / dimuat ulang,
-     dan juga setiap selesai bertarung (setelah musik ditahan di arena).
+     dan juga setiap keluar dari arena 3D (musik ditahan selama di arena).
    - v16: musik dicoba langsung diputar saat game dibuka. Browser HP sering
      melarang suara sebelum pemain menyentuh layar; kalau dilarang, muncul
      layar pembuka "Ketuk untuk masuk", dan musik mulai tepat saat pemain masuk.
@@ -29,7 +28,7 @@
     // v20/v22: Kamar, Catatan, Pergi, Akademi Sihir, Ambil Misi (js/v20.js, js/v22.js)
     "kamar-screen", "catatan-screen", "pergi-screen", "petualang-screen", "misi-screen", "akademi-screen",
     "belajar-screen", "pelatihan-screen", "peralatan-screen", "berlatih-screen",
-    "selection-screen", "battle-screen", "result-screen"
+    "selection-screen"
   ];
 
   const video = document.getElementById("bg-video");
@@ -42,7 +41,6 @@
   }
 
   function currentScene() {
-    if (isShown("battle-screen")) return "battle";
     if (isShown("home-screen")) return "home";
     return "menu";
   }
@@ -50,7 +48,7 @@
   function applyScene() {
     const scene = currentScene();
     if (document.body.dataset.scene !== scene) document.body.dataset.scene = scene;
-    const shownId = SCREEN_IDS.filter(isShown).pop() || ""; // layar paling depan (hasil > arena)
+    const shownId = SCREEN_IDS.filter(isShown).pop() || ""; // layar paling depan
     if (document.body.dataset.screen !== shownId) document.body.dataset.screen = shownId;
     syncVideo(scene);
   }
@@ -104,13 +102,13 @@
   let gestureDone = false; // sudah ada sentuhan pertama (musik boleh jalan)
   let startedOnce = false;
 
-  // Musik DITAHAN (hening) saat loading arena & selama peperangan berlangsung.
-  // Layar hasil (menang/kalah) dan layar lain: musik lanjut lagi dengan fade-in.
-  let introHold = false; // diset arenaIntro.js lewat window.AccurantAudio.holdMusic()
+  // Musik DITAHAN (hening) saat loading arena & selama di arena 3D (realtime.js).
+  // Setelah keluar arena: musik lanjut lagi dengan fade-in.
+  let introHold = false; // diset arenaIntro.js / realtime.js lewat window.AccurantAudio.holdMusic()
   let fadeTimer = null;
 
   function musicHeld() {
-    return introHold || (isShown("battle-screen") && !isShown("result-screen"));
+    return introHold;
   }
 
   function fadeOutPause(ms) {

@@ -12,8 +12,7 @@
       Hanya deretan kartunya yang digulir, halamannya diam.
    6. Ambil Misi: ruang perang (isinya menyusul).
    7. Ruang Belajar: Pelajari, Ensiklopedia, Ramuan, Kuis Harian.
-   8. Pertempuran: bar keterangan dihapus. Di Berlatih & Tutorial karakter
-      berdiri di tanah gambar latar, tas muncul di atas tengah.
+   8. (dihapus) tampilan pertempuran giliran lama.
    9. Tas: kotak item ukuran tetap (tidak melebar lagi), warna per jenis.
    ============================================ */
 
@@ -184,7 +183,7 @@ function v22KamarScroll() {
   paper.appendChild(v20El("div", "kr-h", "Catatan Tarung"));
   const st = v20State.stats, total = st.wins + st.losses;
   const grid = v20El("div", "kr-stats");
-  [["Menang", st.wins], ["Kalah", st.losses], ["Rasio", total ? Math.round(st.wins / total * 100) + "%" : "-"], ["Karakter", getAvailableCharacters().length]].forEach(function (p) {
+  [["Menang", st.wins], ["Kalah", st.losses], ["Rasio", total ? Math.round(st.wins / total * 100) + "%" : "-"], ["Murid", (window.ACCURANT_MURID || []).length]].forEach(function (p) {
     const c = v20El("div", "kr-stat");
     c.appendChild(v20El("b", "", String(p[1])));
     c.appendChild(v20El("span", "", p[0]));
@@ -376,7 +375,7 @@ let v22FlushNote = function () {};
 /* ---------- 5. Pergi: kartu bergambar + tujuan terkunci ---------- */
 const V22_PERGI = [
   { label: "Berpetualang", sub: "Keluar kota bersama guild", img: "assets/v20/pergi-petualang.jpg", rgb: "120, 220, 170", go: function () { goToPetualang(); } },
-  { label: "Bertempur", sub: "Arena: Roulette & Roster", img: "assets/v20/pergi-tempur.jpg", rgb: "255, 130, 100", go: function () { goToArenaMenu(); } }, // arena.js
+  { label: "Bertempur", sub: "Duel real-time: Roulette & Roster", img: "assets/v20/pergi-tempur.jpg", rgb: "255, 130, 100", go: function () { goToArenaMenu(); } }, // arena.js
   { locked: true, sub: "Jalan ini masih tertutup kabut" },
   { locked: true, sub: "Tunggu update berikutnya" },
   { locked: true, sub: "Rahasia kota Accurant" }
@@ -511,106 +510,98 @@ function v22DrawPelajari(body) {
   if (typeof renderBacaScreen === "function") renderBacaScreen(); // baca.js
 }
 
-/* --- Ensiklopedia karakter --- */
+/* --- Ensiklopedia murid (data real-time: arena3d/murid.js) --- */
 let v22EnFilter = "all", v22EnPick = null;
 
+/** 30 murid Akademi (HP, MP, regen, 4 skill real-time). */
 function v22EnChars() {
-  return CHARACTER_DATABASE.filter(function (c) {
-    return !String(c.id).startsWith("tut_") && (typeof isCharacterVisible !== "function" || isCharacterVisible(c)); // progression.js
-  });
+  return (window.ACCURANT_MURID || []);
+}
+
+/** Kartu karakter lama (gambar) untuk potret murid. */
+function v22MuridFace(m) {
+  const c = CHARACTER_DATABASE.find(function (x) { return x.id === "char_" + m.id; });
+  return c || { name: m.nama, icon: "🪄", image: null };
 }
 
 function v22DrawEnsiklopedia(body) {
   body.innerHTML = "";
   const all = v22EnChars();
-  const own = getAvailableCharacters().map(function (c) { return c.id; });
-  // Tanpa kedudukan: saring menurut kelas (Sihir / Pernafasan / Artefak)
-  const v22Sys = function (c) {
-    if (c.powerSystem) return c.powerSystem;
-    return /^Sihir/.test(c.role || "") ? "Magic" : "Breathing";
-  };
-  const SYS_LABEL = { Magic: "Sihir", Breathing: "Pernafasan", Artifact: "Artefak" };
-  const ranks = [];
-  all.forEach(function (c) { const k = v22Sys(c); if (SYS_LABEL[k] && ranks.indexOf(k) === -1) ranks.push(k); });
+  const roles = [];
+  all.forEach(function (m) { if (roles.indexOf(m.peran) === -1) roles.push(m.peran); });
   const wrap = v20El("div", "en-wrap");
 
   const left = v20El("div", "en-left");
   const chips = v20El("div", "en-chips");
-  [["all", "Semua"], ["own", "Milikku"]].concat(ranks.map(function (r) { return [r, SYS_LABEL[r]]; })).forEach(function (f) {
+  [["all", "Semua"]].concat(roles.map(function (r) { return [r, r]; })).forEach(function (f) {
     chips.appendChild(v22Btn("en-chip" + (v22EnFilter === f[0] ? " on" : ""), f[1], function () { v22EnFilter = f[0]; v22DrawEnsiklopedia(body); }));
   });
   left.appendChild(chips);
-  const list = all.filter(function (c) {
-    if (v22EnFilter === "all") return true;
-    if (v22EnFilter === "own") return own.indexOf(c.id) !== -1;
-    return v22Sys(c) === v22EnFilter;
-  });
-  if (!list.some(function (c) { return c.id === v22EnPick; })) v22EnPick = list.length ? list[0].id : null;
+  const list = all.filter(function (m) { return v22EnFilter === "all" || m.peran === v22EnFilter; });
+  if (!list.some(function (m) { return m.id === v22EnPick; })) v22EnPick = list.length ? list[0].id : null;
   const grid = v20El("div", "en-grid");
-  list.forEach(function (c) {
-    const b = v22Btn("en-card" + (c.id === v22EnPick ? " on" : "") + (own.indexOf(c.id) !== -1 ? " owned" : ""), null, function () {
-      v22EnPick = c.id;
+  list.forEach(function (m) {
+    const b = v22Btn("en-card" + (m.id === v22EnPick ? " on" : ""), null, function () {
+      v22EnPick = m.id;
       const keep = grid.scrollTop;
       v22DrawEnsiklopedia(body);
       const g = body.querySelector(".en-grid");
       if (g) g.scrollTop = keep;
     });
     const p = v20El("span", "char-portrait en-face");
-    setPortrait(p, c); // characters.js
+    setPortrait(p, v22MuridFace(m)); // characters.js
     b.appendChild(p);
-    b.appendChild(v20El("span", "en-card-name", c.name));
+    b.appendChild(v20El("span", "en-card-name", m.nama));
     grid.appendChild(b);
   });
-  if (!list.length) grid.appendChild(v20El("p", "en-none", "Belum ada karakter di sini."));
+  if (!list.length) grid.appendChild(v20El("p", "en-none", "Belum ada murid di sini."));
   left.appendChild(grid);
-  left.appendChild(v20El("div", "en-count", list.length + " karakter · " + own.length + " milikmu"));
+  left.appendChild(v20El("div", "en-count", list.length + " murid · semua bisa dipakai"));
   wrap.appendChild(left);
 
-  const c = all.find(function (x) { return x.id === v22EnPick; });
+  const m = all.find(function (x) { return x.id === v22EnPick; });
   const det = v20El("div", "en-detail");
-  if (c) {
+  if (m) {
     const head = v20El("div", "en-head");
     const p = v20El("span", "char-portrait en-big");
-    setPortrait(p, c);
+    setPortrait(p, v22MuridFace(m));
     head.appendChild(p);
     const who = v20El("div", "en-who");
-    who.appendChild(v20El("div", "en-name", c.name));
-    who.appendChild(v20El("div", "en-role", (c.role || "") + " · Murid Akademi"));
-    who.appendChild(v20El("span", "en-own" + (own.indexOf(c.id) !== -1 ? " yes" : ""), own.indexOf(c.id) !== -1 ? "✓ Milikmu" : "Belum dimiliki"));
+    who.appendChild(v20El("div", "en-name", m.nama));
+    who.appendChild(v20El("div", "en-role", m.sihir + " · " + m.peran));
+    who.appendChild(v20El("span", "en-own yes", "✓ Bisa dipakai"));
     head.appendChild(who);
     det.appendChild(head);
 
     const stats = v20El("div", "en-stats");
-    const maxOf = { maxHP: 1400, maxMana: 700, attack: 220, defense: 160, speed: 60 };
-    [["HP", "maxHP", "#5ad08c"], ["Mana", "maxMana", "#5aa8ff"], ["Serang", "attack", "#ff8a6a"], ["Tahan", "defense", "#e8c874"], ["Cepat", "speed", "#c9a6ff"]].forEach(function (s) {
-      const v = Number(c[s[1]]) || 0;
+    [["HP", m.hp, 650, "#5ad08c"], ["Mana", m.mp, 400, "#4f9dff"], ["Regen", m.regen, 10, "#c9a6ff"]].forEach(function (st) {
       const row = v20El("div", "en-stat");
-      row.appendChild(v20El("span", "en-stat-l", s[0]));
+      row.appendChild(v20El("span", "en-stat-l", st[0]));
       const bar = v20El("span", "en-stat-bar");
       const f = v20El("span", "en-stat-f");
-      f.style.width = Math.min(100, v / maxOf[s[1]] * 100) + "%";
-      f.style.background = s[2];
+      f.style.width = Math.min(100, st[1] / st[2] * 100) + "%";
+      f.style.background = st[3];
       bar.appendChild(f);
       row.appendChild(bar);
-      row.appendChild(v20El("b", "en-stat-v", String(v)));
+      row.appendChild(v20El("b", "en-stat-v", st[0] === "Regen" ? st[1] + " MP/dtk" : String(st[1])));
       stats.appendChild(row);
     });
     det.appendChild(stats);
+    if (m.gaya) det.appendChild(v20El("p", "en-sk-d", m.gaya));
 
-    det.appendChild(v20El("div", "en-sk-h", "Skill"));
-    (c.skills || []).forEach(function (sk, i) {
+    det.appendChild(v20El("div", "en-sk-h", "Skill (real-time)"));
+    (m.skill || []).forEach(function (sk, i) {
       const row = v20El("div", "en-skill");
       const top = v20El("div", "en-sk-top");
-      top.appendChild(v20El("span", "en-sk-n", (i + 1) + ". " + sk.name));
-      const area = /all_|area/.test(String(sk.target || "") + String(sk.type || ""));
-      if (area) top.appendChild(v20El("span", "en-sk-tag", "AREA"));
-      if (sk.manaCost) top.appendChild(v20El("span", "en-sk-mana", sk.manaCost + " mana"));
+      top.appendChild(v20El("span", "en-sk-n", (i + 1) + ". " + sk.nama));
+      top.appendChild(v20El("span", "en-sk-tag", "CD " + sk.cd + " dtk"));
+      top.appendChild(v20El("span", "en-sk-mana", sk.mp + " MP"));
       row.appendChild(top);
-      if (sk.description) row.appendChild(v20El("p", "en-sk-d", sk.description));
+      row.appendChild(v20El("p", "en-sk-d", sk.ket + (sk.jarak ? " · jarak " + sk.jarak : "")));
       det.appendChild(row);
     });
   } else {
-    det.appendChild(v20El("p", "en-none", "Pilih karakter di kiri."));
+    det.appendChild(v20El("p", "en-none", "Pilih murid di kiri."));
   }
   wrap.appendChild(det);
   body.appendChild(wrap);
@@ -622,7 +613,7 @@ function v22DrawRamuan(body) {
   const wrap = v20El("div", "rm-wrap");
   const intro = v20El("div", "rm-intro");
   intro.appendChild(v20El("b", "", "Cara memakai ramuan: "));
-  intro.appendChild(document.createTextNode("buka 🎒 Tas saat bertarung, TAHAN ramuan lalu SERET ke karakter. Memakai ramuan tidak menghabiskan giliran. Ramuan lempar (💥) mengenai beberapa karakter sekaligus."));
+  intro.appendChild(document.createTextNode("ramuan bisa dibeli dan diracik di Toko. Cara memakainya di arena real-time menyusul. Ramuan lempar (💥) nanti mengenai semua yang ada di areanya."));
   wrap.appendChild(intro);
   const grid = v20El("div", "rm-grid");
   POTION_KIND_ORDER.forEach(function (kind, i) { // potions.js
@@ -675,30 +666,34 @@ function v22Options(rng, right, pool) {
 
 function v22MakeQuiz(day) {
   const rng = v22Rng("accurant-" + day);
-  const chars = v22EnChars().filter(function (c) { return c.skills && c.skills.length; });
+  const chars = v22EnChars().filter(function (m) { return m.skill && m.skill.length; });
   const makers = [
     function () { // ramuan untuk siapa
       const k = v22Pick(rng, POTION_KIND_ORDER), d = POTION_KINDS[k];
       return { q: "Ramuan " + d.name + " sebaiknya dipakai ke siapa?", opts: ["Teman sendiri", "Musuh"], a: d.side === "enemy" ? "Musuh" : "Teman sendiri", why: d.name + " adalah ramuan " + (d.side === "enemy" ? "jahat: lempar ke musuh." : "baik: berikan ke temanmu.") };
     },
     function () { // pemilik skill
-      const c = v22Pick(rng, chars), sk = v22Pick(rng, c.skills);
-      return { q: "Skill \"" + sk.name + "\" milik siapa?", opts: v22Options(rng, c.name, chars.map(function (x) { return x.name; })), a: c.name, why: sk.name + " adalah skill " + c.name + "." };
+      const m = v22Pick(rng, chars), sk = v22Pick(rng, m.skill);
+      return { q: "Skill \"" + sk.nama + "\" milik siapa?", opts: v22Options(rng, m.nama, chars.map(function (x) { return x.nama; })), a: m.nama, why: sk.nama + " adalah skill " + m.nama + " (" + m.sihir + ")." };
     },
     function () { // pangkat dari level
       const lv = 1 + Math.floor(rng() * 30), r = v20Rank(lv);
       return { q: "Pemain Level " + lv + " berpangkat apa?", opts: v22Options(rng, r.name, V20_RANKS.map(function (x) { return x.name; })), a: r.name, why: "Tiap pangkat berisi " + V20_LEVELS_PER_RANK + " level. Level " + lv + " = " + r.name + "." };
     },
     function () { // biaya mana
-      const c = v22Pick(rng, chars), sk = v22Pick(rng, c.skills.filter(function (s) { return s.manaCost; }).concat(c.skills[0]));
-      const v = sk.manaCost || 0;
+      const m = v22Pick(rng, chars), sk = v22Pick(rng, m.skill), v = sk.mp;
       const pool = [v + 10, v + 25, Math.max(5, v - 15), v + 40, Math.max(5, v - 30), v * 2];
-      return { q: "Berapa mana skill \"" + sk.name + "\" (" + c.name + ")?", opts: v22Options(rng, v, pool), a: String(v), why: sk.name + " memakai " + v + " mana." };
+      return { q: "Berapa MP skill \"" + sk.nama + "\" (" + m.nama + ")?", opts: v22Options(rng, v, pool), a: String(v), why: sk.nama + " memakai " + v + " MP." };
+    },
+    function () { // cooldown
+      const m = v22Pick(rng, chars), sk = v22Pick(rng, m.skill), v = sk.cd;
+      const pool = [v + 2, v + 5, Math.max(1, v - 2), v + 10, Math.max(1, v - 4), v * 2];
+      return { q: "Berapa detik cooldown \"" + sk.nama + "\" (" + m.nama + ")?", opts: v22Options(rng, v, pool), a: String(v), why: sk.nama + " bisa dipakai lagi setelah " + v + " detik." };
     },
     function () { // HP maksimal
-      const c = v22Pick(rng, chars), v = c.maxHP;
-      const pool = [v + 50, v + 100, v - 50, v - 100, v + 150, v - 150].filter(function (x) { return x > 0; });
-      return { q: "Berapa HP maksimal " + c.name + "?", opts: v22Options(rng, v, pool), a: String(v), why: c.name + " punya " + v + " HP." };
+      const m = v22Pick(rng, chars), v = m.hp;
+      const pool = [v + 30, v + 60, v - 30, v - 60, v + 90, v - 90].filter(function (x) { return x > 0; });
+      return { q: "Berapa HP maksimal " + m.nama + "?", opts: v22Options(rng, v, pool), a: String(v), why: m.nama + " punya " + v + " HP." };
     }
   ];
   const order = v22Shuffle(rng, makers.map(function (m, i) { return i; })).slice(0, 3);
@@ -761,85 +756,8 @@ function v22DrawKuis(body) {
 }
 
 
-/* ---------- 8. Pertempuran ---------- */
-// 8a. Bar keterangan (log) disembunyikan lewat css/v22.css; tulisan damage & efek sudah cukup.
-
-// 8b. Berlatih & Tutorial: karakter berdiri di tanah gambar latar (titik kaki dalam % gambar).
-const V22_TRAIN_RATIO = 2520 / 1069;
-function v22TrainRatio() { return V22_TRAIN_RATIO; } // semua latar latihan 21:9
-const V22_GROUND = {
-  arena: { 1: [[25, 87]], 2: [[31, 81], [15, 92]] }, // arena-latih-1/2 (Berlatih, tutorial 3-4)
-  dummy: { 1: [[22, 87]], 2: [[28, 81], [16, 92]] }  // tut-boneka3/5 (tutorial 1-2): pemain di lingkaran sihir kiri
-};
-
-function v22GroundSpots(team, n) {
-  const bg = document.body.dataset.trainBg || "arena1";
-  const set = (bg === "dummy3" || bg === "dummy5") ? V22_GROUND.dummy : V22_GROUND.arena;
-  const spots = set[n] || null;
-  if (!spots) return null;
-  return team === "enemy" ? spots.map(function (p) { return [100 - p[0], p[1]]; }) : spots;
-}
-
-function v22ClearGround(el) {
-  el.classList.remove("v22-ground");
-  el.style.left = ""; el.style.top = "";
-}
-
-function v22PlaceGround(team) {
-  const box = document.getElementById(team === "player" ? "player-slots" : "enemy-slots");
-  if (!box) return;
-  const els = Array.prototype.slice.call(box.querySelectorAll(".fighter")).filter(function (el) { return !el.classList.contains("tut-pin"); });
-  const W = window.innerWidth, H = window.innerHeight;
-  const on = document.body.classList.contains("v20-train") && W > H && els.length > 0 &&
-    !(team === "enemy" && document.body.classList.contains("tut-pinned"));
-  const spots = on ? v22GroundSpots(team, els.length) : null;
-  if (!spots) { els.forEach(v22ClearGround); return; }
-  // latar "cover" (css/v20.css): arena di tengah, latar boneka tutorial rata kanan
-  const bg = document.body.dataset.trainBg || "arena1";
-  const ratio = v22TrainRatio(bg), dispW = Math.max(W, H * ratio), dispH = dispW / ratio;
-  const offX = (bg === "dummy3" || bg === "dummy5") ? W - dispW : (W - dispW) / 2, offY = (H - dispH) / 2;
-  const maxY = H * 0.94; // bagian bawah gambar bisa terpotong: kaki tetap di dalam layar
-  els.forEach(function (el, i) {
-    const fig = el.querySelector(".fh-fig");
-    if (!fig) return;
-    el.classList.add("v22-ground");
-    el.classList.toggle("v22-back", i === 0 && els.length > 1);
-    el.style.left = "0px"; el.style.top = "0px";
-    const r = fig.getBoundingClientRect();
-    const x = offX + spots[i][0] / 100 * dispW, y = Math.min(maxY, offY + spots[i][1] / 100 * dispH);
-    el.style.left = Math.round(x - (r.left + r.width / 2)) + "px";
-    el.style.top = Math.round(y - (r.top + r.height * 0.946)) + "px"; // kaki orang lidi di 87/92 tinggi gambar
-  });
-}
-
-renderTeamSlots = (function (orig) { // fighters.js (+ tutorial.js)
-  return function (team) {
-    const r = orig.apply(this, arguments);
-    v22PlaceGround(team);
-    return r;
-  };
-})(renderTeamSlots);
-
-let v22GroundTimer = null;
-window.addEventListener("resize", function () {
-  clearTimeout(v22GroundTimer);
-  v22GroundTimer = setTimeout(function () { v22PlaceGround("player"); v22PlaceGround("enemy"); }, 140);
-});
-
-// 8c. Saat memilih sasaran di Berlatih/Tutorial, panel skill diperkecil supaya karakter di tanah terlihat.
-showSkillPanel = (function (orig) { // mechanics.js (+ uiPatches.js, tutorial.js)
-  return function () {
-    const r = orig.apply(this, arguments);
-    document.body.classList.toggle("v22-aiming", document.body.classList.contains("v20-train") && typeof pendingSkill !== "undefined" && !!pendingSkill);
-    return r;
-  };
-})(showSkillPanel);
-hideSkillPanel = (function (orig) { // battle.js (+ tutorial.js)
-  return function () {
-    document.body.classList.remove("v22-aiming");
-    return orig.apply(this, arguments);
-  };
-})(hideSkillPanel);
+/* ---------- 8. (dihapus) Pertempuran giliran lama ----------
+   Accurant Stage memakai pertarungan real-time 3D (js/realtime.js, arena3d/). */
 
 
 /* ---------- 9. Tas: kotak item ---------- */

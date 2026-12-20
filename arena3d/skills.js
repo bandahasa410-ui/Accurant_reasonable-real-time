@@ -3,7 +3,11 @@
    4 skill tiap murid dari arena3d/murid.js: MP, cooldown (detik), regen MP tiap 200 ms.
    Efek dibuat per jenis (tembakan, garis, kerucut, sasaran, area, zona, nova, heal, shield,
    dinding, dash, teleport, khusus) dengan bentuk dan warna partikel sesuai sihir murid.
-   Boneka punya HP 480 & MP 300 (rata-rata skala PDF). Di layar cuma angka melayang.
+   Boneka punya HP 480 & MP 300 (rata-rata skala PDF). Efek status = tulisan melayang.
+   HP & mana murid tampil sebagai bar (mana = bar biru), untuk pemain dan bot lawan.
+   Dipakai dua kali saat duel: pemain (tombol, HUD) dan bot lawan (ctx.ai, tanpa HUD).
+   Murid (pemain/bot) masuk daftar sasaran lawan sebagai "unit" (d.ext): HP/MP-nya
+   milik pemiliknya, serangan lawan lewat defend() (shield, blok, pantulan, bayangan).
    ============================================ */
 import * as THREE from "three";
 
@@ -11,8 +15,40 @@ const DEG = Math.PI / 180;
 const UPV = new THREE.Vector3(0, 1, 0);
 const DUMMY_HP = 480, DUMMY_MP = 300, DUMMY_REGEN = 7;
 
+/** Kotak status murid: nama, sihir, bar HP, bar mana (biru), shield. Dipakai pemain (kiri) & lawan (kanan). */
+export function makeStatBox(id, M, extraClass) {
+  const el = document.createElement("div"); el.id = id; el.className = "hud mstat" + (extraClass ? " " + extraClass : "");
+  el.innerHTML = `<div class="ms-top"><b></b><i class="el"></i></div>` +
+    `<div class="bar hp"><span class="f"></span><span class="lag"></span><em></em></div>` +
+    `<div class="bar mp"><span class="f"></span><em></em></div><span class="sh"></span>`;
+  el.querySelector("b").textContent = M.nama; el.querySelector(".el").textContent = M.sihir;
+  el.style.setProperty("--c", M.warna);
+  document.body.appendChild(el);
+  const hpF = el.querySelector(".hp .f"), hpLag = el.querySelector(".hp .lag"), hpT = el.querySelector(".hp em");
+  const mpF = el.querySelector(".mp .f"), mpT = el.querySelector(".mp em"), shT = el.querySelector(".sh");
+  const last = { hp: "", mp: "", sh: "" }; let lag = 1;
+  return {
+    el,
+    set(hp, maxHp, mp, maxMp, sh) {
+      const hk = Math.max(0, Math.min(1, hp / maxHp)), mk = Math.max(0, Math.min(1, mp / maxMp));
+      const ht = Math.max(0, Math.round(hp)) + " / " + maxHp, mt = Math.floor(Math.max(0, mp)) + " / " + maxMp;
+      if (ht !== last.hp) { last.hp = ht; hpT.textContent = ht; hpF.style.width = (hk * 100).toFixed(1) + "%"; el.classList.toggle("low", hk < 0.3); }
+      lag = hk > lag ? hk : lag + (hk - lag) * 0.06; hpLag.style.width = (lag * 100).toFixed(1) + "%";   // sisa merah yang menyusul pelan
+      if (mt !== last.mp) { last.mp = mt; mpT.textContent = mt; mpF.style.width = (mk * 100).toFixed(1) + "%"; }
+      if ((sh || "") !== last.sh) { last.sh = sh || ""; shT.textContent = last.sh; }
+    },
+    remove() { el.remove(); },
+  };
+}
+
 export function createSkills(ctx) {
   const { scene, hero } = ctx;
+  // ctx.ai: dipakai bot lawan (tanpa tombol/HUD/keyboard). ctx.self(): unit diri sendiri di sisi lawan
+  // (tempat efek status yang kena ke kita disimpan). ctx.foe(): unit lawan di daftar sasaran kita.
+  const AI = !!ctx.ai;
+  const selfUnit = () => (ctx.self ? ctx.self() : null);
+  const selfSt = () => { const u = selfUnit(); return u && u.st ? u.st : {}; };
+  const selfStp = () => { const u = selfUnit(); return u && u.stp ? u.stp : {}; };
   const ALL = window.ACCURANT_MURID || [];
   const M = ALL.find(m => m.id === String(ctx.muridId || "").toLowerCase()) || ALL.find(m => m.id === "eric") || ALL[0];
   const C1 = new THREE.Color(M.warna), C2 = new THREE.Color(M.fx.c2);
@@ -312,9 +348,10 @@ export function createSkills(ctx) {
     });
   }
   // layar: kilatan, getaran, gelap
-  const flashEl = document.createElement("div"); flashEl.id = "skFlash"; document.body.appendChild(flashEl);
+  const flashEl = AI ? null : document.createElement("div");
+  if (flashEl) { flashEl.id = "skFlash"; document.body.appendChild(flashEl); }
   let flashT = 0, flashMax = 1, flashOp = 0;
-  function screenFlash(color, op = 0.5, life = 0.35) { flashEl.style.background = color; flashT = flashMax = life; flashOp = op; }
+  function screenFlash(color, op = 0.5, life = 0.35) { if (!flashEl) return; flashEl.style.background = color; flashT = flashMax = life; flashOp = op; }
   let shakeT = 0, shakeAmp = 0;
   function shake(a = 0.08, life = 0.3) { shakeT = Math.max(shakeT, life); shakeAmp = Math.max(shakeAmp, a); }
   let darkT = 0, darkMax = 1, darkAmt = 0;
@@ -349,6 +386,7 @@ export function createSkills(ctx) {
   const hpos = () => hero.group.position;
   function tip() { hero.group.updateMatrixWorld(true); return hero.staffTip.getWorldPosition(new THREE.Vector3()); }
   function heroHeal(v, label) {
+    if (selfSt().antiheal > 0) { heroStatus("Tak bisa heal", "#c9d49a"); return; }
     H.hp = Math.min(H.maxHp, H.hp + v);
     ftext(tmp.copy(hpos()).setY(2.05), "+" + v + (label || ""), { color: "#8dff9a", h: 0.5, anchor: H });
   }
@@ -367,8 +405,8 @@ export function createSkills(ctx) {
   const headY = (d) => d.type === "armor" ? 2.2 : 2.0;
   const headPos = (d) => tmp.copy(dp(d)).setY(headY(d)).clone();
   function initDummy(d) {
-    d.maxHp = DUMMY_HP; d.hp = DUMMY_HP; d.maxMp = DUMMY_MP; d.mp = DUMMY_MP;
-    d.st = {}; d.dots = []; d.vis = {}; d.ko = 0; d.koK = 0; d._lbl = {}; d.wrap = null; d.bhPull = null;
+    if (!d.ext) { d.maxHp = DUMMY_HP; d.hp = DUMMY_HP; d.maxMp = DUMMY_MP; d.mp = DUMMY_MP; }   // murid (pemain/bot): HP & MP milik pemiliknya
+    d.st = {}; d.stp = {}; d.dots = []; d.vis = {}; d.ko = 0; d.koK = 0; d._lbl = {}; d.wrap = null; d.bhPull = null;
     d.home = dp(d).clone(); d.off = new THREE.Vector3(); d.offTo = new THREE.Vector3(); d.backT = 0;
   }
   function status(d, str, color, h) {
@@ -377,11 +415,13 @@ export function createSkills(ctx) {
     ftext(tmp.copy(dp(d)).setY(headY(d) + 0.25), str, { color: color || "#ffd86b", h: h ?? 0.33, anchor: d });
   }
   function knock(d, dir, k) {
+    if (d.mobile) { d.ext.push(dir, k * 0.1); return; }   // murid: terdorong sedikit
     const push = tmp2.copy(dir); push.y = 0; if (push.lengthSq() < 1e-6) return; push.normalize();
     push.applyQuaternion(new THREE.Quaternion().copy(d.g.quaternion).invert());
     d.vx += push.z * k; d.vz -= push.x * k;
   }
   function shove(d, dir, m) {
+    if (d.mobile) { d.ext.push(dir, m); return; }
     const v = dir.clone(); v.y = 0; if (v.lengthSq() < 1e-6) return; v.normalize();
     d.offTo.addScaledVector(v, m); if (d.offTo.length() > 2.6) d.offTo.setLength(2.6);
     d.backT = 1.4; knock(d, v, 3);
@@ -422,8 +462,12 @@ export function createSkills(ctx) {
     if (d.st.sealed > 0) { status(d, "Kebal (tersegel)", "#d8f2ff"); return 0; }
     let v = Math.round(dmg);
     if (DOM && d === DOM.tgt && o.skill) v = Math.round(v * DOM.mult);
+    const ss = selfSt();
+    if (ss.weak > 0 && !o.reflected) v = Math.round(v * (1 - (selfStp().weak || 0) / 100));   // kita sedang Lemah
+    if (d.ext && v > 0) v = d.ext.defend(v, o);   // shield, blok, pantulan, bayangan milik murid sasaran
     if (v > 0) {
       d.hp -= v; d.flash = 0.14;
+      if (d.st.sleep > 0) { d.st.sleep = 0; status(d, "Terbangun", "#e8dcff"); }
       ftext(headPos(d), String(v), { color: o.color || (o.big ? "#ffe0a0" : "#ffffff"), h: o.big ? 0.66 : (o.small ? 0.36 : 0.5), anchor: d, life: o.small ? 0.7 : 1 });
       if (o.dir) knock(d, o.dir, o.k ?? 2.6); else if (!o.small) knock(d, new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5), 1.4);
       if (d.wrap) { d.wrap.hp -= v; if (d.wrap.hp <= 0) breakWrap(d); }
@@ -432,38 +476,51 @@ export function createSkills(ctx) {
     if (d.hp <= 0) ko(d);
     return v;
   }
+  function breakWrap(d) {
+    if (!d.wrap) return;
+    killObj(d.wrap.e); d.wrap = null;
+    status(d, "Plastik pecah", "#c9d49a");
+    burst(tmp.copy(dp(d)).setY(1.3), 18, { shape: "trash", color: C1, add: false, speed: 3.5 });
+  }
   function applySt(d, st, from) {
     for (const key in st) {
       const v = st[key];
       switch (key) {
-        case "slow": d.st.slow = Math.max(d.st.slow || 0, v[1]); status(d, "Lambat " + v[0] + "%", "#a9d4ff"); stVis(d, "slow", v[1], () => VIS.ring(new THREE.Color(0x8fc0ff), 0.5)); break;
+        case "slow": d.st.slow = Math.max(d.st.slow || 0, v[1]); d.stp.slow = Math.max(d.st.slow > v[1] ? d.stp.slow || 0 : 0, v[0]); status(d, "Lambat " + v[0] + "%", "#a9d4ff"); stVis(d, "slow", v[1], () => VIS.ring(new THREE.Color(0x8fc0ff), 0.5)); break;
         case "root": d.st.root = Math.max(d.st.root || 0, v); status(d, "Tertahan " + v + " dtk"); stVis(d, "root", v, VIS.root); break;
-        case "stun": status(d, "Stun " + Math.max(1, Math.round(v / Math.max(1, d.mp) * 100)) + "%", "#ffe27a", 0.38); break;
-        case "stunT": status(d, "STUN " + v + " dtk", "#fff07a", 0.44); stVis(d, "stunT", v, () => VIS.stars(d)); break;
-        case "blind": status(d, "Buta " + v + " dtk", "#cfcfe0"); stVis(d, "blind", v, () => VIS.blind(d)); break;
-        case "freeze": status(d, "Beku " + v + " dtk", "#c8f0ff"); stVis(d, "freeze", v, () => VIS.ice()); break;
-        case "cage": status(d, "Terkurung " + v + " dtk", "#cfe0ff"); stVis(d, "cage", v, VIS.cage); break;
-        case "antiheal": status(d, "Tak bisa heal " + v + " dtk", "#c9d49a"); break;
-        case "regenDown": status(d, "Regen MP -" + v[0] + "%", "#8fb8ff"); d.st.regenDown = Math.max(d.st.regenDown || 0, v[1]); break;
-        case "weak": status(d, "Lemah " + v[0] + "% (" + v[1] + " dtk)", "#ff9aa8"); stVis(d, "weak", v[1], VIS.weak); break;
-        case "silence": status(d, "BISU " + v + " dtk", "#e0d4ff", 0.4); stVis(d, "silence", v, () => VIS.rune(d)); break;
-        case "sleep": later(st.slow ? st.slow[1] : 0, () => { if (d.ko) return; status(d, "Tertidur " + v + " dtk", "#d9c6ff", 0.4); zzz(d, v); }); break;
+        case "stun": {   // stun poin: persen = poin / MP sasaran; 100% = STUN 1,5 dtk
+          d.stp.stunPts = (d.stp.stunPts || 0) + v;
+          const pct = Math.max(1, Math.round(d.stp.stunPts / Math.max(1, d.mp) * 100));
+          if (pct >= 100 && d.ext) { d.stp.stunPts = 0; d.st.stunT = Math.max(d.st.stunT || 0, 1.5); status(d, "STUN 1.5 dtk", "#fff07a", 0.44); stVis(d, "stunT", 1.5, () => VIS.stars(d)); }
+          else status(d, "Stun " + Math.min(99, pct) + "%", "#ffe27a", 0.38);
+          break;
+        }
+        case "stunT": d.st.stunT = Math.max(d.st.stunT || 0, v); status(d, "STUN " + v + " dtk", "#fff07a", 0.44); stVis(d, "stunT", v, () => VIS.stars(d)); break;
+        case "blind": d.st.blind = Math.max(d.st.blind || 0, v); status(d, "Buta " + v + " dtk", "#cfcfe0"); stVis(d, "blind", v, () => VIS.blind(d)); break;
+        case "freeze": d.st.freeze = Math.max(d.st.freeze || 0, v); status(d, "Beku " + v + " dtk", "#c8f0ff"); stVis(d, "freeze", v, () => VIS.ice()); break;
+        case "cage": d.st.cage = Math.max(d.st.cage || 0, v); status(d, "Terkurung " + v + " dtk", "#cfe0ff"); stVis(d, "cage", v, VIS.cage); break;
+        case "antiheal": d.st.antiheal = Math.max(d.st.antiheal || 0, v); status(d, "Tak bisa heal " + v + " dtk", "#c9d49a"); break;
+        case "regenDown": status(d, "Regen MP -" + v[0] + "%", "#8fb8ff"); d.st.regenDown = Math.max(d.st.regenDown || 0, v[1]); d.stp.regenDown = v[0]; break;
+        case "weak": d.st.weak = Math.max(d.st.weak || 0, v[1]); d.stp.weak = v[0]; status(d, "Lemah " + v[0] + "% (" + v[1] + " dtk)", "#ff9aa8"); stVis(d, "weak", v[1], VIS.weak); break;
+        case "silence": d.st.silence = Math.max(d.st.silence || 0, v); status(d, "BISU " + v + " dtk", "#e0d4ff", 0.4); stVis(d, "silence", v, () => VIS.rune(d)); break;
+        case "sleep": later(st.slow ? st.slow[1] : 0, () => { if (d.ko) return; d.st.sleep = Math.max(d.st.sleep || 0, v); status(d, "Tertidur " + v + " dtk", "#d9c6ff", 0.4); zzz(d, v); }); break;
         case "push": shove(d, tmp.copy(dp(d)).sub(from), v); status(d, "Terdorong " + v + " m"); break;
         case "pull": shove(d, tmp.copy(from).sub(dp(d)), v); status(d, "Tertarik " + v + " m"); break;
         case "mpDrain": d.mp = Math.max(0, d.mp - v); ftext(tmp.copy(dp(d)).setY(headY(d) + 0.1), "-" + v + " MP", { color: "#7fb6ff", h: 0.42, anchor: d }); break;
         case "dot": d.dots.push({ dmg: v[0], every: v[1], t: v[2], acc: 0 }); status(d, M.id === "lira" ? "Terbakar " + v[2] + " dtk" : "Racun " + v[2] + " dtk", M.id === "lira" ? "#ffb070" : "#c79cff"); break;
-        case "seal4": status(d, "Skill 4 tersegel " + v + " dtk", "#e0d4ff", 0.36); stVis(d, "seal4", v, () => VIS.rune(d, new THREE.Color(0xffffff))); break;
-        case "heavy": status(d, "Tak bisa dash " + v + " dtk", "#c7c7e6"); break;
+        case "seal4": d.st.seal4 = Math.max(d.st.seal4 || 0, v); status(d, "Skill 4 tersegel " + v + " dtk", "#e0d4ff", 0.36); stVis(d, "seal4", v, () => VIS.rune(d, new THREE.Color(0xffffff))); break;
+        case "heavy": d.st.heavy = Math.max(d.st.heavy || 0, v); status(d, "Tak bisa dash " + v + " dtk", "#c7c7e6"); break;
       }
     }
   }
   function zzz(d, dur) { for (let i = 0; i < Math.ceil(dur / 0.5); i++) later(i * 0.5, () => { if (!d.ko) ftext(tmp.copy(dp(d)).setY(headY(d) + 0.1), "z", { color: "#e8dcff", h: 0.32, vy: 0.6, life: 0.9 }); }); }
   function ko(d) {
-    d.hp = 0; d.ko = 2.8; d.st = {}; d.dots = []; clearVis(d);
+    d.hp = 0; d.ko = d.ext ? 1e9 : 2.8; d.st = {}; d.stp = {}; d.dots = []; clearVis(d);   // murid kalah: tidak pulih lagi
     if (d.wrap) { killObj(d.wrap.e); d.wrap = null; }
     ftext(tmp.copy(dp(d)).setY(headY(d) + 0.3), "KO", { color: "#ff7466", h: 0.78, life: 1.4 });
     burst(tmp.copy(dp(d)).setY(1.2), 16, { shape: "dust", color: new THREE.Color(0xc9b28a), speed: 2.5, add: false });
     if (DOM && DOM.tgt === d) endDomain();
+    if (d.ext && d.ext.onKO) d.ext.onKO();
   }
 
   /* ================= bidik & sasaran ================= */
@@ -536,7 +593,7 @@ export function createSkills(ctx) {
       // black hole menyerap?
       if (BH && dist2(p.s.position, BH.pos) < 0.7) { absorbBH(p.dmg); kill(i); continue; }
       let target = null;
-      for (const d of alive()) { if (dist2(dp(d), p.s.position) < 0.34 + d.r * 0.8 && p.s.position.y < 2.3) { target = d; break; } }
+      for (const d of alive()) { if (dist2(dp(d), p.s.position) < 0.34 + d.r * 0.8 && p.s.position.y < dp(d).y + 2.3 && p.s.position.y > dp(d).y + 0.15) { target = d; break; } }
       const blocked = !p.sk.arc && ctx.blocked(p.s.position);
       if (target || p.dist >= p.max || blocked) {
         burst(p.s.position, target ? 14 : 7, { speed: target ? 3.2 : 2, size: 0.16 });
@@ -1074,9 +1131,12 @@ export function createSkills(ctx) {
       if (dist2(dp(d), P) > BH.d / 2 + d.r) continue;
       if (d.mp < BH.mp) {     // MP lebih kecil: tertarik masuk lalu kalah
         if (!BH.eaten.has(d)) { BH.eaten.add(d); status(d, "MP " + Math.round(d.mp) + " < " + Math.round(BH.mp) + ": tertarik!", "#c6b0ff", 0.38); }
-        d.offTo.copy(P).sub(d.home).multiplyScalar(1); d.backT = 2;
+        if (d.mobile) d.ext.pullTo(P, dt); else { d.offTo.copy(P).sub(d.home).multiplyScalar(1); d.backT = 2; }
         if (dist2(dp(d), P) < 0.5) { ftext(headPos(d), "Tertelan", { color: "#c6b0ff", h: 0.5 }); ko(d); }
-      } else if (!BH.held.has(d)) { BH.held.add(d); status(d, "Tidak bisa bergerak & menyerang", "#c6b0ff", 0.34); }
+      } else {
+        if (!BH.held.has(d)) { BH.held.add(d); status(d, "Tidak bisa bergerak & menyerang", "#c6b0ff", 0.34); }
+        d.st.bhHeld = 0.15;   // tertahan selama di dalam black hole
+      }
     }
     if (BH.t <= 0) endBH(false);
   }
@@ -1087,30 +1147,27 @@ export function createSkills(ctx) {
   }
 
   /* ================= HUD: tombol skill & status murid ================= */
-  const wrap = document.createElement("div"); wrap.id = "skills";
-  const btns = M.skill.map((sk, i) => {
+  const wrap = AI ? null : document.createElement("div"); if (wrap) wrap.id = "skills";
+  const btns = AI ? [] : M.skill.map((sk, i) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "sk sk" + (i + 1); b.style.setProperty("--c", M.warna);
     b.innerHTML = `<span class="nm"></span><span class="mpc"></span><span class="cdn"></span>`;
     b.querySelector(".nm").textContent = sk.nama; b.querySelector(".mpc").textContent = (sk.k === "blackhole" ? sk.mpMin + "-" + sk.mpMax : sk.mp) + " MP";
     wrap.appendChild(b); return b;
   });
-  document.body.appendChild(wrap);
-  const stat = document.createElement("div"); stat.id = "mStat"; stat.className = "hud";
-  stat.innerHTML = `<b></b><i class="el"></i><span class="hp"></span><span class="mp"></span><span class="sh"></span>`;
-  stat.querySelector("b").textContent = M.nama; stat.querySelector(".el").textContent = M.sihir;
-  stat.style.setProperty("--c", M.warna);
-  document.body.appendChild(stat);
-  const castEl = document.createElement("div"); castEl.id = "castName"; document.body.appendChild(castEl);
+  if (wrap) document.body.appendChild(wrap);
+  // status murid (kiri atas): nama, sihir, bar HP & bar mana biru
+  const stat = AI ? null : makeStatBox("mStat", M);
+  const castEl = AI ? null : document.createElement("div"); if (castEl) { castEl.id = "castName"; document.body.appendChild(castEl); }
   let castT = 0;
-  function showCast(str, warn) { castEl.textContent = str; castEl.classList.toggle("warn", !!warn); castEl.classList.add("on"); castEl.style.setProperty("--c", M.warna); castT = warn ? 1.0 : 1.3; }
-  function shakeBtn(b) { b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); }
-  const last = { hp: "", mp: "", sh: "", btn: ["", "", "", ""] };
+  function showCast(str, warn) {
+    if (AI) { if (!warn) ftext(tmp.copy(hpos()).setY(2.55), str, { color: M.warna, h: 0.4, life: 1.3, anchor: H }); return; }   // bot: nama skill melayang di atas kepalanya
+    castEl.textContent = str; castEl.classList.toggle("warn", !!warn); castEl.classList.add("on"); castEl.style.setProperty("--c", M.warna); castT = warn ? 1.0 : 1.3;
+  }
+  function shakeBtn(b) { if (!b) return; b.classList.remove("no"); void b.offsetWidth; b.classList.add("no"); }
+  const last = { btn: ["", "", "", ""] };
   function updateHud() {
-    const hp = "HP " + Math.round(H.hp) + "/" + H.maxHp, mp = "MP " + Math.floor(H.mp) + "/" + H.maxMp;
-    const sh = H.shieldT > 0 ? (H.blocks ? "Tahan " + H.blocks + "x" : H.shield > 0 ? "Shield " + Math.round(H.shield) : "") : "";
-    if (hp !== last.hp) stat.querySelector(".hp").textContent = last.hp = hp;
-    if (mp !== last.mp) stat.querySelector(".mp").textContent = last.mp = mp;
-    if (sh !== last.sh) { stat.querySelector(".sh").textContent = last.sh = sh; }
+    if (AI) return;
+    stat.set(H.hp, H.maxHp, H.mp, H.maxMp, H.shieldT > 0 ? (H.blocks ? "Tahan " + H.blocks + "x" : H.shield > 0 ? "Shield " + Math.round(H.shield) : "") : "");
     M.skill.forEach((sk, i) => {
       const cd = H.cd[i], cost = sk.k === "blackhole" ? sk.mpMin : sk.mp, nomp = H.mp < cost;
       const key = (cd > 0 ? Math.ceil(cd) + "|" + Math.round(cd / sk.cd * 60) : "0") + (nomp ? "n" : "");
@@ -1166,18 +1223,39 @@ export function createSkills(ctx) {
     };
     b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
   });
-  addEventListener("keydown", e => {
+  if (!AI) addEventListener("keydown", e => {
     if (e.repeat) return;
     const i = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 }[e.code];
     if (i !== undefined) cast(i, null);
   });
 
   /* ================= pakai skill ================= */
+  // efek status lawan yang mengunci kita (disimpan di unit kita di sisi lawan)
+  function hardCC() {
+    const ss = selfSt(), u = selfUnit();
+    return !!u && (u.ko > 0 || ss.stunT > 0 || ss.freeze > 0 || ss.cage > 0 || ss.sleep > 0 || ss.sealed > 0 || ss.bhHeld > 0 || !!u.wrap);
+  }
+  function ccName(i) {
+    const ss = selfSt(), u = selfUnit();
+    if (!u) return "";
+    if (u.ko > 0) return "Kalah";
+    if (ss.stunT > 0) return "Sedang stun";
+    if (ss.freeze > 0) return "Sedang beku";
+    if (ss.cage > 0) return "Terkurung";
+    if (ss.sleep > 0) return "Tertidur";
+    if (ss.sealed > 0 || u.wrap) return "Tersegel";
+    if (ss.bhHeld > 0) return "Tertahan black hole";
+    if (ss.silence > 0) return "Bisu: tidak bisa skill";
+    if (i === 3 && ss.seal4 > 0) return "Skill 4 tersegel";
+    return "";
+  }
   function cast(i, aim) {
     const sk = M.skill[i], b = btns[i];
     if (!sk || ctx.busy()) return false;
     if (H.cd[i] > 0) { shakeBtn(b); return false; }
     if (H.lock > 0 || ctx.casting()) { shakeBtn(b); return false; }
+    const cc = ccName(i);
+    if (cc) { shakeBtn(b); showCast(cc, true); return false; }
     let cost = sk.mp;
     if (sk.k === "blackhole") cost = Math.min(sk.mpMax, Math.max(sk.mpMin, Math.floor(H.mp)));
     if (H.mp < cost) { shakeBtn(b); showCast("MP kurang (" + cost + ")", true); return false; }
@@ -1196,6 +1274,31 @@ export function createSkills(ctx) {
     return true;
   }
 
+  /* ================= diserang lawan: shield, blok, pantulan, bayangan ================= */
+  function defend(v, o = {}) {
+    const foe = ctx.foe ? ctx.foe() : null;
+    const back = (amt, color) => { if (foe && !foe.ko && amt > 0) hit(foe, amt, { reflected: true, color, from: hpos().clone(), dir: tmp.copy(dp(foe)).sub(hpos()) }); };
+    if (!o.reflected && H.mirror) {
+      const m = H.mirror, take = Math.min(v, m.amt); m.amt -= take; v -= take;
+      heroStatus("Cermin memantul " + take, "#dfe4f5"); back(take, "#dfe4f5");
+      if (m.amt <= 0) { killObj(m.e); H.mirror = null; heroStatus("Cermin pecah", "#dfe4f5"); }
+      if (v <= 0) return 0;
+    }
+    if (!o.reflected && H.reflect) {
+      const r = H.reflect, take = Math.min(v, r.amt); r.amt -= take; v -= take;
+      heroStatus("Dipantul " + take, "#ffd9b8"); back(take, "#ffd9b8");
+      if (r.amt <= 0) H.reflect = null;
+      if (v <= 0) return 0;
+    }
+    if (H.clone && H.clone.t > 0) v = Math.ceil(v / 2);
+    if (H.shieldT > 0) {
+      if (H.thorns && !o.reflected) back(H.thorns, "#d9c6ff");
+      if (H.blocks > 0) { H.blocks--; heroStatus(H.blocks ? "Ditahan (" + H.blocks + " lagi)" : "Ditahan (habis)", "#9fd8ff"); return 0; }
+      if (H.shield > 0) { const a = Math.min(H.shield, v); H.shield -= a; v -= a; heroStatus("Shield -" + a, "#9fd8ff"); }
+    }
+    return v;
+  }
+
   /* ================= loop ================= */
   function update(dt) {
     time += dt;
@@ -1203,9 +1306,9 @@ export function createSkills(ctx) {
     regenAcc += dt;
     while (regenAcc >= 0.2) {
       regenAcc -= 0.2;
-      const mul = 1 + (H.regenBuff.t > 0 ? H.regenBuff.pct / 100 : 0);
-      H.mp = Math.min(H.maxMp, H.mp + H.regen / 5 * mul);
-      for (const d of dummies) if (!d.ko) d.mp = Math.min(d.maxMp, d.mp + DUMMY_REGEN / 5 * (d.st.regenDown > 0 ? 0.5 : 1));
+      const mul = (1 + (H.regenBuff.t > 0 ? H.regenBuff.pct / 100 : 0)) * (selfSt().regenDown > 0 ? 1 - (selfStp().regenDown || 50) / 100 : 1);
+      if (!(selfUnit() && selfUnit().ko)) H.mp = Math.min(H.maxMp, H.mp + H.regen / 5 * mul);
+      for (const d of dummies) if (!d.ko && !d.ext) d.mp = Math.min(d.maxMp, d.mp + DUMMY_REGEN / 5 * (d.st.regenDown > 0 ? 0.5 : 1));
     }
     for (let i = 0; i < 4; i++) H.cd[i] = Math.max(0, H.cd[i] - dt);
     H.lock = Math.max(0, H.lock - dt);
@@ -1267,13 +1370,15 @@ export function createSkills(ctx) {
     }
     // boneka: KO, DoT, dorongan, efek status
     for (const d of dummies) {
-      if (d.ko > 0) {
+      if (d.ko > 0 && d.ext) { /* murid kalah: tetap kalah sampai tanding ulang */ }
+      else if (d.ko > 0) {
         d.ko -= dt;
         const target = d.ko > 0.55 ? 1 : 0; d.koK += (target - d.koK) * Math.min(1, dt * (target ? 9 : 6));
         if (d.ko <= 0) { d.ko = 0; d.hp = d.maxHp; d.mp = d.maxMp; ftext(headPos(d), "Pulih", { color: "#9dffb0", h: 0.38 }); }
       } else d.koK += (0 - d.koK) * Math.min(1, dt * 6);
-      d.pivot.rotation.x += d.koK * 1.4;
+      if (!d.mobile) d.pivot.rotation.x += d.koK * 1.4;
       for (const k in d.st) if (typeof d.st[k] === "number") d.st[k] = Math.max(0, d.st[k] - dt);
+      if (d.stp.stunPts) d.stp.stunPts = Math.max(0, d.stp.stunPts - 6 * dt);   // stun poin memudar pelan
       if (!d.ko) {
         for (let j = d.dots.length - 1; j >= 0; j--) {
           const o = d.dots[j]; o.t -= dt; o.acc += dt;
@@ -1283,15 +1388,17 @@ export function createSkills(ctx) {
         if (d.wrap) { d.wrap.acc += dt; while (d.wrap && d.wrap.acc >= 1) { d.wrap.acc -= 1; hit(d, d.wrap.dps, { small: true, color: "#c9d49a" }); } }
       }
       // geser (terdorong / tertarik) lalu kembali pelan ke tempatnya
-      if (d.backT > 0) d.backT -= dt; else d.offTo.multiplyScalar(Math.max(0, 1 - dt * 1.6));
-      d.off.lerp(d.offTo, Math.min(1, dt * 9));
-      const np = d.home.clone().add(d.off); ctx.pushWalls(np, d.r); d.g.position.set(np.x, 0, np.z);
+      if (!d.mobile) {
+        if (d.backT > 0) d.backT -= dt; else d.offTo.multiplyScalar(Math.max(0, 1 - dt * 1.6));
+        d.off.lerp(d.offTo, Math.min(1, dt * 9));
+        const np = d.home.clone().add(d.off); ctx.pushWalls(np, d.r); d.g.position.set(np.x, 0, np.z);
+      }
       for (const k in d.vis) { const v = d.vis[k]; v.t -= dt; if (v.o.userData.up) v.o.userData.up(time, dt); if (v.t <= 0) { d.g.remove(v.o); disposeTree(v.o); delete d.vis[k]; } }
     }
     // layar
-    if (flashT > 0) { flashT -= dt; flashEl.style.opacity = String(Math.max(0, flashT / flashMax) * flashOp); }
+    if (flashT > 0 && flashEl) { flashT -= dt; flashEl.style.opacity = String(Math.max(0, flashT / flashMax) * flashOp); }
     if (darkT > 0 && L0) { darkT -= dt; const k = darkT > 0 ? Math.min(1, darkT / 0.3, (darkMax - darkT) / 0.25) : 0; ctx.lights.hemi.intensity = L0.h * (1 - darkAmt * k); ctx.lights.sun.intensity = L0.s * (1 - darkAmt * k); }
-    if (castT > 0) { castT -= dt; if (castT <= 0) castEl.classList.remove("on"); }
+    if (castT > 0 && castEl) { castT -= dt; if (castT <= 0) castEl.classList.remove("on"); }
     updateHud();
   }
   function camShake(camera) {
@@ -1313,9 +1420,25 @@ export function createSkills(ctx) {
   }
   function hitBasic(d, dmg, dir, k) { if (d.ko) return false; hit(d, dmg, { dir, k }); return true; }
 
+  // dipanggil saat duel dimulai ulang: HP/MP penuh, cooldown & efek bersih
+  function reset() {
+    onLevel();
+    if (H.mirror) { killObj(H.mirror.e); H.mirror = null; }
+    H.blocks = 0; H.thorns = 0; H.speed.t = 0; H.slowSelf.t = 0; H.regenBuff.t = 0;
+    if (H.clone) { H.clone.t = 0; H.clone.g.group.visible = false; }
+    aimHide();
+  }
+  function hitUnit(d, dmg, o) { return hit(d, dmg, o || {}); }
+
   return {
-    murid: M, H, update, cast, onLevel, hitBasic, camShake, absorb: (pos, v) => { if (BH && dist2(pos, BH.pos) < 0.7) { absorbBH(v); return true; } return false; },
-    speedMul: () => (1 + (H.inSnow ? 0.2 : 0)) * (1 - (H.slowSelf.t > 0 ? H.slowSelf.pct / 100 : 0)),
-    locked: () => H.lock > 0, alive: (d) => !d.ko, color: M.warna,
+    murid: M, H, update, cast, onLevel, reset, hitBasic, hitUnit, camShake, defend, initUnit: initDummy, ccName,
+    absorb: (pos, v) => { if (BH && dist2(pos, BH.pos) < 0.7) { absorbBH(v); return true; } return false; },
+    speedMul: () => (1 + (H.inSnow ? 0.2 : 0)) * (1 - (H.slowSelf.t > 0 ? H.slowSelf.pct / 100 : 0)) * (selfSt().slow > 0 ? 1 - (selfStp().slow || 0) / 100 : 1),
+    locked: () => H.lock > 0 || hardCC(),                       // tidak bisa bergerak
+    rooted: () => selfSt().root > 0,                             // tertahan: tidak bisa bergerak, masih bisa menyerang
+    actBlocked: () => hardCC(),                                  // tidak bisa menyerang
+    blind: () => selfSt().blind > 0,
+    heavy: () => selfSt().heavy > 0,
+    alive: (d) => !d.ko, color: M.warna,
   };
 }

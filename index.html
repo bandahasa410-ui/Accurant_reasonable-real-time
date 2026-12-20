@@ -15,10 +15,8 @@
   <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/shop-regions.css">
   <link rel="stylesheet" href="css/arena-loading.css">
-  <link rel="stylesheet" href="css/arena-ui.css">
   <link rel="stylesheet" href="css/arena-menu.css">
   <link rel="stylesheet" href="css/arena-polish.css">
-  <link rel="stylesheet" href="css/fighters.css">
   <link rel="stylesheet" href="css/shop-hub.css">
   <link rel="stylesheet" href="css/museum.css">
   <link rel="stylesheet" href="css/v16.css">
@@ -191,17 +189,13 @@
   </main>
 
   <!-- ===== MENU ARENA ===== -->
-  <!-- Dua kartu: Roulette (lawan dipilih sistem) di atas, Roster (kamu yang memilih) di bawah.
+  <!-- Dua kartu: Roulette (lawan acak dari sistem) di atas, Roster (kamu yang memilih lawan) di bawah.
        Gambar arena: taruh file assets/arena-roulette.jpg dan assets/arena-roster.jpg -->
   <main class="arena-menu-screen hidden" id="arena-menu-screen">
     <div class="arena-menu-top">
       <button class="back-btn" id="arena-menu-back-btn">← Pergi</button>
       <h2 class="arena-menu-title">Pilih Arena</h2>
       <div class="coin-display" id="arena-coin-display"></div>
-    </div>
-    <div class="arena-menu-note hidden" id="arena-menu-note">
-      <span>Kamu belum punya Kesatria. Beli satu di Toko dulu supaya bisa masuk arena.</span>
-      <button class="arena-note-btn" id="arena-menu-shop-btn">Ke Toko</button>
     </div>
     <div class="arena-menu-cards" id="arena-menu-cards">
       <button class="arena-card arena-card-roulette" id="arena-roulette-btn">
@@ -214,8 +208,8 @@
         <span class="arena-card-art"></span>
         <span class="arena-card-body">
           <span class="arena-card-name">Roulette</span>
-          <span class="arena-card-sub">Arena dipilih sistem</span>
-          <span class="arena-card-desc">Pilih kesulitan dan timmu. Sistem menurunkan 4 lawan yang kekuatannya setara denganmu. Hadiah lebih besar.</span>
+          <span class="arena-card-sub">Lawan dipilih sistem</span>
+          <span class="arena-card-desc">Pilih muridmu. Sistem menurunkan 1 murid lawan secara acak. Duel real-time 1 lawan 1 di Benteng Arena.</span>
         </span>
       </button>
       <button class="arena-card arena-card-roster" id="arena-roster-btn">
@@ -227,8 +221,8 @@
         <span class="arena-card-art"></span>
         <span class="arena-card-body">
           <span class="arena-card-name">Roster</span>
-          <span class="arena-card-sub">Arena memilih</span>
-          <span class="arena-card-desc">Tentukan sendiri 1-4 karakter timmu dan 1-4 lawanmu. Hadiah menyesuaikan seberapa berat pilihanmu.</span>
+          <span class="arena-card-sub">Kamu yang memilih</span>
+          <span class="arena-card-desc">Pilih muridmu dan murid lawanmu sendiri. Duel real-time 1 lawan 1 di Benteng Arena.</span>
         </span>
       </button>
     </div>
@@ -269,126 +263,37 @@
   <main class="v20-screen berlatih-screen hidden" id="berlatih-screen"></main>
 
   <!-- ===== LAYAR PEMILIHAN KARAKTER ===== -->
-  <!-- Dipakai Roulette dan Roster: kesulitan -> tim (1-4) -> [Roster: lawan 1-4]. -->
+  <!-- Dipakai Roulette dan Roster: pilih murid -> [Roster: pilih lawan] -> duel real-time 3D (realtime.js). -->
   <main class="selection-screen hidden" id="selection-screen">
     <button class="back-btn" id="selection-back-btn">← Kembali</button>
-    <p class="selection-instruction" id="selection-instruction">Pilih 4 karakter (urutan tap = urutan slot). Tap 2 karakter yang sudah dipilih untuk tukar posisi; tap karakter yang sama 2x untuk membatalkan.</p>
-    <div class="difficulty-panel hidden" id="difficulty-panel">
-      <!-- Kartu Easy/Normal/Hard/Extreme dibuat otomatis oleh selection.js -->
-    </div>
+    <p class="selection-instruction" id="selection-instruction">Pilih muridmu.</p>
     <div class="selection-grid" id="selection-grid">
-      <!-- Kartu karakter dibuat otomatis oleh selection.js -->
+      <!-- Kartu murid dibuat otomatis oleh realtime.js -->
     </div>
     <div class="selection-footer" id="selection-footer">
-      <div class="team-strip" id="team-strip"><!-- 4 slot tim, dibuat selection.js --></div>
+      <div class="team-strip" id="team-strip"><!-- muridmu vs lawan, dibuat realtime.js --></div>
       <p class="arena-reward-hint" id="arena-reward-hint"></p>
-      <button class="start-battle-btn" id="start-battle-btn" disabled>
-        Pilih minimal 1 karakter
+      <button class="start-battle-btn" id="start-battle-btn">
+        Mulai Duel ⚔
       </button>
     </div>
   </main>
 
-  <!-- ===== LAYAR ARENA PERTARUNGAN ===== -->
-  <!-- Tersembunyi di awal, baru muncul setelah pemain menekan "Mulai Pertarungan" -->
-  <main class="battle-arena hidden" id="battle-screen">
-
-    <section class="team team-player" id="team-player">
-      <h2 class="team-label">Timmu</h2>
-      <div class="slot-list" id="player-slots"></div>
-      <div class="item-bar">
-        <button class="item-bar-btn" id="open-item-panel-btn" disabled>🎒 Tas</button>
-      </div>
-    </section>
-
-    <div class="arena-divider">
-      <span class="vs-text">VS</span>
-      <!-- Keterangan (log pertarungan): menempel di bagian bawah tengah arena, VS tepat di tengah -->
-      <footer class="battle-log hidden" id="battle-log">
-        <div class="battle-log-list" id="battle-log-list"></div>
-      </footer>
-      <!-- Tas item: kotak TERPISAH dari keterangan. Naik dari bawah saat tombol Tas ditekan,
-           turun lagi (hilang ke bawah) kalau tombol Tas ditekan sekali lagi. -->
-      <div class="skill-panel hidden" id="item-panel">
-        <p class="skill-panel-title">🎒 Tas</p>
-        <div class="skill-list" id="item-list"></div>
-        <p class="item-info" id="item-info"></p>
-        <button class="skill-cancel-btn" id="item-cancel-btn">Batal</button>
-        <p class="bag-drag-msg" id="bag-drag-msg"></p>
-      </div>
-    </div>
-
-    <section class="team team-enemy" id="team-enemy">
-      <h2 class="team-label">Musuh</h2>
-      <div class="slot-list" id="enemy-slots"></div>
-    </section>
-
-  </main>
-
-  <!-- ===== PANEL PEMILIHAN SKILL ===== -->
-  <!-- Muncul saat pemain tap salah satu karakternya yang belum beraksi -->
-  <div class="skill-panel hidden" id="skill-panel">
-    <p class="skill-panel-title" id="skill-panel-title">Giliran - pilih skill</p>
-    <div class="skill-list" id="skill-list"></div>
-    <button class="skill-cancel-btn" id="skill-cancel-btn">Batal</button>
-  </div>
-
-  <!-- ===== KONFIRMASI PAKAI ARTEFAK ===== -->
-  <div class="confirm-modal hidden" id="confirm-modal">
-    <div class="confirm-box">
-      <p class="confirm-text" id="confirm-text">Yakin mau memakai ini?</p>
-      <div class="confirm-actions">
-        <button class="confirm-btn confirm-yes" id="confirm-yes-btn">Iya</button>
-        <button class="confirm-btn confirm-no" id="confirm-no-btn">Ga jadi</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===== PENANDA GILIRAN MUSUH ===== -->
-  <!-- Muncul di bagian bawah layar selama musuh "berpikir" (sekitar 2 detik) -->
-  <div class="enemy-thinking hidden" id="enemy-thinking">
-    <svg class="hourglass" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M11 5h26M11 43h26" stroke="#e8c874" stroke-width="3" stroke-linecap="round"/>
-      <path d="M14 5c0 10 8 14 10 19-2 5-10 9-10 19M34 5c0 10-8 14-10 19 2 5 10 9 10 19" fill="none" stroke="#c9a24b" stroke-width="2.5"/>
-      <path d="M17 8h14c-1 5-5 8-7 11-2-3-6-6-7-11z" fill="#e8c874"/>
-      <path d="M24 29c2 3 6 5 8 11H16c2-6 6-8 8-11z" fill="#e8c874"/>
-    </svg>
-    <p class="enemy-thinking-text">Giliran musuhmu, biarkan mereka berpikir...</p>
-  </div>
-
-  <!-- ===== LAYAR HASIL PERTARUNGAN ===== -->
-  <!-- Muncul otomatis begitu pertarungan berakhir (menang atau kalah) -->
-  <main class="result-screen hidden" id="result-screen">
-    <div class="result-modal" id="result-modal">
-      <h2 class="result-title" id="result-title">Kamu Menang!</h2>
-      <div class="result-stats" id="result-stats"></div>
-      <div class="result-actions">
-        <button class="result-btn result-btn-primary" id="result-arena-btn">⚔ Menu Arena</button>
-        <button class="result-btn" id="result-retry-btn">↻ Ulang</button>
-        <button class="result-btn" id="result-home-btn">🏠 Kembali ke Beranda</button>
-      </div>
-    </div>
-  </main>
-
   <!-- URUTAN FILE PENTING: file yang belakangan boleh memakai / membungkus fungsi dari yang duluan.
-       Data      : emblems, characters, charactersExtra (biaya skill dihitung otomatis di sini)
-       Aturan    : difficulty, arena, concepts, banner
-       Pertarungan: battle (dasar) -> enemyAI -> mechanics (sistem energi, skill khusus, giliran)
-       Lainnya   : akun, item, toko, koleksi, layar-layar menu
-       Tampilan  : fighters (orang lidi + efek dasar) -> arenaFx (latar hidup + efek elemen)
+       Data      : stageData, arena3d/murid.js (data real-time 30 murid), emblems,
+                   characters, charactersExtra, stageMurid (kartu = angka real-time)
+       Lainnya   : arena (menu), akun, item, toko, koleksi, layar-layar menu
+       Real-time : realtime.js (paling akhir)
+       Pertarungan giliran model lama sudah dihapus: semua pertarungan = arena 3D real-time.
        storage.js memuat progres setelah semua data siap. -->
   <script src="js/stageData.js"></script>
+  <script src="arena3d/murid.js"></script>
   <script src="js/emblems.js"></script>
   <script src="js/characters.js"></script>
   <script src="js/charactersExtra.js"></script>
+  <script src="js/stageMurid.js"></script>
   <script src="js/systemEmblems.js"></script>
-  <script src="js/difficulty.js"></script>
   <script src="js/arena.js"></script>
-  <script src="js/concepts.js"></script>
-  <script src="js/banner.js"></script>
-  <script src="js/battle.js"></script>
-  <script src="js/enemyAI.js"></script>
-  <script src="js/mechanics.js"></script>
-  <script src="js/blackHole.js"></script>
   <script src="js/account.js"></script>
   <script src="js/items.js"></script>
   <script src="js/potionArt.js"></script>
@@ -397,31 +302,24 @@
   <script src="js/craft.js"></script>
   <script src="js/shop.js"></script>
   <script src="js/shopRegions.js"></script>
-  <script src="js/formation.js"></script>
   <script src="js/museum.js"></script>
   <script src="js/showcase.js"></script>
   <script src="js/orientation.js"></script>
   <script src="js/main.js"></script>
   <script src="js/arenaIntro.js"></script>
-  <script src="js/battleMenu.js"></script>
-  <script src="js/selection.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/uiPatches.js"></script>
   <script src="js/progression.js"></script>
   <script src="js/unlocks.js"></script>
-  <script src="js/fighters.js"></script>
-  <script src="js/arenaFx.js"></script>
   <script src="js/shopHub.js"></script>
   <script src="js/v16.js"></script>
   <script src="js/v17.js"></script>
   <script src="js/baca.js"></script>
   <script src="js/v20.js"></script>
-  <script src="js/tutorial.js"></script>
   <script src="js/profil.js"></script>
   <script src="js/v22.js"></script>
   <script src="js/v24.js"></script>
   <script src="js/backButton.js"></script>
-  <script src="arena3d/murid.js"></script>
   <script src="js/realtime.js"></script>
   <script>
     // Daftarkan service worker (hanya jalan di http/https, bukan file://)

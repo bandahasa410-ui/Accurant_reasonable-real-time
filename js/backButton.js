@@ -22,18 +22,9 @@
 
   /* Urutan pencarian. Yang dipilih: yang pertama terlihat dan tidak tertutup apa pun. */
   const BACK_TARGETS = [
-    ".tut-modal .km-btn",                          // jendela tutorial: tombol pertama (Lanjut latihan / Keluar / Mulai)
-    "#confirm-no-btn",                             // "Yakin mau memakai ini?" -> Tidak
-    ".bm-modal .bm-view.active .bm-opt-back",      // menu jeda, layar "Menyerah?" -> Kembali
-    ".bm-modal .bm-view.active .bm-opt-go",        // menu jeda -> Lanjut
     ".pf-crop-x",                                  // pangkas foto -> Batal
     ".pf-back",                                    // Edit Profil -> kembali ke Kamar
-    "#skill-cancel-btn",                           // sedang memilih sasaran skill -> Batal
-    "#item-cancel-btn",                            // sedang memakai item -> Batal
-    ".result-btn-primary",                         // layar hasil -> tombol utama
-    ".back-btn",                                   // tombol "← ..." di semua halaman
-    ".tut-coach-btn:last-child",                   // tutorial -> Keluar (ada konfirmasi; tombol "?" dilewati)
-    ".bm-btn"                                      // sedang bertarung -> buka menu jeda
+    ".back-btn"                                    // tombol "← ..." di semua halaman
   ];
 
   function isVisible(el) {
@@ -69,10 +60,6 @@
     // Menu foto / pangkat dari bawah (profil.js): ditutup dengan mengetuk area gelapnya
     const sheets = document.querySelectorAll(".pf-sheet-wrap:not(.closing)");
     if (sheets.length) { sheets[sheets.length - 1].click(); return true; }
-    // Tas di tengah pertarungan: tombol Tas membuka dan menutupnya
-    const bagBtn = document.getElementById("open-item-panel-btn");
-    const inBattle = document.body.dataset.screen === "battle-screen";
-    if (inBattle && bagBtn && typeof isItemPanelOpen === "function" && isItemPanelOpen()) { bagBtn.click(); return true; } // items.js
     return false;
   }
 

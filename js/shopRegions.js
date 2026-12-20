@@ -204,7 +204,7 @@ function renderEliteCharacterShop(list) {
       const line = scEl("button", "rg-skill");
       const head = scEl("span", "rg-skill-head");
       head.appendChild(scEl("span", "rg-skill-name", skill.name));
-      head.appendChild(scEl("span", "rg-skill-mana", skillCostText(selected, skill))); // charactersExtra.js (Mana/Charge/Energy)
+      head.appendChild(scEl("span", "rg-skill-mana", stageSkillMeta(skill))); // stageMurid.js
       line.appendChild(head);
       line.appendChild(scEl("span", "rg-skill-desc", skill.description));
       line.addEventListener("click", function () { line.classList.toggle("open"); });

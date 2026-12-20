@@ -2,8 +2,9 @@
    ACCURANT - STORAGE.JS  (Tahap 10)
    Penyimpanan progres ke localStorage browser.
 
-   Yang disimpan: level/EXP/koin, Kesatria yang dibeli, isi tas item,
-   dan formasi terakhir.
+   Yang disimpan: level/EXP/koin, Kesatria yang dibeli, dan isi tas item.
+   (Formasi tim pertarungan giliran lama sudah tidak dipakai. Murid
+   pilihan real-time disimpan realtime.js di accurant_stage_murid.)
 
    PENGAMAN:
    - Semua akses storage dibungkus try/catch. Kalau storage tidak
@@ -56,8 +57,7 @@ function buildSaveData(includeAvatar) {
     v: SAVE_VERSION,
     account: account,
     owned: ownedCharacterIds.slice(),
-    inventory: Object.assign({}, playerInventory),
-    formation: savedFormationIds.slice()
+    inventory: Object.assign({}, playerInventory)
   };
 }
 
@@ -101,12 +101,6 @@ function applySaveData(data) {
     }
   });
   playerInventory = inv;
-
-  // Formasi terakhir (harus 4 karakter yang masih boleh dipakai)
-  const usable = getAvailableCharacters().map(function (c) { return c.id; });
-  const fm = Array.isArray(data.formation) ? data.formation : [];
-  const fmOk = fm.length >= MIN_TEAM_SIZE && fm.length <= MAX_TEAM_SIZE && fm.every(function (id) { return usable.indexOf(id) !== -1; });
-  savedFormationIds = fmOk ? fm.slice() : [];
 
   return { ok: true, msg: "OK" };
 }
@@ -154,7 +148,6 @@ function resetAllData() {
   playerAccount.coins = STARTING_COINS; // account.js
   ownedCharacterIds.length = 0;
   playerInventory = {};
-  savedFormationIds = [];
   saveGame();
   updateAccountBar();
 }

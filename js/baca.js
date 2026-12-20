@@ -1,31 +1,18 @@
 /* ============================================
    ACCURANT - BACA.JS
-   Layar "Baca": panduan semua konsep di arena (stat, giliran, status,
-   shield, energi, ramuan, artefak, mode & hadiah, mekanik khusus).
+   Layar "Baca": panduan konsep arena real-time (dasar murid, kontrol,
+   status, shield, mode, skill pamungkas, ramuan, artefak).
    Tombolnya ada di kanan bawah layar Pilih Arena. Gaya di css/baca.css.
 
-   Angka yang bisa berubah (hadiah, timer, ramuan, artefak) dibaca langsung
+   Angka yang bisa berubah (murid, skill, ramuan, artefak) dibaca langsung
    dari data game, jadi panduan ini ikut berubah kalau angkanya diubah.
    Teks lain cukup diubah di BACA_SECTIONS di bawah.
    ============================================ */
 
 function bacaNum(n) { return String(n).replace(".", ","); }
 
-/** Baris hadiah per kesulitan, dari arena.js + difficulty.js. */
-function bacaRewardLine(table) {
-  return ["easy", "normal", "hard", "extreme"].map(function (k) {
-    const lv = DIFFICULTY_LEVELS[k];
-    return (lv ? lv.label : k) + " ×" + bacaNum(table[k]);
-  }).join(" · ");
-}
-
-function bacaTimerLine() {
-  return ["easy", "normal", "hard", "extreme"].map(function (k) {
-    const lv = DIFFICULTY_LEVELS[k];
-    if (!lv) return "";
-    return lv.label + ": " + (lv.turnSeconds > 0 ? lv.turnSeconds + " detik" : "tanpa timer");
-  }).join(" · ");
-}
+/** 30 murid Akademi (data real-time: arena3d/murid.js). */
+function bacaMurid() { return window.ACCURANT_MURID || []; }
 
 /** Daftar ramuan Tahap I dari data ramuan (shopHub.js / potions.js). */
 function bacaPotionItems(side) {
@@ -54,76 +41,87 @@ function bacaArtifactItems() {
 
 const BACA_SECTIONS = [
   {
-    id: "dasar", icon: "🧍", title: "Dasar Karakter",
-    intro: "Angka yang tampil di kartu setiap karakter.",
+    id: "dasar", icon: "🧍", title: "Dasar Murid",
+    intro: "Semua pertarungan berjalan real-time di arena 3D. Tidak ada giliran: semua bergerak dan menyerang bersamaan.",
     items: function () { return [
-      { t: "HP", d: "Nyawa karakter. Kalau habis, karakter kalah dan tidak bisa bergerak lagi." },
-      { t: "Mana / Energi", d: "Bahan bakar skill. Setiap skill memakan Mana. Mana pulih 10% dari batas maksimal setiap giliran timmu." },
-      { t: "ATK (serang)", d: "Kekuatan serangan. Damage = ATK × kekuatan skill, lalu dikurangi setengah DEF lawan (paling kecil 1). Heal = ATK × kekuatan skill.", ex: "Contoh: ATK 150, skill ×1,6, DEF lawan 60. Damage = 240 − 30 = 210." },
-      { t: "DEF (tahan)", d: "Pertahanan. Setengah dari DEF dipotong dari setiap serangan yang diterima." },
-      { t: "SPD (cepat)", d: "Kecepatan karakter, ikut menentukan nilai kekuatan karakter. Di pertarungan, cepat dan lambat diatur oleh efek Swiftness dan Slow." },
-      { t: "Murid Akademi", d: "Semua karakter adalah murid Akademi Sihir. Tidak ada guru dan tidak ada kedudukan." },
-      { t: "Sistem kekuatan", d: "Pernafasan (Breathing) dan Sihir (Magic) memakai Mana. Artefak (Artifact) memakai Charge. Lihat bagian Energi." }
+      { t: "HP", d: "Nyawa murid. Kalau habis, murid kalah." },
+      { t: "Mana (MP)", d: "Bahan bakar skill dan lari. Tampil sebagai bar biru di bawah bar HP." },
+      { t: "Regen", d: "MP pulih sendiri setiap detik (mis. regen 7 = +7 MP per detik, diisi sedikit-sedikit tiap 0,2 detik)." },
+      { t: "Serangan dasar", d: "Tembakan sihir polos dari tongkat (tanpa elemen), 11-26 damage. Tidak memakai MP. Tahan tombol serang untuk kombo 3 pukulan." },
+      { t: "4 skill", d: "Setiap murid punya 4 skill. Tiap skill memakai MP dan punya cooldown (detik). Skill 4 = pamungkas: paling kuat, paling boros MP, cooldown paling lama." },
+      { t: "Peran", d: "Tahan, Penyerang, Cepat, Pengendali, Pengganggu, Penyembuh, Pendukung, Seimbang. Peran menunjukkan gaya bertarung, bukan kedudukan." },
+      { t: "Murid Akademi", d: "Ada " + bacaMurid().length + " murid Akademi Sihir, semuanya bisa dipakai. Tidak ada guru dan tidak ada kedudukan." }
     ]; }
   },
   {
-    id: "giliran", icon: "🔄", title: "Alur Giliran",
-    intro: "Pertarungan berjalan bergantian: giliran timmu, lalu giliran musuh.",
+    id: "kontrol", icon: "🎮", title: "Kontrol",
+    intro: "HP dipegang menyamping. Kiri untuk bergerak, kanan untuk kamera dan serangan.",
     items: function () { return [
-      { t: "Satu aksi tiap giliran", d: "Di giliranmu, pilih satu karakter lalu satu skill. Karakter yang sama boleh dipakai lagi di giliran berikutnya." },
-      { t: "Item itu gratis", d: "Memakai ramuan atau artefak tidak menghabiskan giliran. Giliranmu baru selesai setelah memakai skill karakter." },
-      { t: "Timer giliran", d: bacaTimerLine() + ". Kalau waktu habis, giliran langsung pindah ke musuh." },
-      { t: "Loncatkan Giliran", d: "Muncul kalau tidak ada karakter yang bisa bergerak (semua stun, beku, atau Mana tidak cukup)." },
-      { t: "Menang & kalah", d: "Menang kalau semua musuh kalah. Kalah kalau semua karaktermu kalah." },
-      { t: "Tekan lama", d: "Tekan lama lencana status atau shield di kartu karakter untuk melihat keterangan lengkapnya." }
+      { t: "Bergerak", d: "Geser jempol di setengah layar kiri (joystick)." },
+      { t: "Kamera", d: "Geser di setengah layar kanan untuk memutar kamera." },
+      { t: "Serang", d: "Tombol SERANG. Tidak ada auto-aim: tembakan mengikuti arah hadap (bantuan bidik kecil saja)." },
+      { t: "Skill", d: "Ketuk tombol skill = langsung dipakai ke arah hadap. Tahan lalu geser = bidik dulu (muncul penanda di tanah), lepas untuk memakai." },
+      { t: "Lompat", d: "Tombol LOMPAT. Gratis, bisa dipakai sambil lari." },
+      { t: "Lari", d: "Tombol LARI (nyala/mati). Lebih cepat dari jalan biasa, memakan 1 MP setiap 2 meter. Kalau MP habis, kembali jalan biasa." },
+      { t: "Di komputer", d: "WASD bergerak · Spasi serang · 1-4 atau Q E R F skill · J lompat · Shift tahan untuk lari · Esc keluar." },
+      { t: "Keluar", d: "Lewat pintu Ruang Pelatihan di arena, atau tombol ← Keluar. Progres pertarungan hilang kalau keluar sebelum selesai." }
     ]; }
   },
   {
     id: "status", icon: "💫", title: "Efek Status",
-    intro: "Efek yang menempel di karakter. Lamanya dihitung dari giliran karakter yang terkena.",
+    intro: "Efek dari skill. Muncul sebagai tulisan melayang di atas yang terkena dan hilang sendiri setelah waktunya habis.",
     items: function () { return [
-      { t: "☠️ Racun", d: "Mengurangi HP di awal setiap giliran target, selama beberapa giliran." },
-      { t: "🔥 Bakar", d: "Sama seperti racun, tapi bisa dicegah dengan Tahan Api." },
-      { t: "💚 Regen", d: "Menambah HP di awal setiap giliran." },
-      { t: "💫 Stun", d: "Tidak bisa bertindak selama efeknya berlaku. Stun dari skill biasanya punya peluang (mis. 70%), jadi bisa gagal." },
-      { t: "↑ Buff / ↓ Debuff", d: "Menaikkan atau menurunkan ATK, DEF, atau SPD sekian persen selama beberapa giliran." },
-      { t: "⚡ Swiftness", d: "Dapat giliran ekstra setiap (2 ÷ persen) aksi.", ex: "50% = ekstra tiap 4 aksi · 100% = tiap 2 aksi · 200% = setiap aksi." },
-      { t: "🐌 Slow", d: "Giliran hangus setiap (2 ÷ persen) giliran.", ex: "50% = kehilangan giliran tiap 4 giliran · 100% = tiap 2 giliran." },
-      { t: "❄️ Beku", d: "Kebal semua damage dan tidak bisa bermain, selama masih punya teman yang tidak beku. Kalau tinggal sendirian, esnya pecah dan dia kena damage. Yang bisa menembus beku hanya efek buruk dari Artefak." },
-      { t: "🕶 Blind", d: "Tidak bisa memilih target. Skill yang harus memilih target terkunci." },
-      { t: "⏳ Time Frozen", d: "Giliran tim dicuri beberapa kali. Ini bukan stun: tetap bisa kena damage, dan racun atau bakar tetap jalan." },
-      { t: "Eksekusi", d: "Kalau HP target di bawah batas, target langsung kalah. Kalau tidak memenuhi syarat, skill hangus dan Mana tetap terpakai." },
-      { t: "Pembersihan", d: "Menghapus racun, bakar, stun, slow, dan debuff." }
+      { t: "🐌 Slow", d: "Gerak melambat sekian persen selama beberapa detik." },
+      { t: "🌿 Tertahan", d: "Tidak bisa bergerak, tapi masih bisa menyerang dan memakai skill." },
+      { t: "💫 Stun poin", d: "Dihitung dari MP target: makin kecil MP target, makin besar persennya. Kalau mencapai 100%, target stun (tidak bisa bergerak dan menyerang).", ex: "Contoh: 34 stun poin ke target dengan 300 MP = Stun 11%." },
+      { t: "❄️ Beku / Kurung", d: "Tidak bisa bergerak dan menyerang selama efeknya berlaku." },
+      { t: "🕶 Blind", d: "Pandangan gelap dan serangan mudah meleset." },
+      { t: "🔇 Segel / Silence", d: "Skill tidak bisa dipakai (semua, atau skill tertentu saja) selama beberapa detik." },
+      { t: "💤 Tidur", d: "Tidak bisa apa-apa sampai waktunya habis atau terkena serangan." },
+      { t: "☠️ Racun / 🔥 Bakar", d: "Mengurangi HP sedikit demi sedikit setiap detik." },
+      { t: "Anti-heal / Regen turun", d: "Penyembuhan atau pemulihan MP target berkurang." },
+      { t: "Dorong / Tarik", d: "Target terlempar menjauh atau tertarik mendekat." }
     ]; }
   },
   {
     id: "shield", icon: "🛡", title: "Shield",
     intro: "Lapisan pelindung yang menahan damage sebelum HP berkurang.",
     items: function () { return [
-      { t: "Shield angka", d: "Menahan damage sampai angkanya habis. Tanpa batas waktu." },
-      { t: "Shield angka + waktu", d: "Hilang kalau angkanya habis atau waktunya habis, mana yang lebih dulu." },
-      { t: "🛡✨ Shield mutlak", d: "Menolak semua damage, sekuat apa pun. Hanya punya batas giliran." },
-      { t: "Besar shield dari skill", d: "Biasanya ATK pemberi × 1,2." },
-      { t: "Patokan waktu", d: "\"Penerima\" = waktu berkurang di giliran pemilik shield. \"Pemberi\" = waktu berkurang di giliran tim yang memberi shield." }
+      { t: "Shield angka", d: "Menahan damage sampai angkanya habis atau waktunya habis, mana yang lebih dulu." },
+      { t: "Blok serangan", d: "Beberapa shield menahan sejumlah serangan (bukan angka damage)." },
+      { t: "Pantulan", d: "Skill tertentu memantulkan damage ke penyerang (mis. Lukisan Pembalik Damage milik Leon, Cermin Kutukan milik Julian)." }
     ]; }
   },
   {
-    id: "energi", icon: "🔋", title: "Energi",
-    intro: "Setiap sistem kekuatan punya cara sendiri mengisi tenaga.",
+    id: "mode", icon: "🏆", title: "Mode",
+    intro: "Tempat bertarung di Accurant Stage.",
     items: function () { return [
-      { t: "Mana (Breathing, Magic)", d: "Pulih 10% dari batas maksimal setiap giliran timmu." },
-      { t: "Charge (Artifact)", d: "Bar kuning. Penuh saat mulai, tapi tidak pulih sendiri. Kalau habis, tekan Re-charge (gratis), tunggu " + (typeof CHARGE_WAIT_TURNS !== "undefined" ? CHARGE_WAIT_TURNS : 2) + " putaran, lalu Charge penuh lagi." }
+      { t: "Roulette", d: "Pilih muridmu, lawanmu (1 murid) dipilih sistem secara acak. Duel 1 lawan 1 di Benteng Arena." },
+      { t: "Roster", d: "Pilih muridmu dan murid lawanmu sendiri. Duel 1 lawan 1 di Benteng Arena." },
+      { t: "Lawan bot", d: "Lawan dikendalikan komputer: mendekat, menjaga jarak, menghindar, dan memakai keempat skill-nya." },
+      { t: "Berlatih", d: "Arena Pelatihan dengan boneka latihan (HP 480). Boneka yang kalah pulih lagi setelah beberapa detik." },
+      { t: "Tutorial", d: "Arena Tutorial dengan boneka berzirah untuk mencoba kontrol dan skill." },
+      { t: "Hadiah", d: "Hadiah koin dan EXP untuk duel real-time menyusul." }
     ]; }
+  },
+  {
+    id: "pamungkas", icon: "✨", title: "Skill Pamungkas",
+    intro: "Skill 4 setiap murid: paling kuat, paling boros MP.",
+    items: function () {
+      return bacaMurid().map(function (m) {
+        const sk = m.skill[3];
+        return { t: m.nama + " · " + sk.nama, d: sk.ket + " · " + sk.mp + " MP · cooldown " + sk.cd + " dtk" };
+      });
+    }
   },
   {
     id: "ramuan", icon: "🧪", title: "Ramuan",
-    intro: "Dibeli di Toko Ramuan. Memakai ramuan tidak menghabiskan giliran, tapi ramuan tidak bisa mengenai karakter yang beku.",
+    intro: "Dibeli dan diracik di Toko Ramuan. Cara memakainya di arena real-time menyusul.",
     items: function () {
       const base = [
-        { t: "Ramuan minum", d: "Untuk satu karakter. Ada Tahap I, II, dan III." },
+        { t: "Ramuan minum", d: "Untuk satu murid. Ada Tahap I, II, dan III." },
         { t: "Tahap", d: "Tahap II = efek 2× Tahap I. Tahap III = efek 2× Tahap II. Bisa dibeli jadi, atau dinaikkan di Racik Ramuan (" + CRAFT_COST_TIER2 + " koin ke Tahap II, " + CRAFT_COST_TIER3 + " koin ke Tahap III)." },
-        { t: "Ramuan lempar", d: "Dibuat di Racik Ramuan dari ramuan minum. Efeknya " + Math.round(SPLASH_BASE_FACTOR * 100) + "% dari ramuan asal, tapi mengenai " + SPLASH_MIN_RANGE + " sampai " + SPLASH_MAX_RANGE + " karakter berdekatan. Kekuatan bisa ditambah ×" + bacaNum(SPLASH_POWER_GROWTH) + " per langkah (" + SPLASH_POWER_STEP_COST + " koin, maks " + SPLASH_MAX_POWER_STEPS + " langkah), jangkauan +1 karakter (" + SPLASH_RANGE_STEP_COST + " koin)." },
-        { t: "Kecepatan & Kelambanan", d: "Bertahan " + TEMPO_DURATION + " giliran, paling besar " + Math.round(TEMPO_PERCENT_CAP * 100) + "%." }
+        { t: "Ramuan lempar", d: "Dibuat di Racik Ramuan dari ramuan minum. Efeknya " + Math.round(SPLASH_BASE_FACTOR * 100) + "% dari ramuan asal, tapi mengenai area. Kekuatan bisa ditambah ×" + bacaNum(SPLASH_POWER_GROWTH) + " per langkah (" + SPLASH_POWER_STEP_COST + " koin, maks " + SPLASH_MAX_POWER_STEPS + " langkah), jangkauan bisa diperluas (" + SPLASH_RANGE_STEP_COST + " koin)." }
       ];
       const ally = bacaPotionItems("ally").map(function (x) { return { t: "Sekutu · " + x.t, d: x.d }; });
       const enemy = bacaPotionItems("enemy").map(function (x) { return { t: "Musuh · " + x.t, d: x.d }; });
@@ -132,33 +130,12 @@ const BACA_SECTIONS = [
   },
   {
     id: "artefak", icon: "🗡️", title: "Artefak",
-    intro: "Benda sihir sekali pakai dari Toko Artefak. Gratis dipakai, tidak menghabiskan giliran, dan efek buruknya bisa menembus Beku.",
+    intro: "Benda sihir sekali pakai dari Toko Artefak. Cara memakainya di arena real-time menyusul.",
     items: function () {
       return bacaArtifactItems().concat([
         { t: "Museum", d: "Artefak kasta Cataclysm, Nightmare, dan Extinction dipamerkan di Museum. Kastamu belum cukup untuk membelinya." }
       ]);
     }
-  },
-  {
-    id: "mode", icon: "🏆", title: "Mode & Hadiah",
-    intro: "Dua cara masuk arena, empat tingkat kesulitan.",
-    items: function () { return [
-      { t: "Roulette", d: "Sistem memilih lawan yang setara kekuatan timmu. Hadiah: " + bacaRewardLine(ROULETTE_REWARD) + "." },
-      { t: "Roster", d: "Kamu pilih 1 sampai 4 karakter dan 1 sampai 4 lawan sendiri. Hadiah: " + bacaRewardLine(ROSTER_REWARD) + ", disesuaikan selisih kekuatan: lawan lemah = hadiah kecil, lawan kuat = hadiah besar." },
-      { t: "Kesulitan", d: "Stat musuh tidak berubah. Yang naik adalah kepintaran musuh. Di Hard dan Extreme musuh juga membawa ramuan dan artefak." },
-      { t: "Level akun", d: "Musuh ikut menguat mengikuti level akunmu. Sampai level 5 ada bantuan pemula: hadiah lebih besar." },
-      { t: "Musuh mengenali gayamu", d: "Kalau satu karakter dipakai lebih dari 3 kali dalam 10 pertarungan terakhir, musuh makin kuat setiap pemakaian berikutnya. Ganti-ganti karakter supaya tidak terjadi." }
-    ]; }
-  },
-  {
-    id: "khusus", icon: "✨", title: "Mekanik Khusus",
-    intro: "Kemampuan unik milik karakter tertentu.",
-    items: function () { return [
-      { t: "🎲 Dadu (Garan)", d: "Zona Gravitasi melempar dadu. 1 = damage ×0,5 tanpa damage berjalan · 2–3 = normal · 4–5 = ×1,5 · 6 = ×2 dan semua musuh tidak bisa bermain 1×." },
-      { t: "🪞 Cermin Kutukan (Julian)", d: "Selama 3 putaran, semua damage yang mengenai karakter ini dipantulkan penuh ke penyerang." },
-      { t: "🕳 Black Hole (Loid)", d: "Lubang hitam membesar 2× setiap putaran tim Loid (50 sampai 1600). Saat diledakkan, damage ke semua musuh sebanding besarnya." },
-      { t: "↩️ Pantulan (Ruben, Leon)", d: "Sebagian atau seluruh damage yang diterima dibalikkan ke penyerang." }
-    ]; }
   }
 ];
 

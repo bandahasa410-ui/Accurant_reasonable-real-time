@@ -2,9 +2,11 @@
    ACCURANT STAGE - REALTIME.JS
    Mode pertarungan real-time 3D (folder arena3d/, three.js).
 
-   - Bertempur (Roulette / Roster) -> Benteng Arena 3D
-   - Berlatih                       -> Arena Pelatihan 3D
-   - Tutorial                       -> Arena Tutorial 3D
+   - Bertempur (Roulette / Roster) -> duel 1 lawan 1 vs bot murid di Benteng Arena 3D
+       Roulette: lawan dipilih acak · Roster: kamu pilih lawan sendiri
+   - Berlatih                       -> Arena Pelatihan 3D (boneka latihan)
+   - Tutorial                       -> Arena Tutorial 3D (boneka berzirah)
+   Pertarungan giliran model lama sudah dihapus dari Accurant Stage.
    Arena 3D dibuka di atas layar game (iframe layar penuh), didahului layar
    loading lama (arenaIntro.js) dengan gambar per arena kalau sudah ada.
    Keluar selalu ditanya dulu ("Nanti progres mu hilang lho..."):
@@ -12,12 +14,13 @@
    - tombol "← Keluar", Esc, tombol back HP -> kembali ke layar sebelumnya
 
    30 murid Akademi bisa dipakai (data arena3d/murid.js: HP, MP, regen, 4 skill).
-   Murid yang dipilih dikirim ke arena 3D lewat ?murid=. Untuk sementara semua
-   murid memakai model 3D yang sama, warna sihir & efek skill yang beda.
-   Dimuat paling akhir (setelah backButton.js).
+   Murid yang dipilih dikirim ke arena 3D lewat ?murid=, lawan duel lewat ?lawan=.
+   Untuk sementara semua murid memakai model 3D yang sama, warna sihir & efek
+   skill yang beda. Dimuat paling akhir (setelah backButton.js).
    ============================================ */
 
 const RT_MURID_KEY = "accurant_stage_murid";
+const RT_FOE_KEY = "accurant_stage_lawan"; // lawan Roster terakhir
 const RT_MURID_DEFAULT = "eric"; // Eric: murid pertama & lambang Accurant
 const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial" };
 
@@ -31,6 +34,8 @@ const AccurantRealtime = (function () {
   let ready = false;       // arena 3D sudah tampil (pesan accurant3d-ready)
   let onReady = null;
 
+  let foe = null;           // id murid lawan (duel Benteng Arena), null = boneka latihan
+
   function build(arena) {
     overlay = document.createElement("div");
     overlay.id = "rt-overlay";
@@ -38,7 +43,8 @@ const AccurantRealtime = (function () {
     frame.className = "rt-frame";
     frame.title = RT_ARENA_NAME[arena] || "Arena real-time";
     frame.setAttribute("allow", "fullscreen");
-    frame.src = "arena3d/index.html?embed=1&arena=" + encodeURIComponent(arena) + "&murid=" + encodeURIComponent(rtMuridId());
+    frame.src = "arena3d/index.html?embed=1&arena=" + encodeURIComponent(arena) + "&murid=" + encodeURIComponent(rtMuridId()) +
+      (foe ? "&lawan=" + encodeURIComponent(foe) : "");
     frame.addEventListener("load", function () {
       try { frame.contentWindow.focus(); } catch (e) { /* abaikan */ }
     });
@@ -50,8 +56,9 @@ const AccurantRealtime = (function () {
     overlay.classList.add("show");
   }
 
-  function open(arena) {
+  function open(arena, foeId) {
     if (overlay) return;
+    foe = foeId || null;
     ready = false;
     onReady = null;
     const intro = window.AccurantArenaIntro; // arenaIntro.js: layar loading lama ("MEMASUKI ARENA")
@@ -98,6 +105,10 @@ const AccurantRealtime = (function () {
     if (e.data.type === "accurant3d-ready") {
       ready = true;
       if (onReady) { const f = onReady; onReady = null; f(); }
+    } else if (e.data.type === "accurant3d-result") {
+      // Duel selesai (menang/kalah): dicatat untuk "Kabar Terakhir" di Kamar (v20.js)
+      const f = rtMurid(e.data.foe);
+      if (typeof v20PushHistory === "function") v20PushHistory(!!e.data.won, "Duel " + arenaModeLabel(), f ? f.nama : ""); // arena.js
     } else if (e.data.type === "accurant3d-exit") {
       close();
       if (e.data.to === "pelatihan" && typeof goToPelatihan === "function") goToPelatihan(); // lewat pintu: tiba di Ruang Pelatihan (v20.js)
@@ -140,42 +151,47 @@ function rtStatsText(m) {
   return "HP " + m.hp + " · MP " + m.mp + " · " + m.peran;
 }
 
-/* ---------- Bertempur: Roulette & Roster -> Benteng Arena 3D ---------- */
+/* ---------- Bertempur: Roulette & Roster -> duel di Benteng Arena 3D ---------- */
+// step "player": pilih muridmu · step "enemy" (Roster saja): pilih murid lawan
+let rtSel = { step: "player", foe: null };
 
-// Menu Arena: tidak perlu punya karakter dulu, semua murid bisa dipakai.
-goToArenaMenu = (function (orig) { // arena.js
-  return function () {
-    orig.apply(this, arguments);
-    document.getElementById("arena-menu-note").classList.add("hidden");
-    document.getElementById("arena-menu-cards").classList.remove("is-locked");
-  };
-})(goToArenaMenu);
+function rtSavedFoe() {
+  let id = null;
+  try { id = localStorage.getItem(RT_FOE_KEY); } catch (e) { /* abaikan */ }
+  return rtMuridList().some(function (m) { return m.id === id; }) ? id : null;
+}
 
-enterArenaMode = function (mode) { // arena.js
-  arenaMode = mode;
-  currentDifficulty = null;
-  freeBattleEnemyTeam = null;
-  hideAllScreens(); // main.js
-  document.getElementById("selection-screen").classList.remove("hidden");
-  resetSelectionScreen();
-};
+/** Lawan acak untuk Roulette (bukan murid yang sama dengan pilihanmu). */
+function rtRandomFoe() {
+  const me = rtMuridId();
+  const pool = rtMuridList().filter(function (m) { return m.id !== me; });
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : me;
+}
 
-// Langsung ke pilih murid (tingkat kesulitan belum dipakai di mode real-time).
-resetSelectionScreen = function () { // selection.js
-  selectionPhase = "player";
-  playerTeamIds = [];
-  selectedCharacterIds = ["char_" + rtMuridId()];
-  swapSourceId = null;
-  applySelectionPhaseUI();
-};
+function resetSelectionScreen() {
+  rtSel = { step: "player", foe: arenaMode === "roster" ? rtSavedFoe() : null };
+  rtRenderSelection();
+}
 
-onSelectionBack = function () { goToArenaMenu(); }; // selection.js
+function onSelectionBack() {
+  if (rtSel.step === "enemy") { rtSel.step = "player"; rtRenderSelection(); return; }
+  goToArenaMenu(); // arena.js
+}
 
-selectionInstructionText = function () { // selection.js
-  return "Mode real-time 3D. Pilih satu murid, lalu masuk arena. Untuk sementara semua murid memakai model 3D yang sama.";
-};
+function rtRenderSelection() {
+  const screen = document.getElementById("selection-screen");
+  screen.dataset.phase = rtSel.step;
+  const enemy = rtSel.step === "enemy";
+  document.getElementById("selection-instruction").textContent = enemy
+    ? "Roster: pilih murid lawanmu. Lawan dikendalikan bot dan memakai keempat skill-nya."
+    : (arenaMode === "roster"
+      ? "Roster: pilih muridmu dulu, lalu pilih lawan. Duel real-time 1 lawan 1 di Benteng Arena."
+      : "Roulette: pilih muridmu. Lawan (1 murid) dipilih acak oleh sistem. Duel real-time 1 lawan 1 di Benteng Arena.");
+  renderSelectionGrid();
+  updateStartButton();
+}
 
-function rtSelectionCard(m, picked) {
+function rtSelectionCard(m, picked, mark) {
   const ch = rtCharOf(m);
   const card = document.createElement("div");
   card.className = "selection-card rt-murid" + (picked ? " sel-elite selected" : " sel-base");
@@ -206,87 +222,129 @@ function rtSelectionCard(m, picked) {
   if (picked) {
     const badge = document.createElement("div");
     badge.className = "selection-badge";
-    badge.textContent = "1";
+    badge.textContent = mark || "1";
     card.appendChild(badge);
   }
   card.addEventListener("click", function () {
-    if (m.id === rtMuridId()) return;
-    rtSetMurid(m.id);
-    selectedCharacterIds = ["char_" + m.id];
+    if (rtSel.step === "enemy") {
+      if (rtSel.foe === m.id) return;
+      rtSel.foe = m.id;
+      try { localStorage.setItem(RT_FOE_KEY, m.id); } catch (e) { /* abaikan */ }
+    } else {
+      if (m.id === rtMuridId()) return;
+      rtSetMurid(m.id);
+    }
     renderSelectionGrid();
     updateStartButton();
   });
   return card;
 }
 
-renderSelectionGrid = function () { // selection.js
+function rtDivider(text, cls) {
+  const div = document.createElement("div");
+  div.className = "sel-divider " + cls;
+  const left = document.createElement("span");
+  left.className = "sel-divider-line";
+  const label = document.createElement("span");
+  label.className = "sel-divider-text";
+  label.textContent = text;
+  const right = document.createElement("span");
+  right.className = "sel-divider-line";
+  div.appendChild(left);
+  div.appendChild(label);
+  div.appendChild(right);
+  return div;
+}
+
+function renderSelectionGrid() {
   const grid = document.getElementById("selection-grid");
   const keep = grid.scrollTop;
   grid.innerHTML = "";
-  grid.appendChild(rtDivider("✦ PILIH MURID ✦", "sel-divider-elite"));
-  const cur = rtMuridId();
-  rtMuridList().forEach(function (m) { grid.appendChild(rtSelectionCard(m, m.id === cur)); });
+  const enemy = rtSel.step === "enemy";
+  grid.appendChild(rtDivider(enemy ? "✦ PILIH LAWAN ✦" : "✦ PILIH MURIDMU ✦", enemy ? "sel-divider-enemy rt-divider-foe" : "sel-divider-elite"));
+  const cur = enemy ? rtSel.foe : rtMuridId();
+  rtMuridList().forEach(function (m) { grid.appendChild(rtSelectionCard(m, m.id === cur, enemy ? "VS" : "1")); });
   grid.scrollTop = keep;
   renderTeamStrip();
-};
-
-function rtDivider(text, cls) {
-  return typeof buildSelectionDivider === "function" // selection.js
-    ? buildSelectionDivider(text, cls)
-    : document.createElement("div");
 }
 
-renderTeamStrip = function () { // selection.js
+/** Bar bawah: muridmu  VS  lawan ("?" = acak / belum dipilih). */
+function renderTeamStrip() {
   const strip = document.getElementById("team-strip");
   if (!strip) return;
   strip.innerHTML = "";
-  for (let i = 0; i < MAX_TEAM_SIZE; i++) {
-    const slot = document.createElement("div");
-    slot.className = "team-strip-slot";
+  function slot(m, label) {
+    const el = document.createElement("div");
+    el.className = "team-strip-slot";
     const num = document.createElement("span");
     num.className = "team-strip-num";
-    num.textContent = String(i + 1);
-    slot.appendChild(num);
-    if (i === 0) {
-      slot.classList.add("filled", "sel-elite");
+    num.textContent = label;
+    el.appendChild(num);
+    if (m) {
+      el.classList.add("filled", "sel-elite");
+      el.style.setProperty("--rt-c", m.warna);
       const p = document.createElement("div");
       p.className = "char-portrait team-strip-portrait";
-      setPortrait(p, rtCharOf(rtMurid()));
-      slot.appendChild(p);
+      setPortrait(p, rtCharOf(m));
+      el.appendChild(p);
     } else {
-      slot.classList.add("rt-slot-locked");
+      el.classList.add("rt-slot-unknown");
+      el.appendChild(document.createTextNode("?"));
     }
-    strip.appendChild(slot);
+    return el;
   }
-};
-
-updateStartButton = function () { // selection.js
-  const button = document.getElementById("start-battle-btn");
-  const hint = document.getElementById("arena-reward-hint");
-  button.disabled = false;
-  button.textContent = "Mulai Real-time ⚔";
-  hint.textContent = "Benteng Arena 3D · " + rtMurid().nama + " · lawan: boneka latihan";
-};
-
-function rtStartBattle() {
-  AccurantRealtime.open("benteng");
+  strip.appendChild(slot(rtMurid(), "1"));
+  const vs = document.createElement("span");
+  vs.className = "rt-strip-vs";
+  vs.textContent = "VS";
+  strip.appendChild(vs);
+  strip.appendChild(slot(rtSel.foe ? rtMurid(rtSel.foe) : null, "2"));
 }
 
-// Semua jalan masuk pertarungan lama diarahkan ke arena 3D.
-startBattle = function () { rtStartBattle(); }; // main.js (+ arenaIntro.js)
-enterEnemyPhase = function () { rtStartBattle(); }; // selection.js (Roster: tanpa pilih lawan dulu)
+function updateStartButton() {
+  const button = document.getElementById("start-battle-btn");
+  const hint = document.getElementById("arena-reward-hint");
+  const me = rtMurid();
+  if (arenaMode === "roster" && rtSel.step === "player") {
+    button.disabled = false;
+    button.textContent = "Pilih Lawan ›";
+    hint.textContent = "Benteng Arena 3D · " + me.nama + " · duel 1 lawan 1";
+    return;
+  }
+  if (arenaMode === "roster") {
+    const f = rtSel.foe ? rtMurid(rtSel.foe) : null;
+    button.disabled = !f;
+    button.textContent = f ? "Mulai Duel ⚔" : "Pilih 1 lawan";
+    hint.textContent = "Benteng Arena 3D · " + me.nama + " vs " + (f ? f.nama : "?");
+    return;
+  }
+  button.disabled = false;
+  button.textContent = "Mulai Duel ⚔";
+  hint.textContent = "Benteng Arena 3D · " + me.nama + " vs ? (acak)";
+}
 
-document.getElementById("start-battle-btn").addEventListener("click", function (e) {
-  // Didahulukan dari pemasang klik di selection.js (Roulette/Roster lama).
-  e.stopImmediatePropagation();
+function rtStartBattle() {
+  if (arenaMode === "roster" && rtSel.step === "player") {
+    rtSel.step = "enemy";
+    rtRenderSelection();
+    document.getElementById("selection-grid").scrollTop = 0;
+    return;
+  }
+  const foe = arenaMode === "roster" ? rtSel.foe : rtRandomFoe();
+  if (!foe) return;
+  AccurantRealtime.open("benteng", foe);
+}
+
+document.getElementById("start-battle-btn").addEventListener("click", function () {
+  if (this.disabled) return;
   rtStartBattle();
-}, true);
+});
 
 /* ---------- Berlatih -> Arena Pelatihan 3D ---------- */
 
-berlatihBack = function () { goToPelatihan(); }; // v20.js
+function berlatihBack() { goToPelatihan(); } // v20.js
 
-renderBerlatih = function () { // v20.js
+function renderBerlatih() { // dipanggil goToBerlatih (v20.js)
   const s = document.getElementById("berlatih-screen");
   const oldGrid = s.querySelector(".bt-wrap");
   const keep = oldGrid ? oldGrid.scrollTop : 0;
@@ -334,10 +392,10 @@ renderBerlatih = function () { // v20.js
   foot.appendChild(go);
   wrap.appendChild(foot);
   wrap.scrollTop = keep;
-};
+}
 
-startTraining = function () { AccurantRealtime.open("latih"); }; // v20.js
+function startTraining() { AccurantRealtime.open("latih"); }
 
 /* ---------- Tutorial -> Arena Tutorial 3D ---------- */
 
-startTutorial = function () { AccurantRealtime.open("tutor"); }; // tutorial.js
+function startTutorial() { AccurantRealtime.open("tutor"); } // tombol Tutorial di Ruang Pelatihan (v20.js)
