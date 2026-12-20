@@ -25,7 +25,7 @@
     background: radial-gradient(circle at 50% 40%, #6f9dff, #2b4fb8 70%); box-shadow: 0 0 18px rgba(90,140,255,.55), inset 0 -4px 10px rgba(0,0,40,.4); touch-action: none; overflow: hidden; }
   #shoot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(10,14,30,.6) var(--cd, 0deg), transparent 0); pointer-events: none; }
   #shoot:active { transform: scale(.95); }
-  #combo { right: max(22px, env(safe-area-inset-right)); bottom: 122px; width: 92px; display: flex; justify-content: center; gap: 8px; }
+  #combo { right: max(22px, env(safe-area-inset-right)); bottom: 6px; width: 92px; display: flex; justify-content: center; gap: 8px; }
   #combo i { width: 9px; height: 9px; border-radius: 50%; background: rgba(200,215,255,.28); border: 1px solid rgba(200,215,255,.5); transition: background .1s, transform .1s; }
   #combo i.on { background: #9cc0ff; transform: scale(1.35); box-shadow: 0 0 8px #7fa8ff; }
   #loading { position: fixed; inset: 0; z-index: 9; display: none; place-items: center; background: #22252d; font-size: 15px; letter-spacing: .05em; }
@@ -54,6 +54,38 @@
   #doorAsk #doorExit { background: linear-gradient(180deg, #a3392f, #7a2520); border-color: #e59a86; color: #fff3ea; }
   #doorAsk button:active { transform: scale(.96); }
   #fade { position: fixed; inset: 0; z-index: 10; background: #000; opacity: 0; pointer-events: none; }
+  /* skill murid (skills.js): 4 tombol melingkari SERANG, angka di layar cuma melayang */
+  .sk { position: fixed; z-index: 3; width: 58px; height: 58px; padding: 0; border-radius: 50%; overflow: hidden; touch-action: none; color: #fff;
+    border: 2px solid var(--c); background: radial-gradient(circle at 50% 36%, rgba(255,255,255,.16), rgba(16,19,30,.9) 72%), var(--c);
+    box-shadow: 0 0 12px rgba(0,0,0,.4), inset 0 -4px 10px rgba(0,0,0,.5); font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+  .sk::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: rgba(14,16,26,.55); }
+  .sk::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(6,8,16,.72) var(--cd, 0deg), transparent 0); pointer-events: none; }
+  .sk .nm { position: relative; z-index: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 12px 2px 0; font: 700 9px/1.1 system-ui, sans-serif; letter-spacing: -.2px; text-shadow: 0 1px 2px #000; overflow-wrap: break-word; }
+  .sk .mpc { position: absolute; z-index: 1; left: 0; right: 0; bottom: 6px; font: 700 8px system-ui, sans-serif; color: #b9d2ff; text-shadow: 0 1px 2px #000; }
+  .sk .cdn { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; font: 800 19px system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+  .sk.cool .nm, .sk.cool .mpc { opacity: .3; }
+  .sk.nomp { filter: saturate(.35) brightness(.75); }
+  .sk.nomp .mpc { color: #ff8f84; opacity: 1; }
+  .sk.down { transform: scale(.93); }
+  .sk.no { animation: skNo .3s; }
+  @keyframes skNo { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
+  .sk1 { right: calc(max(22px, env(safe-area-inset-right)) + 133px); bottom: 18px; }
+  .sk2 { right: calc(max(22px, env(safe-area-inset-right)) + 124px); bottom: 89px; }
+  .sk3 { right: calc(max(22px, env(safe-area-inset-right)) + 80px); bottom: 139px; }
+  .sk4 { right: calc(max(22px, env(safe-area-inset-right)) + 14px); bottom: 154px; width: 64px; height: 64px; box-shadow: 0 0 14px rgba(232,207,138,.45), inset 0 -4px 10px rgba(0,0,0,.5); }
+  .sk4 .nm { margin-top: 15px; }
+  #mStat { top: calc(max(10px, env(safe-area-inset-top)) + 21px); left: max(12px, env(safe-area-inset-left)); display: flex; gap: 7px; align-items: baseline; font-size: 11.5px; text-shadow: 0 1px 3px #000c; white-space: nowrap; }
+  body.embed #mStat { left: calc(max(10px, env(safe-area-inset-left)) + 96px); }
+  #mStat b { font-size: 13px; color: var(--c); color: color-mix(in srgb, var(--c) 55%, #fff); letter-spacing: .03em; }
+  #mStat .el { font-style: normal; opacity: .8; }
+  #mStat .hp { color: #b5f5c0; } #mStat .mp { color: #a9c8ff; } #mStat .sh { color: #9fe0ff; }
+  #castName { position: fixed; z-index: 4; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 46px); transform: translate(-50%, -6px); padding: 5px 14px; border-radius: 999px; pointer-events: none;
+    background: rgba(16,18,28,.78); border: 1px solid var(--c); color: #f4f1ea; font: 700 13px Georgia, "Times New Roman", serif; letter-spacing: .04em; opacity: 0; transition: opacity .15s, transform .15s; white-space: nowrap; }
+  #castName.on { opacity: 1; transform: translate(-50%, 0); }
+  #castName.warn { border-color: #e59a86; color: #ffd6cc; font-family: system-ui, sans-serif; font-size: 12px; }
+  #skFlash { position: fixed; inset: 0; z-index: 6; pointer-events: none; opacity: 0; }
+  @media (max-height: 420px) { body.embed #title > span { display: none; } }
   @media (max-height: 420px) { #title > span { display: none; } }
   @media (pointer: fine) { #joyHint { display: none; } }
 </style>
@@ -61,7 +93,7 @@
 <body>
 <div id="stage"></div>
 <div id="loading" class="show">Memuat arena…</div>
-<div class="hud" id="title"><b><span id="arenaName">ARENA</span> · REAL-TIME</b><span>Kiri: geser untuk lari · Kanan: geser untuk putar kamera · SERANG bisa ditahan · WASD + Spasi di komputer</span></div>
+<div class="hud" id="title"><b><span id="arenaName">ARENA</span> · REAL-TIME</b><span>Kiri: geser untuk lari · Kanan: putar kamera · SERANG bisa ditahan · Skill: ketuk, atau geser untuk membidik · WASD + Spasi + 1-4 di komputer</span></div>
 <button id="btnExit" type="button">← Keluar</button>
 <div id="tools"><button id="btnArena" type="button">Arena ▾</button><button id="btnRig" type="button">Rig</button><button id="btnSlow" type="button">Lambat</button><button id="btnCam" type="button">Kamera</button></div>
 <div id="arenaMenu"><button type="button" data-k="latih">Arena Pelatihan<small>halaman batu, lingkaran sihir</small></button><button type="button" data-k="tutor">Arena Tutorial<small>api unggun, boneka berzirah</small></button><button type="button" data-k="benteng">Benteng Arena<small>arena bundar bertribun</small></button></div>
@@ -73,6 +105,7 @@
 <div id="doorAsk" role="dialog" aria-labelledby="doorAskTitle"><b id="doorAskTitle">Pintu ke Ruang Pelatihan</b><p>Nanti progres mu hilang lho. Ga dapat hadiah, mampus.</p><div class="row"><button id="doorStay" type="button">Tetap di sini</button><button id="doorExit" type="button">Keluar</button></div></div>
 <div id="fade"></div>
 <div class="hud" id="rotate">Putar HP ke posisi tidur (landscape)<br>biar arenanya pas.</div>
+<script src="./murid.js"></script>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

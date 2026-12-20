@@ -5,6 +5,7 @@ import { buildWorld } from "./world.js";
 import { buildLatih } from "./latih.js";
 import { buildTutor } from "./tutor.js";
 import { buildBenteng } from "./benteng.js";
+import { createSkills } from "./skills.js";
 
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
@@ -165,6 +166,7 @@ const camTarget = new THREE.Vector3(0, 1.5, 0);
 const dots = [...document.querySelectorAll("#combo i")];
 
 /* ---------- arena (level) ---------- */
+let SK = null;                         // skill murid (skills.js), dibuat sebelum arena pertama dimuat
 let level = null, levelKey = null;
 const dummies = [];
 const edges = [];                      // tepi batas arena {ax,az,nx,nz} dengan normal menghadap ke dalam
@@ -214,6 +216,7 @@ function loadLevel(key) {
   document.getElementById("arenaName").textContent = LEVELS[key].name.toUpperCase();
   document.querySelectorAll("#arenaMenu [data-k]").forEach(b => b.classList.toggle("on", b.dataset.k === key));
   if (!EMBED) { try { localStorage.setItem("accurant3d.arena", key); } catch (_) { } }
+  if (SK) SK.onLevel();
 }
 
 /* ---------- tabrakan: murid tidak menembus tembok, tiang, peti, boneka ---------- */
@@ -396,6 +399,7 @@ function aimYawFor() {
   let yaw = mag > 0 ? Math.atan2(dir.x, dir.z) : heroYaw;   // arah joystick, kalau diam: arah hadap
   let best = null, bestA = ASSIST;
   for (const d of dummies) {
+    if (d.ko) continue;
     const dx = d.g.position.x - hero.group.position.x, dz = d.g.position.z - hero.group.position.z;
     if (Math.hypot(dx, dz) > 20) continue;
     const a = Math.abs(angDiff(Math.atan2(dx, dz), yaw));
@@ -414,6 +418,17 @@ function tryAttack() {
   comboNext = (i + 1) % 3; comboTimer = 1.3;
   dots.forEach((d, k) => d.classList.toggle("on", k === i));
   return true;
+}
+
+/* ---------- gerakan skill: pakai klip serangan / angkat tongkat / tancap tongkat ---------- */
+const CAST_IDX = { shot: 0, sweep: 1, slam: 2, raise: 3, plant: 4 };
+function startCast(name, yaw, fn) {
+  const i = CAST_IDX[name] ?? 0;
+  if (atk) ATK[atk.i].fadeOut = true;
+  const a = ATK[i];
+  a.act.reset(); a.act.paused = false; a.act.play(); a.fadeOut = false;
+  atk = { i, t: 0, released: false, aimYaw: yaw, skill: fn };
+  comboTimer = 0; dots.forEach(d => d.classList.remove("on"));
 }
 
 /* ---------- loop ---------- */
@@ -459,9 +474,12 @@ function step(dtReal) {
     heroYaw += angDiff(atk.aimYaw, heroYaw) * Math.min(1, dt * 22);
     if (!atk.released && atk.t >= a.release) {
       atk.released = true;
-      hero.group.updateMatrixWorld(true);
-      const from = hero.staffTip.getWorldPosition(new THREE.Vector3());
-      fireBolt(from, new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw)), a.power);
+      if (atk.skill) atk.skill();            // skill murid (skills.js)
+      else {
+        hero.group.updateMatrixWorld(true);
+        const from = hero.staffTip.getWorldPosition(new THREE.Vector3());
+        fireBolt(from, new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw)), a.power);
+      }
     }
     const done = atk.t >= a.clip.duration;
     const cancel = !rooted && mag > 0;                   // gerak membatalkan sisa animasi (seperti game MOBA)
@@ -472,10 +490,11 @@ function step(dtReal) {
   if (comboTimer === 0) dots.forEach(d => d.classList.remove("on"));
 
   // gerak (lari santai) dengan percepatan halus
-  const want = rooted || atk ? 0 : (mag > 0 ? RUN_SPEED * Math.max(0.55, mag) : 0);
+  const locked = SK && SK.locked();
+  const want = rooted || atk || locked ? 0 : (mag > 0 ? RUN_SPEED * (SK ? SK.speedMul() : 1) * Math.max(0.55, mag) : 0);
   speed += (want - speed) * Math.min(1, dt * (want > speed ? 9 : 12));
   const prevYaw = heroYaw;
-  if (!atk && mag > 0) heroYaw += angDiff(Math.atan2(dir.x, dir.z), heroYaw) * Math.min(1, dt * 11);
+  if (!atk && !locked && mag > 0) heroYaw += angDiff(Math.atan2(dir.x, dir.z), heroYaw) * Math.min(1, dt * 11);
   yawVel = angDiff(heroYaw, prevYaw) / Math.max(dt, 1e-4);
   hero.group.rotation.y = heroYaw;
   const hp = hero.group.position;
@@ -523,8 +542,11 @@ function step(dtReal) {
     b.core.position.y += (1.25 - b.core.position.y) * Math.min(1, dt * 10);    // terbang setinggi dada
     boltLight.position.copy(b.core.position); boltLight.intensity = 3;
     if (Math.random() < 0.9) sprite(sparkTex, b.core.position, b.power > 1 ? 0.24 : 0.16, 0.22, b.dir.clone().multiplyScalar(-0.5), 0.7, -0.5);
+    const bdmg = b.power > 1 ? 21 + Math.floor(Math.random() * 6) : 11 + Math.floor(Math.random() * 6);   // tembakan biasa 11-26, tanpa elemen
+    if (SK && SK.absorb(b.core.position, bdmg)) { burst(b.core.position, 10); removeBolt(i); continue; }   // diserap black hole Loid
     let hit = null;
     for (const d of dummies) {
+      if (d.ko) continue;
       const dx = d.g.position.x - b.core.position.x, dz = d.g.position.z - b.core.position.z;
       if (Math.hypot(dx, dz) < (b.power > 1 ? 0.45 : 0.34) + (d.r - 0.35) && b.core.position.y > 0.5 && b.core.position.y < 2.0) { hit = d; break; }
     }
@@ -535,10 +557,9 @@ function step(dtReal) {
         const inv = new THREE.Quaternion().copy(hit.g.quaternion).invert();
         push.applyQuaternion(inv);
         const k = (b.power > 1 ? 4.2 : 2.6) * (hit.type === "armor" ? 0.7 : 1);
-        hit.vx += push.z * k; hit.vz -= push.x * k;
-        hit.flash = 0.14; hit.hits++;
-        const dmg = b.power > 1 ? 24 + Math.floor(Math.random() * 6) : 10 + Math.floor(Math.random() * 6);
-        dmgText(hit.g.position.clone().setY(hit.type === "armor" ? 2.25 : 2.05), String(dmg));
+        hit.hits++;
+        if (SK) SK.hitBasic(hit, bdmg, b.dir, k);
+        else { hit.vx += push.z * k; hit.vz -= push.x * k; hit.flash = 0.14; dmgText(hit.g.position.clone().setY(hit.type === "armor" ? 2.25 : 2.05), String(bdmg)); }
       }
       removeBolt(i);
     }
@@ -563,6 +584,8 @@ function step(dtReal) {
     const f = d.flash > 0 ? 1 : 0;
     for (const m of d.mats) m.emissive.setRGB(0.25 * f, 0.4 * f, 0.9 * f);
   }
+
+  if (SK) SK.update(dt);
 
   // pintu keluar: dekat lingkaran di depan pintu -> tanya dulu
   const ex = level.exit;
@@ -596,6 +619,7 @@ function step(dtReal) {
   hero.group.visible = camCur > 0.6;           // kamera terjepit tembok: murid disembunyikan, kamera tidak masuk ke tembok
   camera.lookAt(camTarget);
   camera.rotateX(0.12 * (1 - Math.min(1, Math.max(0, camPitch) / 0.9)));
+  if (SK) SK.camShake(camera);
 
   world.update(time, camera);
 }
@@ -608,6 +632,32 @@ function onResize() {
   document.body.classList.toggle("portrait", innerHeight > innerWidth);
 }
 addEventListener("resize", onResize); onResize();
+
+/* ---------- skill murid (data arena3d/murid.js) ---------- */
+let muridId = Q.get("murid");
+if (!muridId && !EMBED) { try { muridId = localStorage.getItem("accurant3d.murid"); } catch (_) { } }
+SK = createSkills({
+  scene, hero, dummies, muridId, lights: { hemi, sun },
+  blocked: (p) => boltBlocked(p),
+  pushWalls: (p, r) => pushWalls(p, r),
+  moveHero: (p, wallsOnly) => { hero.group.position.set(p.x, 0, p.z); if (wallsOnly) pushWalls(hero.group.position, HR); else pushOut(hero.group.position, HR); },
+  getYaw: () => heroYaw,
+  setYaw: (y) => { heroYaw = y; hero.group.rotation.y = y; },
+  camYaw: () => camYaw,
+  aimYaw: () => aimYawFor(),
+  busy: () => !!(exiting || askFrom),
+  casting: () => !!(atk && atk.skill && !atk.released),
+  playCast: startCast,
+  makeGhost: () => {          // bayangan Julian: murid kedua tembus pandang yang meniru gerak
+    const g = buildHero(THREE);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xcfd6ea, transparent: true, opacity: 0.36, depthWrite: false });
+    g.group.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; } });
+    g.group.visible = false; scene.add(g.group); return g;
+  },
+});
+// kristal tongkat berwarna sihir murid (tembakan biasa tetap tanpa elemen)
+if (hero.crystalMat) { hero.crystalMat.emissive = new THREE.Color(SK.murid.warna); hero.crystalMat.color = new THREE.Color(SK.murid.warna).lerp(new THREE.Color(0xffffff), 0.4); }
+if (!EMBED) { try { localStorage.setItem("accurant3d.murid", SK.murid.id); } catch (_) { } }
 
 /* ---------- mulai ---------- */
 let startKey = Q.get("arena");
@@ -635,6 +685,7 @@ window.__rtDispose = () => {
 // untuk uji otomatis
 window.__test = {
   input, tryAttack, hero, dummies, loadLevel, world, scene, camera, renderer,
+  get sk() { return SK; }, cast: (i, aim) => SK.cast(i, aim),
   get level() { return level; },
   setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; camCur = d; },
   setHero: (x, z, yaw) => { hero.group.position.set(x, 0, z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5, z); },

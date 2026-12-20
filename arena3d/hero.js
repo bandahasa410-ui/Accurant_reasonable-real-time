@@ -734,11 +734,38 @@ export function buildHero(THREE, opt = {}) {
       thigh_L: [-42, 0, 0], shin_L: [40, 0, 0], foot_L: [6, 0, 0], thigh_R: [22, 0, 0], shin_R: [32, 0, 0], foot_R: [-24, 0, 0] }, [0, -0.105, 0.13]],
     [0.88, {}]
   ]);
+  // --- 2 gerakan skill ---
+  // 4) angkat tongkat ke atas kepala dengan dua tangan (skill langit, heal, shield, pamungkas)
+  const UP = { hips: [-3, 0, 0], spine: [-9, 0, 0], chest: [-7, 0, 0], neck: [-6, 0, 0], head: [-16, 0, 0],
+    upperArm_R: [-166, 0, 12], forearm_R: [-16, 0, 0], hand_R: { aim: V(0, 1, 0.12) },
+    upperArm_L: [-150, 0, -18], forearm_L: [-42, 0, 0], thigh_L: [-4, 0, 0], thigh_R: [4, 0, 0] };
+  const cast1 = attackClip("SkillAngkat", 0.95, [
+    [0, {}],
+    [0.18, { ...UP, upperArm_R: [-120, 0, 20], forearm_R: [-60, 0, 0], hand_R: { aim: V(0, 0.7, 0.6) } }, [0, -0.02, 0]],
+    [0.36, UP, [0, 0.03, 0]],
+    [0.56, { ...UP, head: [-20, 0, 0], upperArm_R: [-170, 0, 10] }, [0, 0.035, 0]],
+    [0.95, {}]
+  ]);
+  // 5) tancapkan tongkat ke tanah sambil berlutut sedikit (zona, duri, bambu, ranjau)
+  const DOWN = { hips: [6, 0, 0], spine: [16, 0, 0], chest: [10, 0, 0], neck: [-6, 0, 0], head: [-12, 0, 0],
+    upperArm_R: [-46, 0, 8], forearm_R: [-14, 0, 0], hand_R: { aim: V(0, -1, 0.32) },
+    upperArm_L: [-10, 0, -34], forearm_L: [-40, 0, 0],
+    thigh_L: [-38, 0, 0], shin_L: [42, 0, 0], foot_L: [-4, 0, 0], thigh_R: [18, 0, 0], shin_R: [36, 0, 0], foot_R: [-20, 0, 0] };
+  const cast2 = attackClip("SkillTancap", 0.85, [
+    [0, {}],
+    [0.17, { hips: [-3, 0, 0], spine: [-6, 0, 0], head: [-6, 0, 0], upperArm_R: [-128, 0, 22], forearm_R: [-46, 0, 0], hand_R: { aim: V(0, 0.75, 0.5) },
+      upperArm_L: [-30, 0, -26], forearm_L: [-40, 0, 0] }, [0, 0.015, -0.02]],
+    [0.3, DOWN, [0, -0.13, 0.07]],
+    [0.52, DOWN, [0, -0.135, 0.07]],
+    [0.85, {}]
+  ]);
   const attacks = [
     { clip: atk1, release: 0.2, chain: 0.4, cancel: 0.3, power: 1 },
     { clip: atk2, release: 0.24, chain: 0.44, cancel: 0.34, power: 1 },
-    { clip: atk3, release: 0.33, chain: 0.7, cancel: 0.5, power: 2 }
+    { clip: atk3, release: 0.33, chain: 0.7, cancel: 0.5, power: 2 },
+    { clip: cast1, release: 0.38, chain: 0.7, cancel: 0.6, power: 0, name: "raise" },
+    { clip: cast2, release: 0.3, chain: 0.62, cancel: 0.55, power: 0, name: "plant" }
   ];
 
-  return { group, skeleton, bones: B, staff, staffTip, clips: { idle, run, atk1, atk2, atk3 }, attacks, parts, crystalMat: crysMat };
+  return { group, skeleton, bones: B, staff, staffTip, clips: { idle, run, atk1, atk2, atk3, cast1, cast2 }, attacks, parts, crystalMat: crysMat };
 }

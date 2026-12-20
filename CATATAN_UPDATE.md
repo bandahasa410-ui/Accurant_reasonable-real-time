@@ -1,5 +1,18 @@
 # Catatan Update Accurant Stage
 
+## v2.3.0 (20 Des 2026) · 30 murid bisa dimainkan
+
+| Bagian | Sekarang |
+|---|---|
+| Murid | Semua 30 murid Akademi terbuka di Bertempur dan Berlatih (gembok dihapus). Pilih satu murid, murid itu yang masuk arena 3D (juga di Tutorial). Pilihan terakhir diingat. Untuk sementara semua murid memakai model 3D yang sama; kristal tongkat, nama, dan efek skill memakai warna sihir masing-masing. |
+| Data | `arena3d/murid.js` berisi HP, MP, regen MP, warna, dan 4 skill tiap murid persis dari "Data 30 murid Accurant" (skala PDF: damage, biaya MP, cooldown detik, jangkauan meter). Teks damage dan jangkauan dari data ikut disimpan apa adanya. |
+| Skill | 4 tombol skill melingkari SERANG. Ketuk = langsung pakai ke arah hadap; tahan lalu geser = bidik arah atau titik (lingkaran bidik muncul di lantai), lepas = pakai. Tiap skill memakai MP dan cooldown dalam detik; MP pulih tiap 200 ms sesuai regen murid. MP kurang atau tidak ada sasaran dalam jangkauan: tombol bergetar, skill tidak terpakai. |
+| Jenis efek | Tembakan (satu / beberapa / melengkung), kilat berantai, garis tembus (sinar, petir, cambuk api, gelombang, naga lukisan, tombak bintang), kerucut, sasaran tunggal, area di titik tujuan (jatuh dari langit, sambaran acak, hujan), zona yang bertahan, nova di sekitar murid, heal, shield / kubah, dinding, dash, teleport, ranjau, dan skill khusus: domain duel Quinn (papan catur, skill x1.5, maks 20 dtk), black hole Loid (MP lubang hitam vs MP sisa, tembakan yang mengenainya menambah MP-nya), segel gunung es Rumia, plastik Mala, tinta permanen Shelly, bayangan diri dan cermin Julian, pembalik damage Leon. |
+| Efek ke musuh | Lambat, tertahan, stun poin (tampil sebagai persen = stun poin ÷ MP target), stun, buta, beku, terkurung, tak bisa heal, regen MP turun, lemah, bisu, tidur, terdorong / tertarik, MP terserap, racun / terbakar, skill 4 tersegel. Semua tampil sebagai tulisan melayang, tanpa bar. |
+| Boneka latihan | Punya HP 480 dan MP 300 (rata-rata skala PDF). HP habis: boneka roboh (KO), 2,8 detik kemudian berdiri lagi dengan HP penuh. Tembakan biasa tetap tanpa elemen, 11-26 damage. |
+| Gerak | 2 gerakan baru: angkat tongkat ke atas kepala (skill langit, heal, shield, pamungkas) dan tancapkan tongkat ke tanah (zona, duri, bambu, ranjau). Skill lain memakai ayunan serangan dasar. |
+| Belum | Musuh yang bisa menyerang balik (AI), model 3D per murid, dan hadiah setelah menang. |
+
 ## v2.2.2 (19 Des 2026) · Pintu ke Ruang Pelatihan
 
 | Bagian | Sekarang |

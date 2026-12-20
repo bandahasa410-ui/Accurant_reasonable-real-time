@@ -11,20 +11,14 @@
    - lewat pintu di arena -> tiba di Ruang Pelatihan
    - tombol "← Keluar", Esc, tombol back HP -> kembali ke layar sebelumnya
 
-   Untuk sementara hanya Murid Akademi (model 3D) yang bisa dipakai.
-   Semua karakter lain tetap tampil di layar pilih karakter, tapi terkunci
-   dengan keterangan "Belum bisa dipakai".
+   30 murid Akademi bisa dipakai (data arena3d/murid.js: HP, MP, regen, 4 skill).
+   Murid yang dipilih dikirim ke arena 3D lewat ?murid=. Untuk sementara semua
+   murid memakai model 3D yang sama, warna sihir & efek skill yang beda.
    Dimuat paling akhir (setelah backButton.js).
    ============================================ */
 
-const RT_HERO = {
-  id: "rt_murid_akademi",
-  name: "Murid Akademi",
-  role: "Penyihir muda",
-  image: "assets/realtime/murid_akademi.webp",
-  icon: "🪄"
-};
-const RT_LOCK_TEXT = "Belum bisa dipakai";
+const RT_MURID_KEY = "accurant_stage_murid";
+const RT_MURID_DEFAULT = "eric"; // Eric: murid pertama & lambang Accurant
 const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial" };
 
 /* ---------- Layar arena 3D (iframe) ---------- */
@@ -44,7 +38,7 @@ const AccurantRealtime = (function () {
     frame.className = "rt-frame";
     frame.title = RT_ARENA_NAME[arena] || "Arena real-time";
     frame.setAttribute("allow", "fullscreen");
-    frame.src = "arena3d/index.html?embed=1&arena=" + encodeURIComponent(arena);
+    frame.src = "arena3d/index.html?embed=1&arena=" + encodeURIComponent(arena) + "&murid=" + encodeURIComponent(rtMuridId());
     frame.addEventListener("load", function () {
       try { frame.contentWindow.focus(); } catch (e) { /* abaikan */ }
     });
@@ -114,41 +108,41 @@ const AccurantRealtime = (function () {
 })();
 window.AccurantRealtime = AccurantRealtime;
 
-/* ---------- Kartu karakter ---------- */
+/* ---------- Murid (30 murid Akademi, arena3d/murid.js) ---------- */
 
-/** Karakter yang tampil terkunci: semua murid Akademi (tanpa karakter khusus tutorial). */
-function rtLockedCharacters() {
-  if (typeof v22EnChars === "function") return v22EnChars(); // v22.js
-  return CHARACTER_DATABASE.filter(function (c) { return !String(c.id).startsWith("tut_"); });
+/** Data real-time semua murid, urutan sesuai data Alex. */
+function rtMuridList() {
+  return (window.ACCURANT_MURID || []);
 }
 
-function rtLockBadge() {
-  const lock = document.createElement("span");
-  lock.className = "rt-lock";
-  lock.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#ic-lock"/></svg>';
-  return lock;
+function rtMuridId() {
+  let id = null;
+  try { id = localStorage.getItem(RT_MURID_KEY); } catch (e) { /* abaikan */ }
+  return rtMuridList().some(function (m) { return m.id === id; }) ? id : RT_MURID_DEFAULT;
 }
 
-function rtShake(el) {
-  el.classList.remove("rt-shake");
-  void el.offsetWidth;
-  el.classList.add("rt-shake");
+function rtSetMurid(id) {
+  try { localStorage.setItem(RT_MURID_KEY, id); } catch (e) { /* abaikan */ }
 }
 
-function rtLockedTap(el, character) {
-  rtShake(el);
-  if (typeof v20Toast === "function") v20Toast(character.name + " belum bisa dipakai. Untuk sementara pakai Murid Akademi."); // v20.js
+function rtMurid(id) {
+  const list = rtMuridList();
+  return list.find(function (m) { return m.id === (id || rtMuridId()); }) || list[0];
 }
 
-function rtDivider(text, cls) {
-  return typeof buildSelectionDivider === "function" // selection.js
-    ? buildSelectionDivider(text, cls)
-    : document.createElement("div");
+/** Kartu karakter lama (gambar, ikon) untuk potret murid. */
+function rtCharOf(m) {
+  const c = (typeof CHARACTER_DATABASE !== "undefined" ? CHARACTER_DATABASE : []).find(function (x) { return x.id === "char_" + m.id; });
+  return c || { name: m.nama, icon: "🪄", image: null };
+}
+
+function rtStatsText(m) {
+  return "HP " + m.hp + " · MP " + m.mp + " · " + m.peran;
 }
 
 /* ---------- Bertempur: Roulette & Roster -> Benteng Arena 3D ---------- */
 
-// Menu Arena: tidak perlu punya karakter dulu, Murid Akademi selalu tersedia.
+// Menu Arena: tidak perlu punya karakter dulu, semua murid bisa dipakai.
 goToArenaMenu = (function (orig) { // arena.js
   return function () {
     orig.apply(this, arguments);
@@ -166,11 +160,11 @@ enterArenaMode = function (mode) { // arena.js
   resetSelectionScreen();
 };
 
-// Langsung ke pilih karakter (tingkat kesulitan belum dipakai di mode real-time).
+// Langsung ke pilih murid (tingkat kesulitan belum dipakai di mode real-time).
 resetSelectionScreen = function () { // selection.js
   selectionPhase = "player";
   playerTeamIds = [];
-  selectedCharacterIds = [RT_HERO.id];
+  selectedCharacterIds = ["char_" + rtMuridId()];
   swapSourceId = null;
   applySelectionPhaseUI();
 };
@@ -178,82 +172,69 @@ resetSelectionScreen = function () { // selection.js
 onSelectionBack = function () { goToArenaMenu(); }; // selection.js
 
 selectionInstructionText = function () { // selection.js
-  return "Mode real-time 3D. Untuk sementara bertarung memakai Murid Akademi. Karakter lain belum bisa dipakai.";
+  return "Mode real-time 3D. Pilih satu murid, lalu masuk arena. Untuk sementara semua murid memakai model 3D yang sama.";
 };
 
-function rtHeroSelectionCard() {
+function rtSelectionCard(m, picked) {
+  const ch = rtCharOf(m);
   const card = document.createElement("div");
-  card.className = "selection-card sel-elite selected rt-hero";
+  card.className = "selection-card rt-murid" + (picked ? " sel-elite selected" : " sel-base");
+  card.style.setProperty("--rt-c", m.warna);
   const tag = document.createElement("div");
   tag.className = "sel-rarity";
-  tag.textContent = "REAL-TIME";
+  tag.textContent = m.peran.toUpperCase();
   card.appendChild(tag);
   const wrap = document.createElement("div");
   wrap.className = "sel-portrait-wrap";
   const portrait = document.createElement("div");
   portrait.className = "char-portrait sel-portrait";
-  setPortrait(portrait, RT_HERO); // characters.js
+  setPortrait(portrait, ch); // characters.js
   wrap.appendChild(portrait);
   card.appendChild(wrap);
   const name = document.createElement("div");
   name.className = "selection-name";
-  name.textContent = RT_HERO.name;
+  name.textContent = m.nama;
   card.appendChild(name);
   const role = document.createElement("div");
   role.className = "selection-role";
-  role.textContent = RT_HERO.role;
+  role.textContent = m.sihir;
   card.appendChild(role);
   const stats = document.createElement("div");
   stats.className = "sel-stats";
-  stats.textContent = "3D · ⚔ 11-26 · 3 combo";
+  stats.textContent = rtStatsText(m);
   card.appendChild(stats);
-  const badge = document.createElement("div");
-  badge.className = "selection-badge";
-  badge.textContent = "1";
-  card.appendChild(badge);
-  return card;
-}
-
-function rtLockedSelectionCard(character) {
-  const card = document.createElement("div");
-  card.className = "selection-card sel-base rt-locked";
-  const tag = document.createElement("div");
-  tag.className = "sel-rarity";
-  tag.textContent = "TERKUNCI";
-  card.appendChild(tag);
-  const wrap = document.createElement("div");
-  wrap.className = "sel-portrait-wrap";
-  const portrait = document.createElement("div");
-  portrait.className = "char-portrait sel-portrait";
-  setPortrait(portrait, character);
-  wrap.appendChild(portrait);
-  wrap.appendChild(rtLockBadge());
-  card.appendChild(wrap);
-  const name = document.createElement("div");
-  name.className = "selection-name";
-  name.textContent = character.name;
-  card.appendChild(name);
-  const role = document.createElement("div");
-  role.className = "selection-role";
-  role.textContent = character.role || "";
-  card.appendChild(role);
-  const note = document.createElement("div");
-  note.className = "rt-lock-note";
-  note.textContent = RT_LOCK_TEXT;
-  card.appendChild(note);
-  card.addEventListener("click", function () { rtLockedTap(card, character); });
+  if (picked) {
+    const badge = document.createElement("div");
+    badge.className = "selection-badge";
+    badge.textContent = "1";
+    card.appendChild(badge);
+  }
+  card.addEventListener("click", function () {
+    if (m.id === rtMuridId()) return;
+    rtSetMurid(m.id);
+    selectedCharacterIds = ["char_" + m.id];
+    renderSelectionGrid();
+    updateStartButton();
+  });
   return card;
 }
 
 renderSelectionGrid = function () { // selection.js
   const grid = document.getElementById("selection-grid");
+  const keep = grid.scrollTop;
   grid.innerHTML = "";
-  grid.appendChild(rtDivider("✦ BISA DIPAKAI ✦", "sel-divider-elite"));
-  grid.appendChild(rtHeroSelectionCard());
-  grid.appendChild(rtDivider(RT_LOCK_TEXT.toUpperCase(), "rt-divider-locked"));
-  rtLockedCharacters().forEach(function (c) { grid.appendChild(rtLockedSelectionCard(c)); });
+  grid.appendChild(rtDivider("✦ PILIH MURID ✦", "sel-divider-elite"));
+  const cur = rtMuridId();
+  rtMuridList().forEach(function (m) { grid.appendChild(rtSelectionCard(m, m.id === cur)); });
+  grid.scrollTop = keep;
   renderTeamStrip();
 };
+
+function rtDivider(text, cls) {
+  return typeof buildSelectionDivider === "function" // selection.js
+    ? buildSelectionDivider(text, cls)
+    : document.createElement("div");
+}
 
 renderTeamStrip = function () { // selection.js
   const strip = document.getElementById("team-strip");
@@ -270,7 +251,7 @@ renderTeamStrip = function () { // selection.js
       slot.classList.add("filled", "sel-elite");
       const p = document.createElement("div");
       p.className = "char-portrait team-strip-portrait";
-      setPortrait(p, RT_HERO);
+      setPortrait(p, rtCharOf(rtMurid()));
       slot.appendChild(p);
     } else {
       slot.classList.add("rt-slot-locked");
@@ -284,7 +265,7 @@ updateStartButton = function () { // selection.js
   const hint = document.getElementById("arena-reward-hint");
   button.disabled = false;
   button.textContent = "Mulai Real-time ⚔";
-  hint.textContent = "Benteng Arena 3D · lawan: boneka latihan";
+  hint.textContent = "Benteng Arena 3D · " + rtMurid().nama + " · lawan: boneka latihan";
 };
 
 function rtStartBattle() {
@@ -307,6 +288,8 @@ berlatihBack = function () { goToPelatihan(); }; // v20.js
 
 renderBerlatih = function () { // v20.js
   const s = document.getElementById("berlatih-screen");
+  const oldGrid = s.querySelector(".bt-wrap");
+  const keep = oldGrid ? oldGrid.scrollTop : 0;
   s.innerHTML = "";
   s.appendChild(v20El("div", "bt-bg"));
   s.appendChild(v20El("div", "v20-vignette"));
@@ -319,40 +302,38 @@ renderBerlatih = function () { // v20.js
 
   const wrap = v20El("div", "bt-wrap");
   s.appendChild(wrap);
-  wrap.appendChild(v20El("h2", "bt-title", "Pilih karaktermu"));
+  wrap.appendChild(v20El("h2", "bt-title", "Pilih muridmu"));
 
   const grid = v20El("div", "bt-grid");
-  const hero = v20El("button", "bt-char picked rt-hero");
-  hero.type = "button";
-  const hp = v20El("span", "char-portrait bt-char-portrait");
-  setPortrait(hp, RT_HERO);
-  hero.appendChild(hp);
-  hero.appendChild(v20El("span", "bt-char-name", RT_HERO.name));
-  hero.appendChild(v20El("span", "bt-char-rank", "Real-time 3D"));
-  hero.appendChild(v20El("span", "bt-char-num", "1"));
-  grid.appendChild(hero);
-
-  rtLockedCharacters().forEach(function (c) {
-    const card = v20El("button", "bt-char rt-locked");
+  const cur = rtMuridId();
+  rtMuridList().forEach(function (m) {
+    const card = v20El("button", "bt-char rt-murid" + (m.id === cur ? " picked" : ""));
     card.type = "button";
+    card.style.setProperty("--rt-c", m.warna);
     const p = v20El("span", "char-portrait bt-char-portrait");
-    setPortrait(p, c);
+    setPortrait(p, rtCharOf(m));
     card.appendChild(p);
-    card.appendChild(rtLockBadge());
-    card.appendChild(v20El("span", "bt-char-name", c.name));
-    card.appendChild(v20El("span", "rt-lock-note", RT_LOCK_TEXT));
-    card.addEventListener("click", function () { rtLockedTap(card, c); });
+    card.appendChild(v20El("span", "bt-char-name", m.nama));
+    card.appendChild(v20El("span", "bt-char-rank", m.sihir));
+    if (m.id === cur) card.appendChild(v20El("span", "bt-char-num", "1"));
+    card.addEventListener("click", function () {
+      if (m.id === rtMuridId()) return;
+      rtSetMurid(m.id);
+      renderBerlatih();
+    });
     grid.appendChild(card);
   });
   wrap.appendChild(grid);
 
+  const pick = rtMurid();
   const foot = v20El("div", "bt-foot");
-  foot.appendChild(v20El("span", "bt-foot-note", "Arena Pelatihan 3D · lawan: boneka jerami"));
+  foot.appendChild(v20El("span", "bt-foot-note", pick.nama + " · " + rtStatsText(pick) + " · Arena Pelatihan 3D"));
   const go = v20El("button", "bt-next", "Mulai Latihan ⚔");
   go.type = "button";
   go.addEventListener("click", function () { AccurantRealtime.open("latih"); });
   foot.appendChild(go);
   wrap.appendChild(foot);
+  wrap.scrollTop = keep;
 };
 
 startTraining = function () { AccurantRealtime.open("latih"); }; // v20.js

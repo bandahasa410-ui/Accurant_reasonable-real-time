@@ -1,6 +1,6 @@
 /* ============================================
    ACCURANT STAGE - REALTIME.CSS
-   Layar arena real-time 3D (iframe) dan kartu karakter terkunci.
+   Layar arena real-time 3D (iframe) dan kartu 30 murid.
    Pasangan js/realtime.js. Dimuat paling akhir.
    ============================================ */
 
@@ -49,8 +49,13 @@ body.rt-open { overflow: hidden; }
 .rt-shake { animation: rt-shake 0.4s ease; }
 @keyframes rt-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 
-/* Murid Akademi: wajah dari model 3D */
-.rt-hero .portrait-img { object-position: 50% 30%; }
+/* ---------- 30 murid (pilih satu) ---------- */
+.selection-card.rt-murid { cursor: pointer; }
+.selection-card.rt-murid .sel-stats { font-size: 0.56rem; opacity: 0.85; }
+.selection-card.rt-murid.selected { box-shadow: 0 0 0 2px var(--rt-c, #e8c874), 0 0 16px color-mix(in srgb, var(--rt-c, #e8c874) 55%, transparent); }
+.selection-card.rt-murid .selection-role { color: color-mix(in srgb, var(--rt-c, #ccc) 60%, #fff); }
+.bt-char.rt-murid .bt-char-rank { color: color-mix(in srgb, var(--rt-c, #ccc) 60%, #fff); }
+.bt-char.rt-murid.picked { border-color: var(--rt-c, #e8c874); box-shadow: 0 0 12px color-mix(in srgb, var(--rt-c, #e8c874) 50%, transparent); }
 
 /* ---------- Layar loading lama (arenaIntro.js) di depan arena 3D ---------- */
 .arena-intro.rt-intro { z-index: 9500; }
