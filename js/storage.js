@@ -155,7 +155,9 @@ function resetAllData() {
 /* ---------- Kode cadangan ---------- */
 
 function makeBackupCode() {
-  const json = JSON.stringify(buildSaveData(false)); // foto profil tidak ikut (terlalu panjang)
+  const data = buildSaveData(false); // foto profil tidak ikut (terlalu panjang)
+  if (typeof petualangCadangan === "function") data.petualang = petualangCadangan(); // petualang.js
+  const json = JSON.stringify(data);
   return BACKUP_PREFIX + btoa(unescape(encodeURIComponent(json)));
 }
 
@@ -164,7 +166,10 @@ function readBackupCode(code) {
   if (text.indexOf(BACKUP_PREFIX) !== 0) return { ok: false, msg: "Kode tidak dikenali." };
   try {
     const json = decodeURIComponent(escape(atob(text.slice(BACKUP_PREFIX.length))));
-    return applySaveData(JSON.parse(json));
+    const data = JSON.parse(json);
+    const result = applySaveData(data);
+    if (result.ok && data.petualang && typeof petualangPulihkan === "function") petualangPulihkan(data.petualang); // petualang.js
+    return result;
   } catch (e) {
     return { ok: false, msg: "Kode rusak atau terpotong." };
   }

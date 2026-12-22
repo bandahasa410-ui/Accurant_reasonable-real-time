@@ -13,6 +13,13 @@
 .rt-frame { display: block; width: 100%; height: 100%; border: 0; background: #22252d; }
 body.rt-open { overflow: hidden; }
 
+/* ---------- Halaman Berpetualang (js/petualang.js) ---------- */
+.pq-card { top: auto; bottom: 14px; transform: translateX(-50%); width: min(560px, 88vw); animation: none; box-sizing: border-box; }
+.pq-row { display: flex; gap: 8px; width: 100%; margin: 6px 0 4px; padding: 3px 2px 5px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pq-row .bt-char { flex: 0 0 74px; }
+.pq-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; }
+.pq-foot .pt-sub { font-size: 0.7rem; }
+
 /* ---------- Kartu terkunci (Bertempur & Berlatih) ---------- */
 .rt-locked { cursor: not-allowed; }
 .rt-locked .char-portrait { filter: grayscale(0.9) brightness(0.55); }

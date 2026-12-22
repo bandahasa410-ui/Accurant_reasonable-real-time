@@ -19,6 +19,11 @@ function tellGame(type, extra) { if (EMBED) { try { window.parent.postMessage(Ob
 const LAWAN = (Q.get("lawan") || "").toLowerCase();
 const DUEL = !!LAWAN && (window.ACCURANT_MURID || []).some(m => m.id === LAWAN) && (Q.get("arena") || "benteng") === "benteng";
 
+// ?arena=petualang: mode petualangan (folder petualang/, isi dunianya di petualang/data/). Dimuat hanya kalau dipakai.
+const ADV = Q.get("arena") === "petualang";
+const ADVM = ADV ? await import("./petualang/petualang.js") : null;
+let adv = null;
+
 // kabut eksponensial biasa (bukan kuadrat): katedral & kota memudar pelan, tebing dan gunung tetap samar terlihat
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )", "exp( - fogDensity * vFogDepth )");
 
@@ -27,6 +32,7 @@ const LEVELS = {
   tutor: { name: "Arena Tutorial", build: buildTutor },
   benteng: { name: "Benteng Arena", build: buildBenteng },
 };
+if (ADV) LEVELS.petualang = { name: "Petualangan", build: ADVM.bangunLevel };
 
 /* ---------- renderer & scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: Q.has("shot") });
@@ -53,9 +59,10 @@ sun.shadow.mapSize.set(2048, 2048);
 { const c = sun.shadow.camera; c.left = -24; c.right = 24; c.top = 24; c.bottom = -24; c.near = 1; c.far = 95; }
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
+if (ADV) { hemi.intensity = 2.2; sun.intensity = 1.9; }   // alam terbuka: lebih terang dari halaman bertembok
 
 /* ---------- dunia terbuka (dibangun sekali, dipindah sesuai arena) ---------- */
-const world = buildWorld();
+const world = ADV ? ADVM.buatLangit() : buildWorld();
 scene.add(world.group);
 scene.add(world.sky);
 
@@ -226,7 +233,7 @@ function loadLevel(key) {
   dots.forEach(d => d.classList.remove("on"));
   document.getElementById("arenaName").textContent = LEVELS[key].name.toUpperCase();
   document.querySelectorAll("#arenaMenu [data-k]").forEach(b => b.classList.toggle("on", b.dataset.k === key));
-  if (!EMBED) { try { localStorage.setItem("accurant3d.arena", key); } catch (_) { } }
+  if (!EMBED && !ADV) { try { localStorage.setItem("accurant3d.arena", key); } catch (_) { } }
   if (SK) SK.onLevel();
 }
 
@@ -237,6 +244,7 @@ function pushWalls(p, r) {
     const d = (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz;
     if (d < r) { p.x += e.nx * (r - d); p.z += e.nz * (r - d); }
   }
+  if (adv) adv.tahan(p, r);            // petualangan: tetap di wilayah yang terbuka
 }
 function pushOut(p, r) {
   for (let it = 0; it < 3; it++) {
@@ -256,6 +264,7 @@ function pushOut(p, r) {
       if (d < m && d > 1e-5) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; }
     }
     for (const dm of dummies) {
+      if (dm.monster && dm.ko) continue;   // monster tumbang tidak menghalangi
       const dx = p.x - dm.g.position.x, dz = p.z - dm.g.position.z, d = Math.hypot(dx, dz), m = dm.r + r;
       if (d < m && d > 1e-5) { p.x = dm.g.position.x + dx / d * m; p.z = dm.g.position.z + dz / d * m; }
     }
@@ -271,6 +280,7 @@ function camFree(p, m) {
 }
 // peluru menabrak sesuatu?
 function boltBlocked(p) {
+  if (adv && adv.luar(p)) return true;
   for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < 0.06) return true;
   for (const b of level.boxes) if (p.y < b.h && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return true;
   for (const c of level.circles) if (p.y < (c.h ?? 2) && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
@@ -310,7 +320,8 @@ stageEl.addEventListener("pointerup", endPtr);
 stageEl.addEventListener("pointercancel", endPtr);
 stageEl.addEventListener("wheel", e => { camDist = Math.min(10, Math.max(2.6, camDist + e.deltaY * 0.004)); e.preventDefault(); }, { passive: false });
 addEventListener("keydown", e => {
-  if (e.key === "Escape") { toggleAsk(); return; }
+  if (e.key === "Escape") { if (!(adv && adv.ui.kembali())) toggleAsk(); return; }
+  if (adv && !e.repeat) { if (e.code === "KeyT") adv.aksi(); if (e.code === "KeyB" && !adv.ui.kembali()) adv.ui.bukaTas(); if (e.code === "KeyH") adv.pakaiItem("perban"); }
   input.keys.add(e.code);
   if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { input.atkHeld = true; tryAttack(); } }
   if (e.code === "KeyJ" && !e.repeat) tryJump();
@@ -326,7 +337,7 @@ function setSprint(on) {
 }
 function runMsg(t) { const el = document.getElementById("castName"); if (!el) return; el.textContent = t; el.classList.add("on", "warn"); clearTimeout(runMsg.t); runMsg.t = setTimeout(() => el.classList.remove("on", "warn"), 1100); }
 function tryJump() {
-  if (exiting || hero.group.position.y > 0.01 || vy !== 0) return;
+  if (exiting || hero.group.position.y > 0.01 || vy !== 0 || (adv && adv.jeda())) return;
   if (SK && (SK.locked() || SK.rooted())) return;
   if (duel && !duel.running) return;
   vy = JUMP_V;
@@ -343,13 +354,14 @@ document.getElementById("btnSlow").addEventListener("click", e => {
 });
 /* ---------- keluar: pintu ke Ruang Pelatihan, tombol Keluar, Esc, tombol back HP ---------- */
 const askEl = document.getElementById("doorAsk"), askTitle = document.getElementById("doorAskTitle"), fadeEl = document.getElementById("fade");
+let askMenuTitle = "Keluar dari arena?";
 let askFrom = null;                    // "door" | "menu" | null
 let doorArmed = true;                  // pintu baru bertanya lagi setelah murid menjauh
 let exiting = null;                    // { kind, t }
 function openAsk(from) {
   if (exiting) return;
   askFrom = from;
-  askTitle.textContent = from === "door" ? "Pintu ke Ruang Pelatihan" : "Keluar dari arena?";
+  askTitle.textContent = from === "door" ? "Pintu ke Ruang Pelatihan" : askMenuTitle;
   askEl.classList.add("open");
 }
 function closeAsk() { askEl.classList.remove("open"); askFrom = null; }
@@ -377,7 +389,7 @@ document.getElementById("doorStay").addEventListener("click", closeAsk);
 document.getElementById("doorExit").addEventListener("click", startExit);
 addEventListener("message", e => {
   if (e.source !== window.parent || !e.data) return;
-  if (e.data.type === "accurant3d-back") toggleAsk();   // tombol back HP (diteruskan game)
+  if (e.data.type === "accurant3d-back" && !(adv && adv.ui.kembali())) toggleAsk();   // tombol back HP (diteruskan game)
 });
 
 document.getElementById("btnCam").addEventListener("click", () => { camYaw = heroYaw + Math.PI; camPitch = 0.2; camDist = 5.4; });
@@ -406,6 +418,7 @@ function switchLevel(key) {
 
 /* ---------- arah gerak dari joystick / keyboard (relatif kamera) ---------- */
 function moveInput() {
+  if (adv && adv.jeda()) return { dir: new THREE.Vector3(), mag: 0 };   // sedang bicara / buka tas / tumbang
   let mx = input.jx, my = input.jy;
   if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) mx -= 1;
   if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) mx += 1;
@@ -461,7 +474,7 @@ function aimYawFor(range) {
 document.getElementById("btnAim").addEventListener("click", () => setAutoAim(!autoAim));
 setAutoAim(autoAim);
 function tryAttack() {
-  if (exiting) return;
+  if (exiting || (adv && adv.jeda())) return false;
   if (SK && SK.actBlocked()) return false;
   if (duel && !duel.running) return false;
   if (atk && atk.t < ATK[atk.i].chain) return false;     // belum boleh lanjut combo
@@ -668,6 +681,7 @@ function step(dtReal) {
 
   if (SK) SK.update(dt);
   if (bot) bot.update(dt);
+  if (adv) { adv.update(dt, dtReal, camYaw); sun.position.set(hp.x - 14, 32, hp.z + 18); sun.target.position.set(hp.x, 0, hp.z); }   // bayangan ikut murid di dunia luas
   if (duel) duelStep(dtReal);
 
   // pintu keluar: dekat lingkaran di depan pintu -> tanya dulu
@@ -704,6 +718,7 @@ function step(dtReal) {
   camera.rotateX(0.12 * (1 - Math.min(1, Math.max(0, camPitch) / 0.9)));
   if (SK) SK.camShake(camera);
   if (bot) placeTag();
+  if (adv) { camera.updateMatrixWorld(); adv.papanNama(); }
 
   world.update(time, camera);
 }
@@ -722,7 +737,7 @@ let muridId = Q.get("murid");
 if (!muridId && !EMBED) { try { muridId = localStorage.getItem("accurant3d.murid"); } catch (_) { } }
 SK = createSkills({
   scene, hero, dummies, muridId, lights: { hemi, sun },
-  self: () => (bot ? playerUnit : null), foe: () => (bot ? bot.unit : null),
+  self: () => (bot || ADV ? playerUnit : null), foe: () => (bot ? bot.unit : null),
   blocked: (p) => boltBlocked(p),
   pushWalls: (p, r) => pushWalls(p, r),
   moveHero: (p, wallsOnly) => { hero.group.position.set(p.x, 0, p.z); if (wallsOnly) pushWalls(hero.group.position, HR); else pushOut(hero.group.position, HR); },
@@ -730,7 +745,7 @@ SK = createSkills({
   setYaw: (y) => { heroYaw = y; hero.group.rotation.y = y; },
   camYaw: () => camYaw,
   aimYaw: (range) => aimYawFor(range), autoAim: () => autoAim,
-  busy: () => !!(exiting || askFrom || (duel && !duel.running)),
+  busy: () => !!(exiting || askFrom || (adv && adv.jeda()) || (duel && !duel.running)),
   casting: () => !!(atk && atk.skill && !atk.released),
   playCast: startCast,
   makeGhost: () => {          // bayangan Julian: murid kedua tembus pandang yang meniru gerak
@@ -757,7 +772,7 @@ playerUnit = {
     defend: (v, o) => SK.defend(v, o),
     push: (dir, m) => { const v = dir.clone(); v.y = 0; if (v.lengthSq() < 1e-6) return; v.setLength(m); slide.add(v); },
     pullTo: (P, dt) => { const hp = hero.group.position, v = P.clone().sub(hp).setY(0), l = v.length(); if (l > 0.05) { hp.addScaledVector(v.normalize(), Math.min(l, 3.2 * dt)); pushWalls(hp, HR); } },
-    onKO: () => duelOver(false),
+    onKO: () => { if (!ADV) duelOver(false); },
   },
 };
 const duelUI = {};
@@ -847,6 +862,23 @@ if (!LEVELS[startKey]) { try { startKey = localStorage.getItem("accurant3d.arena
 if (DUEL) startKey = "benteng";
 loadLevel(LEVELS[startKey] ? startKey : "latih");
 if (DUEL) { document.body.classList.add("duel"); setupDuel(); }
+if (ADV) {
+  document.body.classList.add("duel");      // menu pilih arena disembunyikan
+  document.querySelector("#doorAsk p").textContent = "Progres petualanganmu sudah tersimpan.";
+  document.getElementById("doorStay").textContent = "Lanjut main"; askMenuTitle = "Keluar dari petualangan?";
+  let simpanan = null; try { simpanan = window.localStorage; } catch (_) { }
+  adv = ADVM.buatPetualang({
+    scene, camera, SK, hero, unit: playerUnit, dummies, simpanan,
+    optimize: Q.has("full") ? null : optimizeHero,
+    pushOut: (p, r) => pushOut(p, r), terhalang: (p) => boltBlocked(p), kirim: tellGame, sibuk: () => !!(exiting || askFrom),
+    tumbang: (on) => { playerKO = on; if (on) { atk = null; input.atkHeld = false; setSprint(false); } else hero.bones.root.rotation.x = 0; },
+    pindah: (x, z, yaw) => {
+      hero.group.position.set(x, 0, z); heroYaw = yaw; hero.group.rotation.y = yaw; camYaw = yaw + Math.PI; camPitch = 0.2; camDist = 5.4; camCur = camDist;
+      camTarget.set(x, 1.5, z); atk = null; speed = 0; vy = 0; slide.set(0, 0, 0);
+      for (let i = bolts.length - 1; i >= 0; i--) removeBolt(i);
+    },
+  });
+}
 
 const fpsEl = document.getElementById("fps");
 let fc = 0, ft = 0;
@@ -871,7 +903,7 @@ window.__test = {
   input, tryAttack, hero, dummies, loadLevel, world, scene, camera, renderer,
   get sk() { return SK; }, cast: (i, aim) => SK.cast(i, aim),
   get bot() { return bot; }, get duel() { return duel; }, get playerUnit() { return playerUnit; }, tryJump: () => tryJump(), setSprint: (on) => setSprint(on), setAutoAim: (on) => setAutoAim(on), aimYawFor: (r) => aimYawFor(r),
-  get level() { return level; },
+  get level() { return level; }, get adv() { return adv; },
   setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; camCur = d; },
   setHero: (x, z, yaw) => { hero.group.position.set(x, 0, z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5, z); },
   setSlow: v => slow = v, step, render: () => renderer.render(scene, camera),

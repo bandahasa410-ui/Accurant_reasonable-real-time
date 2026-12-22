@@ -1,5 +1,17 @@
 # Catatan Update Accurant Stage
 
+## v2.6.0 (22 Des 2026) · Mode petualangan (branch terpisah, belum di main)
+
+| Bagian | Sekarang |
+|---|---|
+| Berpetualang | Pergi > Berpetualang sekarang membuka mode petualangan 3D di lapangan uji polos. Pilih satu dari 30 murid, keempat skill-nya langsung berlaku ke monster. |
+| Misi | "Ujian Masuk Guild": bicara dengan Penjaga Guild, kalahkan 3 Goblin dan 2 Kurcaci, kalahkan Monster Pohon, buka peti, lalu lapor. Penunjuk arah dan jarak ke tujuan ada di kanan atas. |
+| Monster | Goblin (gada, jarak dekat), Kurcaci (menjaga jarak, melempar batu), Monster Pohon (mini-boss: hantaman dan duri akar). Tanda merah di tanah muncul sebelum serangan kena. |
+| Tas & level | Item masuk tas, Perban dan Ramuan Inti Mana bisa dipakai. Level petualang naik dari EXP: HP dan MP +4%, damage +3% tiap level, hanya berlaku di petualangan. Koin masuk ke akun. |
+| Simpanan | Progres tersimpan otomatis di HP (`accurant_stage_petualang`), ikut kode cadangan, dan ikut terhapus oleh Reset Data. Tumbang = bangun di titik aman, tidak ada yang hilang. |
+| Slot dunia | Isi dunia ada di `arena3d/petualang/data/`. Cara menambah wilayah, NPC, musuh, peti, pintu, dan misi: `arena3d/petualang/PANDUAN_DUNIA.md`. |
+| Belum | Pemandangan open world, medan naik turun (tanah masih rata), toko petualang, dan musik petualangan. |
+
 ## v2.5.0 (22 Des 2026) · Jarak skill lebih jauh, auto aim
 
 | Bagian | Sekarang |
