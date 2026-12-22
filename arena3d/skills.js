@@ -10,6 +10,7 @@
    milik pemiliknya, serangan lawan lewat defend() (shield, blok, pantulan, bayangan).
    ============================================ */
 import * as THREE from "three";
+import { aimButton } from "./bidik.js";
 
 const DEG = Math.PI / 180;
 const UPV = new THREE.Vector3(0, 1, 0);
@@ -538,9 +539,8 @@ export function createSkills(ctx) {
   }
   function aimPoint(r, yaw, distOverride) {
     if (distOverride == null) {
-      // auto aim: titik langsung di lawan yang ada dalam jangkauan; manual: hanya kalau lawan hampir lurus (±25°)
-      const auto = !!(ctx.autoAim && ctx.autoAim());
-      let best = null, bestA = auto ? Math.PI + 0.1 : 25 * DEG;
+      // ketuk: titik langsung di lawan yang ada dalam jangkauan (yang paling searah didahulukan)
+      let best = null, bestA = Math.PI + 0.1;
       for (const d of alive()) { const ds = dist2(dp(d), hpos()); if (ds > r + 0.4) continue; const a = Math.abs(angDiff(yawTo(dp(d)), yaw)); if (a < bestA) { bestA = a; best = d; } }
       if (best) return dp(best).clone().setY(0);
     }
@@ -1188,43 +1188,34 @@ export function createSkills(ctx) {
   function aimShow(sk, aim) {
     const r = sk.r || sk.dist || sk.at || 3;
     if (!aimEl.range) { aimEl.range = new THREE.Mesh(G.plane, glowMat(new THREE.Color(0xdfe8ff), 0.35, btex("ring"))); aimEl.range.rotation.x = -Math.PI / 2; aimEl.range.renderOrder = 2; scene.add(aimEl.range); }
+    aimEl.range.material.color.copy(aim.cancel ? AIM_NO : AIM_RANGE);
     aimEl.range.visible = true; aimEl.range.position.set(hpos().x, 0.05, hpos().z); aimEl.range.scale.setScalar(r * 2);
     if (needsPoint(sk)) {
       if (!aimEl.ring) { aimEl.ring = new THREE.Mesh(G.plane, glowMat(C1, 0.7, btex("circle"))); aimEl.ring.rotation.x = -Math.PI / 2; aimEl.ring.renderOrder = 2; scene.add(aimEl.ring); }
-      const p = aimPoint(sk.r, aim.yaw, aim.dist * sk.r); aimEl.ring.visible = true; aimEl.ring.position.set(p.x, 0.06, p.z); aimEl.ring.scale.setScalar((sk.d || 2) + 0.2);
+      const p = aimPoint(sk.r, aim.yaw, aim.dist * sk.r); aimEl.ring.material.color.copy(aim.cancel ? AIM_NO : C1); aimEl.ring.visible = true; aimEl.ring.position.set(p.x, 0.06, p.z); aimEl.ring.scale.setScalar((sk.d || 2) + 0.2);
       if (aimEl.line) aimEl.line.visible = false;
     } else {
       if (!aimEl.line) { aimEl.line = new THREE.Mesh(G.plane, glowMat(C1, 0.45)); aimEl.line.rotation.x = -Math.PI / 2; aimEl.line.renderOrder = 2; aimEl.line.geometry = G.plane; scene.add(aimEl.line); }
       const len = sk.k === "cone" ? sk.r : r, w = sk.w || (sk.k === "cone" ? sk.r * Math.tan((sk.ang || 60) / 2 * DEG) * 2 : 0.5);
+      aimEl.line.material.color.copy(aim.cancel ? AIM_NO : C1);
       aimEl.line.visible = true; aimEl.line.scale.set(w, len, 1); aimEl.line.rotation.set(-Math.PI / 2, 0, aim.yaw + Math.PI);
       aimEl.line.position.copy(hpos()).addScaledVector(fwd(aim.yaw), len / 2).setY(0.06);
       if (aimEl.ring) aimEl.ring.visible = false;
     }
   }
+  const AIM_NO = new THREE.Color(0xff4a3a), AIM_RANGE = new THREE.Color(0xdfe8ff);   // merah: jari di atas tombol BATAL
   function aimHide() { for (const k in aimEl) if (aimEl[k]) aimEl[k].visible = false; }
-  btns.forEach((b, i) => {
-    let ptr = null;
-    b.addEventListener("pointerdown", e => {
-      e.preventDefault(); e.stopPropagation(); try { b.setPointerCapture(e.pointerId); } catch (_) { }
-      ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, aim: null };
-      b.classList.add("down");
-    });
-    b.addEventListener("pointermove", e => {
-      if (!ptr || e.pointerId !== ptr.id) return;
-      const dx = e.clientX - ptr.x0, dy = e.clientY - ptr.y0, l = Math.hypot(dx, dy);
-      if (l < 14 && !ptr.aim) return;
-      const cy = ctx.camYaw(), dir = new THREE.Vector3(-Math.sin(cy), 0, -Math.cos(cy)).multiplyScalar(-dy).add(new THREE.Vector3(Math.cos(cy), 0, -Math.sin(cy)).multiplyScalar(dx));
-      ptr.aim = { yaw: Math.atan2(dir.x, dir.z), dist: Math.min(1, l / 80) };
-      aimShow(M.skill[i], ptr.aim);
-    });
-    const up = e => {
-      if (!ptr || e.pointerId !== ptr.id) return;
-      const aim = ptr.aim; ptr = null; b.classList.remove("down"); aimHide();
-      if (e.type === "pointercancel") return;
-      cast(i, aim);
-    };
-    b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
-  });
+  // penanda digambar ulang tiap frame (update) supaya ikut kaki murid yang bergerak sambil membidik
+  let aimNow = null;
+  function setAim(sk, aim) { aimNow = aim ? { sk, aim } : null; if (aimNow) aimShow(sk, aim); else aimHide(); }
+  btns.forEach((b, i) => aimButton(b, {
+    camYaw: ctx.camYaw,
+    onTap: () => cast(i, null),
+    onAim: (aim) => setAim(M.skill[i], aim),
+    onFire: (aim) => cast(i, aim),
+    onEnd: () => setAim(null, null),
+    onCancel: () => showCast(M.skill[i].nama + " dibatalkan", true),
+  }));
   if (!AI) addEventListener("keydown", e => {
     if (e.repeat) return;
     const i = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 }[e.code];
@@ -1304,6 +1295,7 @@ export function createSkills(ctx) {
   /* ================= loop ================= */
   function update(dt) {
     time += dt;
+    if (aimNow) aimShow(aimNow.sk, aimNow.aim);
     // MP pulih tiap 200 ms
     regenAcc += dt;
     while (regenAcc >= 0.2) {
@@ -1428,12 +1420,13 @@ export function createSkills(ctx) {
     if (H.mirror) { killObj(H.mirror.e); H.mirror = null; }
     H.blocks = 0; H.thorns = 0; H.speed.t = 0; H.slowSelf.t = 0; H.regenBuff.t = 0;
     if (H.clone) { H.clone.t = 0; H.clone.g.group.visible = false; }
-    aimHide();
+    setAim(null, null);
   }
   function hitUnit(d, dmg, o) { return hit(d, dmg, o || {}); }
 
   return {
     murid: M, H, update, cast, onLevel, reset, hitBasic, hitUnit, camShake, defend, initUnit: initDummy, ccName,
+    setAim,                                                      // penanda bidik di tanah (dipakai juga oleh SERANG)
     absorb: (pos, v) => { if (BH && dist2(pos, BH.pos) < 0.7) { absorbBH(v); return true; } return false; },
     speedMul: () => (1 + (H.inSnow ? 0.2 : 0)) * (1 - (H.slowSelf.t > 0 ? H.slowSelf.pct / 100 : 0)) * (selfSt().slow > 0 ? 1 - (selfStp().slow || 0) / 100 : 1),
     locked: () => H.lock > 0 || hardCC(),                       // tidak bisa bergerak

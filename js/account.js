@@ -5,7 +5,7 @@
    ============================================ */
 
 const DEFAULT_PLAYER_NAME = "Pemain";
-const STARTING_COINS = 0; // modal akun baru: 0 koin. Pemain pemula memilih 1 dari 3 karakter gratis (uiPatches.js)
+const STARTING_COINS = 0; // modal akun baru: 0 koin. Pemain baru memilih 1 dari 3 murid gratis (pembuka.js)
 
 let playerAccount = {
   name: DEFAULT_PLAYER_NAME,
@@ -15,7 +15,7 @@ let playerAccount = {
   coins: STARTING_COINS
 };
 
-// Id karakter elit yang sudah dibeli di Toko.
+// Id murid yang dimiliki: murid pertama (pembuka.js) + yang dibeli di Daftar (daftar.js).
 let ownedCharacterIds = [];
 
 /**
@@ -78,7 +78,7 @@ function updateAccountBar() {
   }
 
 
-  ["home-coin-display", "shop-coin-display", "arena-coin-display"].forEach(function (id) {
+  ["home-coin-display", "shop-coin-display", "arena-coin-display", "daftar-coin-display"].forEach(function (id) {
     const box = document.getElementById(id);
     if (!box) return;
     box.innerHTML = "";

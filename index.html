@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/home.css">
-  <link rel="stylesheet" href="css/shop-regions.css">
+  <link rel="stylesheet" href="css/daftar.css">
   <link rel="stylesheet" href="css/arena-loading.css">
   <link rel="stylesheet" href="css/arena-menu.css">
   <link rel="stylesheet" href="css/arena-polish.css">
@@ -29,6 +29,8 @@
   <link rel="stylesheet" href="css/v23.css">
   <link rel="stylesheet" href="css/v24.css">
   <link rel="stylesheet" href="css/realtime.css">
+  <link rel="stylesheet" href="css/pembuka.css">
+  <link rel="stylesheet" href="css/pratinjau.css">
 </head>
 <body>
 
@@ -68,7 +70,7 @@
 
   <header class="game-header">
     <h1 class="game-title">ACCURANT</h1>
-    <p class="game-subtitle">Fantasy Turn-Based RPG</p>
+    <p class="game-subtitle">Fantasy Real-Time RPG</p>
   </header>
 
   <!-- ===== BERANDA (LOBI) ===== -->
@@ -160,12 +162,12 @@
   </main>
 
   <!-- ===== LAYAR DAFTAR KARAKTER ===== -->
-  <!-- Semua karakter per wilayah & kedudukan (dulu "Toko Karakter", sekarang tanpa beli).
-       Isinya digambar shopRegions.js lewat renderDaftarScreen(). -->
+  <!-- 30 murid: lihat HP, MP, skill, lalu beli dengan koin. Isinya digambar daftar.js. -->
   <main class="shop-screen daftar-screen hidden" id="daftar-screen">
     <div class="shop-top-row">
       <button class="back-btn" id="daftar-back-btn">← Kamar</button>
       <span class="daftar-title">Daftar Karakter</span>
+      <div class="coin-display" id="daftar-coin-display"></div>
     </div>
     <div class="shop-list" id="daftar-list"></div>
   </main>
@@ -301,7 +303,7 @@
   <script src="js/bag.js"></script>
   <script src="js/craft.js"></script>
   <script src="js/shop.js"></script>
-  <script src="js/shopRegions.js"></script>
+  <script src="js/daftar.js"></script>
   <script src="js/museum.js"></script>
   <script src="js/showcase.js"></script>
   <script src="js/orientation.js"></script>
@@ -319,8 +321,11 @@
   <script src="js/profil.js"></script>
   <script src="js/v22.js"></script>
   <script src="js/v24.js"></script>
+  <script src="js/pratinjau.js"></script>
   <script src="js/backButton.js"></script>
   <script src="js/realtime.js"></script>
+  <script src="js/pembuka.js"></script>
+  <script src="js/kode.js"></script>
   <script>
     // Daftarkan service worker (hanya jalan di http/https, bukan file://)
     if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {

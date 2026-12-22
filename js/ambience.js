@@ -157,7 +157,7 @@
       '<div class="ss-bg"></div>' +
       '<div class="ss-center">' +
         '<div class="ss-title">ACCURANT</div>' +
-        '<div class="ss-sub">Fantasy Turn-Based RPG</div>' +
+        '<div class="ss-sub">Fantasy Real-Time RPG</div>' +
         '<button class="ss-enter" type="button">Ketuk untuk masuk</button>' +
       '</div>';
     document.body.appendChild(splash);

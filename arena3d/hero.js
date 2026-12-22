@@ -765,11 +765,11 @@ export function buildHero(THREE, opt = {}) {
     upperArm_L: [-34, 0, -38], forearm_L: [-52, 0, 0], upperArm_R: [-38, 0, ARMIN + 14], forearm_R: [-46, 0, 0], hand_R: { aim: V(0, -0.3, 1) } };
   const jump = attackClip("Lompat", 0.6, [[0, AIR, [0, 0.04, 0]], [0.6, AIR, [0, 0.04, 0]]]);
   const attacks = [
-    { clip: atk1, release: 0.2, chain: 0.4, cancel: 0.3, power: 1 },
-    { clip: atk2, release: 0.24, chain: 0.44, cancel: 0.34, power: 1 },
-    { clip: atk3, release: 0.33, chain: 0.7, cancel: 0.5, power: 2 },
-    { clip: cast1, release: 0.38, chain: 0.7, cancel: 0.6, power: 0, name: "raise" },
-    { clip: cast2, release: 0.3, chain: 0.62, cancel: 0.55, power: 0, name: "plant" }
+    { clip: atk1, release: 0.2, chain: 0.4, cancel: 0.3 },
+    { clip: atk2, release: 0.24, chain: 0.44, cancel: 0.34 },
+    { clip: atk3, release: 0.33, chain: 0.7, cancel: 0.5 },
+    { clip: cast1, release: 0.38, chain: 0.7, cancel: 0.6, name: "raise" },
+    { clip: cast2, release: 0.3, chain: 0.62, cancel: 0.55, name: "plant" }
   ];
 
   return { group, skeleton, bones: B, staff, staffTip, clips: { idle, run, jump, atk1, atk2, atk3, cast1, cast2 }, attacks, parts, crystalMat: crysMat };

@@ -56,6 +56,7 @@ function buildSaveData(includeAvatar) {
   return {
     v: SAVE_VERSION,
     account: account,
+    milik: 1, // sejak v2.7.0 murid dibeli; save tanpa tanda ini = dari masa semua murid gratis
     owned: ownedCharacterIds.slice(),
     inventory: Object.assign({}, playerInventory)
   };
@@ -83,9 +84,10 @@ function applySaveData(data) {
     playerAccount.avatar = okAvatar ? acc.avatar : "";
   }
 
-  // Kesatria yang dimiliki (hanya id yang masih ada & memang karakter elit)
+  // Murid yang dimiliki (hanya id yang masih ada). Pemain lama (save sebelum v2.7.0) tetap memiliki semua murid.
   ownedCharacterIds.length = 0;
-  (Array.isArray(data.owned) ? data.owned : []).forEach(function (id) {
+  const lama = data.milik !== 1;
+  (lama ? CHARACTER_DATABASE.map(function (c) { return c.id; }) : Array.isArray(data.owned) ? data.owned : []).forEach(function (id) {
     const ch = CHARACTER_DATABASE.find(function (c) { return c.id === id; });
     if (ch && ch.elite && ownedCharacterIds.indexOf(id) === -1) ownedCharacterIds.push(id);
   });
@@ -238,6 +240,7 @@ document.getElementById("data-reset-btn").addEventListener("click", function () 
   btn.textContent = "🗑️ Reset Data";
   resetAllData();
   setDataMessage("Semua data sudah dihapus. Kamu mulai dari awal.");
+  openingIfNew(); // pembuka.js: sambutan & pilih murid pertama
 });
 
 /* ---------- Mulai ---------- */

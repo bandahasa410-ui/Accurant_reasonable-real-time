@@ -57,6 +57,8 @@
 
   // Jendela yang ditutup dengan cara lain (bukan tombol)
   function closeSpecialPanels() {
+    if (document.querySelector(".kode-modal")) { closeKode(); return true; } // kode.js
+    if (document.querySelector("#kamar-screen:not(.hidden) .kr-scroll-wrap")) { v22ToggleScroll(false); return true; } // v22.js: bonus harian
     // Menu foto / pangkat dari bawah (profil.js): ditutup dengan mengetuk area gelapnya
     const sheets = document.querySelectorAll(".pf-sheet-wrap:not(.closing)");
     if (sheets.length) { sheets[sheets.length - 1].click(); return true; }

@@ -10,7 +10,7 @@
    - lari (makan 1 MP per 2 meter, sama seperti pemain) kalau jauh dan MP cukup
    - pakai skill kalau pemain dalam jangkauan, bidikan sedikit meleset (manusiawi)
    - skill bertahan (heal, shield, cermin, pantul, bayangan) saat HP turun
-   - serangan dasar (tembakan polos 11-26) kalau tidak ada skill yang siap
+   - serangan dasar (tembakan polos 11-16, jangkauan 5 m) kalau tidak ada skill yang siap
    - kena stun/beku/kurung/tidur/segel: diam; tertahan: tidak bisa jalan; bisu: tanpa skill
    ============================================ */
 import * as THREE from "three";
@@ -39,7 +39,7 @@ function reach(sk) {
 
 /**
  * env: { scene, foeId, pos:{x,z}, yaw, playerUnit, playerPos(), blocked(p), pushWalls(p,r),
- *        pushOut(p,r), optimize(hero), makeGhost(), running(), onBasic(from, dir, power) }
+ *        pushOut(p,r), optimize(hero), makeGhost(), running(), onBasic(from, dir), basicRange }
  */
 export function createBot(env) {
   const hero = buildHero(THREE);
@@ -60,7 +60,7 @@ export function createBot(env) {
   const CAST_IDX = { shot: 0, sweep: 1, slam: 2, raise: 3, plant: 4 };
 
   let atk = null, speed = 0, runW = 0, airW = 0, vy = 0, sprint = false, sprintAcc = 0;
-  let think = 0.6, castGap = 1.2, basicCd = 0.8, combo = 0, strafe = Math.random() < 0.5 ? 1 : -1, strafeT = 1.5;
+  let think = 0.6, castGap = 1.2, basicCd = 0.8, strafe = Math.random() < 0.5 ? 1 : -1, strafeT = 1.5;
   let aimErr = 0, moveDir = new THREE.Vector3();
 
   // unit bot di daftar sasaran pemain (HP/MP = milik bot)
@@ -116,10 +116,9 @@ export function createBot(env) {
     atk = { i, t: 0, released: false, aimYaw: y, skill: fn || null };
   }
   function basic() {
-    const i = combo % 3; combo++;
     aimErr = (Math.random() - 0.5) * (SKB.blind() ? 0.9 : 0.16);
-    startAnim(i, aimYawToPlayer(), null);
-    basicCd = i === 2 ? 1.0 : 0.42;
+    startAnim(0, aimYawToPlayer(), null);
+    basicCd = 0.5;
   }
 
   function chooseSkill(dist) {
@@ -170,7 +169,7 @@ export function createBot(env) {
       if (!atk.released && atk.t >= a.release) {
         atk.released = true;
         if (atk.skill) atk.skill();
-        else if (run) { g.updateMatrixWorld(true); env.onBasic(hero.staffTip.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw)), a.power); }
+        else if (run) { g.updateMatrixWorld(true); env.onBasic(hero.staffTip.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw))); }
       }
       if (atk.t >= a.clip.duration || (noAct && !atk.released)) { a.fadeOut = true; atk = null; }
     }
@@ -192,9 +191,9 @@ export function createBot(env) {
         }
         // skill serang siap tapi lawan di luar jangkauan: kejar dulu, jarang menembak
         const wr = readyOffReach();
-        goal = wr > 0 && dist > wr + 0.2 ? Math.max(1.8, wr - 0.7) : prefer;
+        goal = wr > 0 && dist > wr + 0.2 ? Math.max(1.8, wr - 0.7) : wr > 0 ? prefer : Math.min(prefer, env.basicRange - 1);   // tidak ada skill siap: masuk jarak serangan dasar
         const chase = goal < prefer - 0.1 || (wr > 0 && dist > wr + 0.2);
-        if (!atk && !noAct && basicCd <= 0 && dist < 13 && Math.abs(angDiff(toYaw, yaw)) < 0.6 && !(chase && Math.random() < 0.8)) basic();
+        if (!atk && !noAct && basicCd <= 0 && dist < env.basicRange && Math.abs(angDiff(toYaw, yaw)) < 0.6 && !(chase && Math.random() < 0.8)) basic();
       }
       // gerak: dekati / mundur / menyamping
       if (!atk && !rooted) {

@@ -50,12 +50,6 @@ function ranksUnlockedBetween(from, to) {
   }).sort(function (a, b) { return PROGRESSION.unlockLevel[a] - PROGRESSION.unlockLevel[b]; });
 }
 
-rgCharsIn = (function (orig) { // shopRegions.js
-  return function (regionId, rank) {
-    return orig(regionId, rank).filter(isCharacterVisible);
-  };
-})(rgCharsIn);
-
 showcaseList = (function (orig) { // showcase.js
   return function () {
     return orig.apply(this, arguments).filter(isCharacterVisible);
@@ -65,7 +59,7 @@ showcaseList = (function (orig) { // showcase.js
 buyCharacter = (function (orig) { // shop.js: jaga-jaga, kedudukan terkunci tidak bisa dibeli
   return function (characterId) {
     const c = CHARACTER_DATABASE.find(function (x) { return x.id === characterId; });
-    if (c && !isCharacterVisible(c)) return;
+    if (c && !isCharacterVisible(c)) return false;
     return orig(characterId);
   };
 })(buyCharacter);
