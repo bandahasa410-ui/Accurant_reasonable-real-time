@@ -59,8 +59,9 @@ const BACA_SECTIONS = [
     items: function () { return [
       { t: "Bergerak", d: "Geser jempol di setengah layar kiri (joystick)." },
       { t: "Kamera", d: "Geser di setengah layar kanan untuk memutar kamera." },
-      { t: "Serang", d: "Tombol SERANG. Tidak ada auto-aim: tembakan mengikuti arah hadap (bantuan bidik kecil saja)." },
-      { t: "Skill", d: "Ketuk tombol skill = langsung dipakai ke arah hadap. Tahan lalu geser = bidik dulu (muncul penanda di tanah), lepas untuk memakai." },
+      { t: "Serang", d: "Tombol SERANG. Auto aim: tembakan otomatis mengarah ke lawan terdekat (sampai 16 m)." },
+      { t: "Skill", d: "Ketuk tombol skill = langsung dipakai ke lawan terdekat (auto aim). Tahan lalu geser = bidik sendiri (muncul penanda di tanah), lepas untuk memakai." },
+      { t: "Auto Aim", d: "Tombol Auto Aim di kanan atas: nyala = bidikan otomatis, mati = Bidik Manual (tembakan mengikuti arah hadap, bantuan bidik kecil saja). Pilihan diingat." },
       { t: "Lompat", d: "Tombol LOMPAT. Gratis, bisa dipakai sambil lari." },
       { t: "Lari", d: "Tombol LARI (nyala/mati). Lebih cepat dari jalan biasa, memakan 1 MP setiap 2 meter. Kalau MP habis, kembali jalan biasa." },
       { t: "Di komputer", d: "WASD bergerak · Spasi serang · 1-4 atau Q E R F skill · J lompat · Shift tahan untuk lari · Esc keluar." },

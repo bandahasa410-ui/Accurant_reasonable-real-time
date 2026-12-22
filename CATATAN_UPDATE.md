@@ -1,5 +1,14 @@
 # Catatan Update Accurant Stage
 
+## v2.5.0 (22 Des 2026) · Jarak skill lebih jauh, auto aim
+
+| Bagian | Sekarang |
+|---|---|
+| Jarak skill | Semua jarak skill 30 murid dijauhkan (Alex setuju). Jangkauan ke sasaran / titik dikali 1,8 lalu dibulatkan 0,5 m: 2→3,5, 3→5,5, 4→7, 5→9, 6→11, 7→12,5 m. Lebar area (diameter, lebar, area di sekitar murid), dash, dan teleport dikali 1,3: 1→1,3, 2→2,6, 3→3,9, 4→5,2, 5→6,5 m (teleport Quinn 3→3,9 m, teleport Ficarne 6→7,8 m, dash Emanuel 5→6,5 m). Skill seluruh arena dan diri sendiri tetap. Kecepatan jalan dan lari tetap. Teks jarak di kartu skill ikut angka baru; angka asli dari data disimpan di `jarak0`. |
+| Auto aim | Serangan dasar dan skill (ketuk) otomatis mengarah ke lawan terdekat sampai 16 m; skill area langsung jatuh di lawan kalau lawan dalam jangkauan. Tahan lalu geser tombol skill = bidik sendiri seperti biasa. Tombol "Auto Aim" di kanan atas untuk mematikan (jadi "Bidik Manual", bidikan lama dengan bantuan ±10°). Pilihan diingat. |
+| Loading screen | Layar loading lama ("MEMASUKI ARENA", lingkaran rune, bar) tampil lagi setiap masuk arena 3D. Sejak v2.4.0 layar ini tidak muncul (yang terlihat layar abu-abu "Memuat arena…"); sekarang sudah dibetulkan, dan layar abu-abu itu tidak dipakai lagi di dalam game. Layar loading menunggu arena siap sampai 60 detik (dulu 15 detik) supaya HP yang lambat tetap melihat tampilan lama. |
+| Bot | Bot mengikuti jarak baru: menjaga jarak bertarung lebih jauh dan menembak dari maksimal 13 m. |
+
 ## v2.4.0 (20 Des 2026) · Duel bot 1 lawan 1, lompat, lari
 
 | Bagian | Sekarang |

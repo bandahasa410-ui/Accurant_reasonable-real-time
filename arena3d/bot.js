@@ -28,10 +28,10 @@ function reach(sk) {
     case "nova": return sk.d / 2;
     case "zone": return sk.at === "self" ? sk.d / 2 : (sk.r || 5);
     case "global": return 99;
-    case "multi": return 3.6;
+    case "multi": return Math.max(...sk.pts.map(p => p[0])) + (sk.d || 1) / 2 - 0.4;
     case "dash": return (sk.dist || 5) + 2.5;
     case "wall": return (sk.at || 2) + 1.5;
-    case "tele": return sk.mode === "behind" ? (sk.r || 6) : 4;
+    case "tele": return sk.mode === "behind" ? (sk.r || 6) : 5;
     case "reflect": return sk.d ? sk.d / 2 : 4;
     default: return sk.r || 5;
   }
@@ -102,7 +102,7 @@ export function createBot(env) {
 
   const prefer = (() => {   // jarak bertarung yang disukai: rata-rata jangkauan skill serang
     const r = M.skill.filter(s => !SELF_KINDS.includes(s.k) && s.k !== "global").map(reach);
-    return Math.max(2.6, Math.min(6.5, (r.reduce((a, b) => a + b, 0) / Math.max(1, r.length)) - 0.6));
+    return Math.max(3, Math.min(10, (r.reduce((a, b) => a + b, 0) / Math.max(1, r.length)) - 1));
   })();
 
   function aimYawToPlayer() {
@@ -194,7 +194,7 @@ export function createBot(env) {
         const wr = readyOffReach();
         goal = wr > 0 && dist > wr + 0.2 ? Math.max(1.8, wr - 0.7) : prefer;
         const chase = goal < prefer - 0.1 || (wr > 0 && dist > wr + 0.2);
-        if (!atk && !noAct && basicCd <= 0 && dist < 11 && Math.abs(angDiff(toYaw, yaw)) < 0.6 && !(chase && Math.random() < 0.8)) basic();
+        if (!atk && !noAct && basicCd <= 0 && dist < 13 && Math.abs(angDiff(toYaw, yaw)) < 0.6 && !(chase && Math.random() < 0.8)) basic();
       }
       // gerak: dekati / mundur / menyamping
       if (!atk && !rooted) {

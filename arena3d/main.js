@@ -420,20 +420,46 @@ function moveInput() {
 }
 
 /* ---------- serangan dasar: 3 gerakan bergantian ---------- */
-const ASSIST = 10 * Math.PI / 180;     // bantuan bidik kecil: hanya kalau sasaran sudah hampir lurus (±10°)
-function aimYawFor() {
+const ASSIST = 10 * Math.PI / 180;     // mode manual: bantuan bidik kecil, hanya kalau sasaran sudah hampir lurus (±10°)
+const AUTO_R = 16;                     // auto aim: kunci lawan sampai sejauh ini
+const AIM_KEY = "accurant_stage_autoaim";
+let autoAim = (() => { try { return localStorage.getItem(AIM_KEY) !== "0"; } catch (_) { return true; } })();
+function setAutoAim(on) {
+  autoAim = !!on;
+  try { localStorage.setItem(AIM_KEY, autoAim ? "1" : "0"); } catch (_) { }
+  const b = document.getElementById("btnAim"); if (b) { b.textContent = autoAim ? "Auto Aim" : "Bidik Manual"; b.classList.toggle("on", autoAim); }
+}
+// range: jangkauan skill (sasaran di dalam jangkauan didahulukan); kosong = serangan dasar
+function aimYawFor(range) {
   const { dir, mag } = moveInput();
   let yaw = mag > 0 ? Math.atan2(dir.x, dir.z) : heroYaw;   // arah joystick, kalau diam: arah hadap
+  const hp = hero.group.position;
+  if (autoAim) {
+    // auto aim: lawan terdekat (yang searah joystick sedikit didahulukan)
+    let best = null, bestS = Infinity;
+    for (const d of dummies) {
+      if (d.ko) continue;
+      const dx = d.g.position.x - hp.x, dz = d.g.position.z - hp.z, dist = Math.hypot(dx, dz);
+      if (dist > AUTO_R) continue;
+      const a = Math.abs(angDiff(Math.atan2(dx, dz), yaw));
+      const sc = dist * (1 + a / Math.PI) + (range && dist > range + 0.5 ? 40 : 0);
+      if (sc < bestS) { bestS = sc; best = Math.atan2(dx, dz); }
+    }
+    if (best !== null) return best;
+    return yaw;
+  }
   let best = null, bestA = ASSIST;
   for (const d of dummies) {
     if (d.ko) continue;
-    const dx = d.g.position.x - hero.group.position.x, dz = d.g.position.z - hero.group.position.z;
+    const dx = d.g.position.x - hp.x, dz = d.g.position.z - hp.z;
     if (Math.hypot(dx, dz) > 20) continue;
     const a = Math.abs(angDiff(Math.atan2(dx, dz), yaw));
     if (a < bestA) { bestA = a; best = Math.atan2(dx, dz); }
   }
   return best !== null ? best : yaw;
 }
+document.getElementById("btnAim").addEventListener("click", () => setAutoAim(!autoAim));
+setAutoAim(autoAim);
 function tryAttack() {
   if (exiting) return;
   if (SK && SK.actBlocked()) return false;
@@ -703,7 +729,7 @@ SK = createSkills({
   getYaw: () => heroYaw,
   setYaw: (y) => { heroYaw = y; hero.group.rotation.y = y; },
   camYaw: () => camYaw,
-  aimYaw: () => aimYawFor(),
+  aimYaw: (range) => aimYawFor(range), autoAim: () => autoAim,
   busy: () => !!(exiting || askFrom || (duel && !duel.running)),
   casting: () => !!(atk && atk.skill && !atk.released),
   playCast: startCast,
@@ -844,7 +870,7 @@ window.__rtDispose = () => {
 window.__test = {
   input, tryAttack, hero, dummies, loadLevel, world, scene, camera, renderer,
   get sk() { return SK; }, cast: (i, aim) => SK.cast(i, aim),
-  get bot() { return bot; }, get duel() { return duel; }, get playerUnit() { return playerUnit; }, tryJump: () => tryJump(), setSprint: (on) => setSprint(on),
+  get bot() { return bot; }, get duel() { return duel; }, get playerUnit() { return playerUnit; }, tryJump: () => tryJump(), setSprint: (on) => setSprint(on), setAutoAim: (on) => setAutoAim(on), aimYawFor: (r) => aimYawFor(r),
   get level() { return level; },
   setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; camCur = d; },
   setHero: (x, z, yaw) => { hero.group.position.set(x, 0, z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5, z); },

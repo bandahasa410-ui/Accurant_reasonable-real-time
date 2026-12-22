@@ -29,6 +29,7 @@
   #combo i { width: 9px; height: 9px; border-radius: 50%; background: rgba(200,215,255,.28); border: 1px solid rgba(200,215,255,.5); transition: background .1s, transform .1s; }
   #combo i.on { background: #9cc0ff; transform: scale(1.35); box-shadow: 0 0 8px #7fa8ff; }
   #loading { position: fixed; inset: 0; z-index: 9; display: none; place-items: center; background: #22252d; font-size: 15px; letter-spacing: .05em; }
+  body.embed #loading { display: none; }   /* di dalam game: layar loading lama (MEMASUKI ARENA) yang tampil */
   #loading.show { display: grid; }
   #arenaMenu { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; gap: 12px; background: rgba(12,14,22,.62); padding: 16px; }
   #arenaMenu.open { display: flex; }
@@ -146,7 +147,7 @@
 <div id="loading" class="show">Memuat arena…</div>
 <div class="hud" id="title"><b><span id="arenaName">ARENA</span> · REAL-TIME</b><span>Kiri: geser untuk jalan · LARI makan 1 MP / 2 m · Kanan: putar kamera · SERANG bisa ditahan · Skill: ketuk / geser untuk membidik · PC: WASD, Spasi, 1-4, J lompat, Shift lari</span></div>
 <button id="btnExit" type="button">← Keluar</button>
-<div id="tools"><button id="btnArena" type="button">Arena ▾</button><button id="btnRig" type="button">Rig</button><button id="btnSlow" type="button">Lambat</button><button id="btnCam" type="button">Kamera</button></div>
+<div id="tools"><button id="btnArena" type="button">Arena ▾</button><button id="btnRig" type="button">Rig</button><button id="btnSlow" type="button">Lambat</button><button id="btnAim" type="button">Auto Aim</button><button id="btnCam" type="button">Kamera</button></div>
 <div id="arenaMenu"><button type="button" data-k="latih">Arena Pelatihan<small>halaman batu, lingkaran sihir</small></button><button type="button" data-k="tutor">Arena Tutorial<small>api unggun, boneka berzirah</small></button><button type="button" data-k="benteng">Benteng Arena<small>arena bundar bertribun</small></button></div>
 <div class="hud" id="joyHint">geser<br>di sini</div>
 <div id="joy"><div id="knob"></div></div>

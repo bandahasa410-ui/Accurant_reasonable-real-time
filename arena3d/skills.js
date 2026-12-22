@@ -538,7 +538,9 @@ export function createSkills(ctx) {
   }
   function aimPoint(r, yaw, distOverride) {
     if (distOverride == null) {
-      let best = null, bestA = 25 * DEG;
+      // auto aim: titik langsung di lawan yang ada dalam jangkauan; manual: hanya kalau lawan hampir lurus (±25°)
+      const auto = !!(ctx.autoAim && ctx.autoAim());
+      let best = null, bestA = auto ? Math.PI + 0.1 : 25 * DEG;
       for (const d of alive()) { const ds = dist2(dp(d), hpos()); if (ds > r + 0.4) continue; const a = Math.abs(angDiff(yawTo(dp(d)), yaw)); if (a < bestA) { bestA = a; best = d; } }
       if (best) return dp(best).clone().setY(0);
     }
@@ -1259,7 +1261,7 @@ export function createSkills(ctx) {
     let cost = sk.mp;
     if (sk.k === "blackhole") cost = Math.min(sk.mpMax, Math.max(sk.mpMin, Math.floor(H.mp)));
     if (H.mp < cost) { shakeBtn(b); showCast("MP kurang (" + cost + ")", true); return false; }
-    let yaw = aim ? aim.yaw : ctx.aimYaw(), tgt = null, pt = null;
+    let yaw = aim ? aim.yaw : ctx.aimYaw(sk.r || sk.dist || (sk.d ? sk.d / 2 : 0) || 0), tgt = null, pt = null;
     if (needsTarget(sk)) {
       tgt = pickTarget(sk.r, yaw);
       if (!tgt) { shakeBtn(b); showCast("Tidak ada sasaran dalam " + sk.r + " m", true); return false; }

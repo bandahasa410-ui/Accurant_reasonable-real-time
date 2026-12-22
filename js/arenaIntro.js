@@ -16,7 +16,6 @@
    ============================================ */
 
 (function setupArenaIntro() {
-  if (typeof startBattle !== "function") return;
 
   const LOAD_MS = 3000;     // lama bar pemuatan sampai penuh
   const FADE_OUT_MS = 1100; // layar loading memudar pelan setelah arena dibuka

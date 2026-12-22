@@ -72,7 +72,7 @@ const AccurantRealtime = (function () {
       waitReady: function (done) {
         if (ready || !overlay) { done(); return; }
         onReady = done;
-        setTimeout(function () { if (onReady === done) { onReady = null; done(); } }, 15000); // jaga-jaga: jangan menunggu selamanya
+        setTimeout(function () { if (onReady === done) { onReady = null; done(); } }, 60000); // jaga-jaga: HP lambat boleh lama, tapi jangan menunggu selamanya
       }
     });
   }
