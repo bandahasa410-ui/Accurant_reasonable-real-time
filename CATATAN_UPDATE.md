@@ -9,10 +9,10 @@
 | Kamera | Kamera ikut berputar ke belakang murid saat berjalan, dan menghadap ke sasaran saat menyerang. Tidak berputar selama pemain menggeser kamera atau sedang membidik. |
 | Serangan dasar | 3 stack (kombo) dihapus: satu tembakan 11-16 damage, jangkauan 5 meter. Ketuk = lawan terdekat, tahan = menembak terus, tahan lalu geser = pilih arah. Berlaku juga untuk bot. |
 | Batal | Saat membidik muncul tombol merah BATAL. Geser jari ke sana lalu lepas = skill / serangan tidak jadi, MP dan cooldown utuh. Kode bidik semua tombol: `arena3d/bidik.js`. |
-| Tombol kanan atas | Tombol "Auto Aim" dan "Kamera" dihapus. Ketukan tetap mengunci lawan terdekat. Logo tas (`arena3d/ikon_tas.svg`) siap untuk tombol Tas mode petualangan (`#btnTas`). |
+| Tombol kanan atas | Tombol "Auto Aim" dan "Kamera" dihapus. Ketukan tetap mengunci lawan terdekat. Logo tas dari Alex (`arena3d/ikon_tas.webp`) siap untuk tombol Tas mode petualangan (`#btnTas`). |
 | Murid dibeli | Harga 700-800 koin menurut HP + MP (`js/stageMurid.js`), dibeli di Daftar dengan dua ketukan. Murid yang belum dimiliki terkunci di Bertempur dan Berlatih; lawan bot boleh murid mana saja. Pemain lama (save sebelum versi ini) tetap memiliki semua murid. |
 | Daftar | Tampilan biru diganti batu gelap + emas, cahaya mengikuti warna sihir murid. Potret murid dari model 3D: `assets/murid/<id>.webp` (bisa diganti gambar sendiri). |
-| Pemain baru | Layar "Selamat datang di Accurant...", petunjuk, lalu pilih 1 dari 3 kartu: Rey, Eric, Steven (`js/pembuka.js`). Muncul lagi setelah Reset Data. |
+| Pemain baru | Layar "Selamat datang di Accurant...", petunjuk, lalu pilih 1 dari 3 kartu: Rey, Eric, Steven (`js/pembuka.js`). Latar dari Alex: ruang batu berkabut (`assets/dunia/ruang-batu.jpg`) saat sapaan, gudang senjata (`pilih-tim.jpg`) saat memilih kartu. Muncul lagi setelah Reset Data. |
 | Kamar | Murid 3D di atas batu melayang di sisi kanan (geser = putar, ketuk = gerakan sihir, panah = ganti murid). Bonus harian jadi tombol kado kecil di kiri atas. |
 | Kode admin | "masukkan kode..." di Daftar: membuka semua murid dan +2000 koin. Di sumber hanya ada sidik jari SHA-256 dari kodenya (`js/kode.js`). |
 

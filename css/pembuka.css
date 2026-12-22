@@ -5,11 +5,14 @@
    ============================================ */
 .pb { position: fixed; inset: 0; z-index: 190; overflow: hidden; background: #0a0b10; color: #ece6d6; font-family: 'Georgia', 'Times New Roman', serif; transition: opacity 0.7s ease; }
 .pb.out { opacity: 0; pointer-events: none; }
-.pb-bg { position: absolute; inset: -3%; background: #14161d center / cover no-repeat; filter: brightness(0.55) saturate(0.7); opacity: 0; transform: scale(1.12); transition: opacity 1.6s ease, transform 9s cubic-bezier(.15, .6, .3, 1); }
+.pb-bg { position: absolute; inset: -3%; background: #14161d center / cover no-repeat; filter: brightness(0.9); opacity: 0; transform: scale(1.12); transition: opacity 1.6s ease, transform 9s cubic-bezier(.15, .6, .3, 1); }
 .pb.on .pb-bg { opacity: 1; transform: scale(1); }
+.pb .pb-bg.pilih { opacity: 0; transform: scale(1.12); filter: brightness(0.7); }
+.pb.pilih .pb-bg.pilih { opacity: 1; transform: scale(1); }
+.pb.pilih .pb-fog { opacity: 0.25; }
 .pb::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 30%, rgba(5, 6, 10, 0.82) 100%); pointer-events: none; }
 /* kabut: dua lapis gumpalan lembut yang bergeser berlawanan arah */
-.pb-fog { position: absolute; left: -50%; width: 200%; bottom: -12%; height: 72%; opacity: 0.6; pointer-events: none;
+.pb-fog { position: absolute; left: -50%; width: 200%; bottom: -12%; height: 72%; opacity: 0.6; pointer-events: none; transition: opacity 1.6s ease;
   background:
     radial-gradient(ellipse 22% 42% at 18% 70%, rgba(176, 190, 212, 0.42), transparent 70%),
     radial-gradient(ellipse 28% 36% at 44% 82%, rgba(160, 174, 200, 0.4), transparent 70%),
