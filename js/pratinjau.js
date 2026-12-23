@@ -34,7 +34,7 @@ function pratinjauBtn() {
   b.appendChild(foto);
   const t = v20El("span", "pj-buka-t");
   t.appendChild(v20El("b", "", "Ruang Preview"));
-  t.appendChild(v20El("span", "", "Lihat " + m.nama + " dalam 3D"));
+  t.appendChild(v20El("span", "", "Lihat " + m.nama + " dari dekat"));
   b.appendChild(t);
   return b;
 }

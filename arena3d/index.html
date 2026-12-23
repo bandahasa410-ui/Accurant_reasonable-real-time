@@ -123,8 +123,8 @@
   #btnRun small { display: block; font-size: 7.5px; font-weight: 600; letter-spacing: 0; opacity: .8; margin-top: 1px; color: #a9c8ff; }
   /* Setelan "Ukuran tombol" (js/setelan.js): semua tombol membesar / mengecil dari pojok layar, jadi susunannya tetap */
   body.btn-kecil { --u: .85; } body.btn-besar { --u: 1.15; }
-  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun) { scale: var(--u); }
-  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun):is(.down, :active) { transform: none; filter: brightness(.82); }
+  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun, #pObat) { scale: var(--u); }
+  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun, #pObat):is(.down, :active) { transform: none; filter: brightness(.82); }
   body:is(.btn-kecil, .btn-besar) #aimCancel { width: calc(66px * var(--u)); height: calc(66px * var(--u)); bottom: calc(232px * var(--u)); right: calc((max(22px, env(safe-area-inset-right)) + 12px) * var(--u)); }
   body:is(.btn-kecil, .btn-besar) #shoot { transform-origin: calc(100% + max(22px, env(safe-area-inset-right))) calc(100% + 22px); }
   body:is(.btn-kecil, .btn-besar) .sk1 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 133px) calc(100% + 18px); }
@@ -133,6 +133,7 @@
   body:is(.btn-kecil, .btn-besar) .sk4 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 14px) calc(100% + 154px); }
   body:is(.btn-kecil, .btn-besar) #btnJump { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 204px) calc(100% + 22px); }
   body:is(.btn-kecil, .btn-besar) #btnRun { transform-origin: calc(-6px - max(22px, env(safe-area-inset-left))) calc(100% + 128px); }
+  body:is(.btn-kecil, .btn-besar) #pObat { transform-origin: calc(-70px - max(22px, env(safe-area-inset-left))) calc(100% + 128px); }   /* Perban (petualangan) */
   body.embed.fps-on #fps { display: block; opacity: .85; }
   #btnRun.on { border-color: #8fc0ff; background: radial-gradient(circle at 50% 38%, #6fa4ff, #2050c0 72%); box-shadow: 0 0 14px rgba(90,150,255,.8); }
   /* duel: hitung mundur & hasil */

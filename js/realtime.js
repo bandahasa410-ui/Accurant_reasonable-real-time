@@ -23,7 +23,7 @@
 const RT_MURID_KEY = "accurant_stage_murid";
 const RT_FOE_KEY = "accurant_stage_lawan"; // lawan Roster terakhir
 const RT_MURID_DEFAULT = "eric"; // Eric: murid pertama & lambang Accurant
-const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial" };
+const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial", petualang: "Lapangan Petualangan" };
 
 /* ---------- Layar arena 3D (iframe) ---------- */
 // Gambar loading per arena (prompt di catatan). Kalau belum ada, layar loading lama tampil seperti biasa.
@@ -110,8 +110,13 @@ const AccurantRealtime = (function () {
       // Duel selesai (menang/kalah): dicatat untuk "Kabar Terakhir" di Kamar (v20.js)
       const f = rtMurid(e.data.foe);
       if (typeof v20PushHistory === "function") v20PushHistory(!!e.data.won, "Duel " + arenaModeLabel(), f ? f.nama : ""); // arena.js
+    } else if (e.data.type === "accurant3d-koin") {
+      // Koin dari mode petualangan (hadiah misi, monster, peti) masuk ke akun
+      const koin = Math.floor(Number(e.data.koin));
+      if (koin > 0 && koin <= 100000) { addAccountRewards(koin, 0); updateAccountBar(); } // account.js
     } else if (e.data.type === "accurant3d-exit") {
       close();
+      if (document.body.dataset.screen === "petualang-screen") goToPetualang(); // petualang.js: tampilkan progres terbaru
       if (e.data.to === "pelatihan" && typeof goToPelatihan === "function") goToPelatihan(); // lewat pintu: tiba di Ruang Pelatihan (v20.js)
     }
   });
@@ -337,19 +342,19 @@ function updateStartButton() {
   if (arenaMode === "roster" && rtSel.step === "player") {
     button.disabled = false;
     button.textContent = "Pilih Lawan ›";
-    hint.textContent = "Benteng Arena 3D · " + me.nama + " · duel 1 lawan 1";
+    hint.textContent = "Benteng Arena · " + me.nama + " · duel 1 lawan 1";
     return;
   }
   if (arenaMode === "roster") {
     const f = rtSel.foe ? rtMurid(rtSel.foe) : null;
     button.disabled = !f;
     button.textContent = f ? "Mulai Duel ⚔" : "Pilih 1 lawan";
-    hint.textContent = "Benteng Arena 3D · " + me.nama + " vs " + (f ? f.nama : "?");
+    hint.textContent = "Benteng Arena · " + me.nama + " vs " + (f ? f.nama : "?");
     return;
   }
   button.disabled = false;
   button.textContent = "Mulai Duel ⚔";
-  hint.textContent = "Benteng Arena 3D · " + me.nama + " vs ? (acak)";
+  hint.textContent = "Benteng Arena · " + me.nama + " vs ? (acak)";
 }
 
 function rtStartBattle() {
@@ -383,7 +388,7 @@ function renderBerlatih() { // dipanggil goToBerlatih (v20.js)
   const top = v20El("div", "v20-topbar");
   top.appendChild(v20Back("Ruang Pelatihan", berlatihBack));
   const steps = v20El("div", "bt-steps");
-  steps.appendChild(v20El("span", "bt-step now", "Real-time 3D"));
+  steps.appendChild(v20El("span", "bt-step now", "Real-time"));
   top.appendChild(steps);
   s.appendChild(top);
 
@@ -415,7 +420,7 @@ function renderBerlatih() { // dipanggil goToBerlatih (v20.js)
 
   const pick = rtMurid();
   const foot = v20El("div", "bt-foot");
-  foot.appendChild(v20El("span", "bt-foot-note", pick.nama + " · " + rtStatsText(pick) + " · Arena Pelatihan 3D"));
+  foot.appendChild(v20El("span", "bt-foot-note", pick.nama + " · " + rtStatsText(pick) + " · Arena Pelatihan"));
   const go = v20El("button", "bt-next", "Mulai Latihan ⚔");
   go.type = "button";
   go.addEventListener("click", function () { AccurantRealtime.open("latih"); });

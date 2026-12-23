@@ -18,7 +18,7 @@ function toLocal(site, x, z) {
   return [dx * Math.cos(a) + dz * Math.sin(a), -dx * Math.sin(a) + dz * Math.cos(a)];
 }
 
-function makeSky() {
+export function makeSky() {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
