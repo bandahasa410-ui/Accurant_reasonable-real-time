@@ -1,5 +1,11 @@
 # Catatan Update Accurant Stage
 
+## v2.7.2 (23 Des 2026) · Pemain baru wajib membeli murid
+
+| Bagian | Sekarang |
+|---|---|
+| Pemain dari Accurant Arena | Orang yang pernah main Accurant Arena lalu baru pertama membuka Stage dihitung pemain baru: memilih 1 dari 3 murid, sisanya dibeli. Dulu semua murid langsung terbuka. Nama, level, koin, dan barang dari Arena tetap disalin (`js/stageData.js`). |
+
 ## v2.7.1 (23 Des 2026) · Ruang Preview 3D, halaman Setelan
 
 | Bagian | Sekarang |
