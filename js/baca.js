@@ -42,7 +42,7 @@ function bacaArtifactItems() {
 const BACA_SECTIONS = [
   {
     id: "dasar", icon: "🧍", title: "Dasar Murid",
-    intro: "Semua pertarungan berjalan real-time di arena 3D. Tidak ada giliran: semua bergerak dan menyerang bersamaan.",
+    intro: "Semua pertarungan berjalan real-time di arena. Tidak ada giliran: semua bergerak dan menyerang bersamaan.",
     items: function () { return [
       { t: "HP", d: "Nyawa murid. Kalau habis, murid kalah." },
       { t: "Mana (MP)", d: "Bahan bakar skill dan lari. Tampil sebagai bar biru di bawah bar HP." },

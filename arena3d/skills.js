@@ -403,7 +403,7 @@ export function createSkills(ctx) {
   const dummies = ctx.dummies;
   const alive = () => dummies.filter(d => !d.ko);
   const dp = (d) => d.g.position;
-  const headY = (d) => d.type === "armor" ? 2.2 : 2.0;
+  const headY = (d) => d.headY || (d.type === "armor" ? 2.2 : 2.0);
   const headPos = (d) => tmp.copy(dp(d)).setY(headY(d)).clone();
   function initDummy(d) {
     if (!d.ext) { d.maxHp = DUMMY_HP; d.hp = DUMMY_HP; d.maxMp = DUMMY_MP; d.mp = DUMMY_MP; }   // murid (pemain/bot): HP & MP milik pemiliknya
@@ -1268,8 +1268,9 @@ export function createSkills(ctx) {
   }
 
   /* ================= diserang lawan: shield, blok, pantulan, bayangan ================= */
+  let attacker = null;                 // mode petualangan: monster yang sedang mengenai kita (lawan bisa banyak)
   function defend(v, o = {}) {
-    const foe = ctx.foe ? ctx.foe() : null;
+    const foe = attacker || (ctx.foe ? ctx.foe() : null);
     const back = (amt, color) => { if (foe && !foe.ko && amt > 0) hit(foe, amt, { reflected: true, color, from: hpos().clone(), dir: tmp.copy(dp(foe)).sub(hpos()) }); };
     if (!o.reflected && H.mirror) {
       const m = H.mirror, take = Math.min(v, m.amt); m.amt -= take; v -= take;
@@ -1290,6 +1291,24 @@ export function createSkills(ctx) {
       if (H.shield > 0) { const a = Math.min(H.shield, v); H.shield -= a; v -= a; heroStatus("Shield -" + a, "#9fd8ff"); }
     }
     return v;
+  }
+
+  /** Mode petualangan: serangan monster ke murid. Mengembalikan damage yang benar-benar masuk. */
+  function hitMe(from, dmg, st) {
+    const me = selfUnit(); if (!me || me.ko) return 0;
+    attacker = from; const v = defend(Math.round(dmg)); attacker = null;
+    if (v <= 0) return 0;
+    H.hp = Math.max(0, H.hp - v);
+    ftext(tmp.copy(hpos()).setY(2.05), "-" + v, { color: "#ff7b6b", h: 0.5, anchor: H });
+    if (st) applySt(me, st, dp(from));
+    return v;
+  }
+  /** Mode petualangan: efek status di badan murid habis pelan (saat duel ini dihitung oleh sisi bot). */
+  function tickSelf(dt) {
+    const me = selfUnit(); if (!me || !me.st) return;
+    for (const k in me.st) if (typeof me.st[k] === "number") me.st[k] = Math.max(0, me.st[k] - dt);
+    if (me.stp.stunPts) me.stp.stunPts = Math.max(0, me.stp.stunPts - 6 * dt);
+    for (const k in me.vis) { const v = me.vis[k]; v.t -= dt; if (v.o.userData.up) v.o.userData.up(time, dt); if (v.t <= 0) { me.g.remove(v.o); disposeTree(v.o); delete me.vis[k]; } }
   }
 
   /* ================= loop ================= */
@@ -1425,7 +1444,7 @@ export function createSkills(ctx) {
   function hitUnit(d, dmg, o) { return hit(d, dmg, o || {}); }
 
   return {
-    murid: M, H, update, cast, onLevel, reset, hitBasic, hitUnit, camShake, defend, initUnit: initDummy, ccName,
+    murid: M, H, update, cast, onLevel, reset, hitBasic, hitUnit, camShake, shake, defend, hitMe, tickSelf, heal: (v) => heroHeal(v), clearSelf: () => { const me = selfUnit(); if (me && me.vis) clearVis(me); }, initUnit: initDummy, ccName,
     setAim,                                                      // penanda bidik di tanah (dipakai juga oleh SERANG)
     absorb: (pos, v) => { if (BH && dist2(pos, BH.pos) < 0.7) { absorbBH(v); return true; } return false; },
     speedMul: () => (1 + (H.inSnow ? 0.2 : 0)) * (1 - (H.slowSelf.t > 0 ? H.slowSelf.pct / 100 : 0)) * (selfSt().slow > 0 ? 1 - (selfStp().slow || 0) / 100 : 1),

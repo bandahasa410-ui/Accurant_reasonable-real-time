@@ -1,5 +1,15 @@
 # Catatan Update Accurant Stage
 
+## v2.8.0 (23 Des 2026) · Mode petualangan masuk ke versi utama
+
+| Bagian | Sekarang |
+|---|---|
+| Berpetualang | Mode petualangan (v2.6.0, dulu di branch `mode-petualangan`) digabung dengan kontrol baru: serangan dasar 5 meter tanpa kombo, bidik dengan menggeser, tombol BATAL, dan kamera ikut murid juga berlaku melawan monster. |
+| Pilih murid | Hanya murid yang dimiliki yang bisa dibawa berpetualang; yang lain terkunci dengan harganya. |
+| Tas | Tombol Tas memakai logo tas. |
+| Setelan | Setelan arena 3D (gambar, kamera, ukuran tombol, FPS) juga berlaku di petualangan. |
+| Tulisan | Kata "3D" dihapus dari semua tulisan yang dilihat pemain (Setelan, Ruang Preview, Bertempur, Berlatih, Buku). |
+
 ## v2.7.2 (23 Des 2026) · Pemain baru wajib membeli murid
 
 | Bagian | Sekarang |
@@ -17,8 +27,6 @@
 
 ## v2.7.0 (22 Des 2026) · Kontrol baru, murid dibeli, layar pembukaan
 
-(v2.6.0 = mode petualangan, ada di branch `mode-petualangan`.)
-
 | Bagian | Sekarang |
 |---|---|
 | Kamera | Kamera ikut berputar ke belakang murid saat berjalan, dan menghadap ke sasaran saat menyerang. Tidak berputar selama pemain menggeser kamera atau sedang membidik. |
@@ -30,6 +38,18 @@
 | Pemain baru | Layar "Selamat datang di Accurant...", petunjuk, lalu pilih 1 dari 3 kartu: Rey, Eric, Steven (`js/pembuka.js`). Muncul lagi setelah Reset Data. |
 | Kamar | Murid 3D di atas batu melayang di sisi kanan (geser = putar, ketuk = gerakan sihir, panah = ganti murid). Bonus harian jadi tombol kado kecil di kiri atas. |
 | Kode admin | "masukkan kode..." di Daftar: membuka semua murid dan +2000 koin. Di sumber hanya ada sidik jari SHA-256 dari kodenya (`js/kode.js`). |
+
+## v2.6.0 (22 Des 2026) · Mode petualangan (masuk versi utama di v2.8.0)
+
+| Bagian | Sekarang |
+|---|---|
+| Berpetualang | Pergi > Berpetualang sekarang membuka mode petualangan 3D di lapangan uji polos. Pilih satu dari 30 murid, keempat skill-nya langsung berlaku ke monster. |
+| Misi | "Ujian Masuk Guild": bicara dengan Penjaga Guild, kalahkan 3 Goblin dan 2 Kurcaci, kalahkan Monster Pohon, buka peti, lalu lapor. Penunjuk arah dan jarak ke tujuan ada di kanan atas. |
+| Monster | Goblin (gada, jarak dekat), Kurcaci (menjaga jarak, melempar batu), Monster Pohon (mini-boss: hantaman dan duri akar). Tanda merah di tanah muncul sebelum serangan kena. |
+| Tas & level | Item masuk tas, Perban dan Ramuan Inti Mana bisa dipakai. Level petualang naik dari EXP: HP dan MP +4%, damage +3% tiap level, hanya berlaku di petualangan. Koin masuk ke akun. |
+| Simpanan | Progres tersimpan otomatis di HP (`accurant_stage_petualang`), ikut kode cadangan, dan ikut terhapus oleh Reset Data. Tumbang = bangun di titik aman, tidak ada yang hilang. |
+| Slot dunia | Isi dunia ada di `arena3d/petualang/data/`. Cara menambah wilayah, NPC, musuh, peti, pintu, dan misi: `arena3d/petualang/PANDUAN_DUNIA.md`. |
+| Belum | Pemandangan open world, medan naik turun (tanah masih rata), toko petualang, dan musik petualangan. |
 
 ## v2.5.0 (22 Des 2026) · Jarak skill lebih jauh, auto aim
 

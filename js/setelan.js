@@ -98,7 +98,7 @@ function renderSetelan() {
     })));
   }
   umum.appendChild(stBaris("Data permainan", "Kode cadangan, muat, atau reset.", v22Btn("settings-toggle", "Buka", goToDataScreen))); // main.js
-  umum.appendChild(stBaris("Setelan awal", "Arena 3D kembali seperti semula.", v22Btn("settings-toggle", "Kembalikan", function () {
+  umum.appendChild(stBaris("Setelan awal", "Setelan arena kembali seperti semula.", v22Btn("settings-toggle", "Kembalikan", function () {
     Object.keys(SETELAN_AWAL).forEach(function (k) { setelanSet(k, SETELAN_AWAL[k]); });
     renderSetelan();
     v20Toast("Setelan arena kembali ke awal.");
