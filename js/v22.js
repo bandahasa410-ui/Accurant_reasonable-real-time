@@ -84,13 +84,14 @@ function v22ClaimCheckin() {
   v22AddCoins(V22_CHECKIN[i]);
   v20Toast("Absen hari ke-" + (i + 1) + ": +" + V22_CHECKIN[i] + " koin!");
   const s = document.getElementById("kamar-screen");
-  if (s && !s.classList.contains("hidden")) renderKamar(s);
+  if (s && !s.classList.contains("hidden")) { renderKamar(s); v22ToggleScroll(true); }
 }
 
 function renderKamar(screen) {
   // Tombol Daftar (dari index.html) dipindah ke atas gambar sebelum isi lama dibuang.
   const daftar = document.getElementById("home-daftar-btn");
   screen.innerHTML = "";
+  v22ScrollOpen = false;
 
   const scene = v20Scene(V20_KAMAR.src, V20_KAMAR.ratio, "km-scene");
   if (daftar) {
@@ -124,13 +125,14 @@ function renderKamar(screen) {
   chips.appendChild(coin);
   top.appendChild(chips);
 
+  top.insertBefore(v22BonusChip(), chips); // bonus harian: kecil, di kiri atas
   screen.appendChild(v22KamarBanner());
-  screen.appendChild(v22KamarScroll());
+  screen.appendChild(pratinjauBtn());      // pratinjau.js: tombol ke Ruang Preview 3D (kanan bawah)
   screen.appendChild(v22KamarFeed());
 
   if (!v22KamarHint) {
     v22KamarHint = true;
-    v20Toast(v22CheckinNext() >= 0 ? "Jangan lupa Absen Harian di gulungan kanan!" : "Ketuk buku untuk Daftar Karakter, ketuk pena untuk menulis Catatan.");
+    v20Toast(v22CheckinNext() >= 0 ? "Bonus harian siap diambil: ketuk kado di kiri atas!" : "Ketuk buku untuk Daftar Karakter, ketuk pena untuk menulis Catatan.");
   }
 }
 
@@ -174,25 +176,32 @@ function v22KamarBanner() {
   return b;
 }
 
-/** Gulungan perkamen di kanan: catatan tarung, motto, absen harian. */
+/** Tombol kecil bonus harian: membuka gulungan (absen, catatan tarung, motto) di bawahnya. */
+let v22ScrollOpen = false;
+function v22BonusChip() {
+  const next = v22CheckinNext();
+  const b = v22Btn("kr-bonus" + (next >= 0 ? " ready" : ""), null, function () { v22ToggleScroll(!v22ScrollOpen); });
+  b.setAttribute("aria-label", next >= 0 ? "Bonus harian, siap diambil" : "Bonus harian, sudah diambil");
+  b.appendChild(v20El("span", "kr-bonus-ic", "🎁"));
+  b.appendChild(v20El("span", "kr-bonus-t", next >= 0 ? "+" + V22_CHECKIN[next] : "✓"));
+  return b;
+}
+function v22ToggleScroll(on) {
+  const s = document.getElementById("kamar-screen");
+  v22ScrollOpen = on;
+  s.querySelectorAll(".kr-scroll-wrap").forEach(function (n) { n.remove(); });
+  if (!on) return;
+  const wrap = v20El("div", "kr-scroll-wrap");
+  wrap.addEventListener("click", function (e) { if (e.target === wrap) v22ToggleScroll(false); });
+  wrap.appendChild(v22KamarScroll());
+  s.appendChild(wrap);
+}
+
+/** Gulungan perkamen: absen harian, catatan tarung, motto. */
 function v22KamarScroll() {
   const sc = v20El("aside", "kr-scroll");
   sc.appendChild(v20El("span", "kr-roll"));
   const paper = v20El("div", "kr-paper");
-
-  paper.appendChild(v20El("div", "kr-h", "Catatan Tarung"));
-  const st = v20State.stats, total = st.wins + st.losses;
-  const grid = v20El("div", "kr-stats");
-  [["Menang", st.wins], ["Kalah", st.losses], ["Rasio", total ? Math.round(st.wins / total * 100) + "%" : "-"], ["Murid", (window.ACCURANT_MURID || []).length]].forEach(function (p) {
-    const c = v20El("div", "kr-stat");
-    c.appendChild(v20El("b", "", String(p[1])));
-    c.appendChild(v20El("span", "", p[0]));
-    grid.appendChild(c);
-  });
-  paper.appendChild(grid);
-
-  paper.appendChild(v20El("div", "kr-h", "Motto"));
-  paper.appendChild(v20El("p", "kr-motto" + (v20State.motto ? "" : " empty"), v20State.motto ? "“" + v20State.motto + "”" : "Belum ada motto. Tulis di Edit Profil."));
 
   paper.appendChild(v20El("div", "kr-h", "Absen Harian"));
   const next = v22CheckinNext(), c = v20State.checkin;
@@ -212,6 +221,21 @@ function v22KamarScroll() {
     paper.appendChild(v20El("p", "kr-claimed", c.streak >= V22_CHECKIN.length ? "Satu putaran selesai! Besok mulai lagi dari Hari 1." : "Sudah absen hari ini. Kembali besok untuk Hari " + (c.streak + 1) + "."));
   }
   paper.appendChild(v20El("p", "kr-note", "Absen putus sehari = mulai lagi dari Hari 1."));
+
+  paper.appendChild(v20El("div", "kr-h", "Catatan Tarung"));
+  const st = v20State.stats, total = st.wins + st.losses;
+  const grid = v20El("div", "kr-stats");
+  [["Menang", st.wins], ["Kalah", st.losses], ["Rasio", total ? Math.round(st.wins / total * 100) + "%" : "-"], ["Murid", ownedCharacterIds.length + "/" + (window.ACCURANT_MURID || []).length]].forEach(function (p) {
+    const c = v20El("div", "kr-stat");
+    c.appendChild(v20El("b", "", String(p[1])));
+    c.appendChild(v20El("span", "", p[0]));
+    grid.appendChild(c);
+  });
+  paper.appendChild(grid);
+
+  paper.appendChild(v20El("div", "kr-h", "Motto"));
+  paper.appendChild(v20El("p", "kr-motto" + (v20State.motto ? "" : " empty"), v20State.motto ? "“" + v20State.motto + "”" : "Belum ada motto. Tulis di Edit Profil."));
+
   sc.appendChild(paper);
   sc.appendChild(v20El("span", "kr-roll bottom"));
   return sc;

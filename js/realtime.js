@@ -13,7 +13,8 @@
    - lewat pintu di arena -> tiba di Ruang Pelatihan
    - tombol "← Keluar", Esc, tombol back HP -> kembali ke layar sebelumnya
 
-   30 murid Akademi bisa dipakai (data arena3d/murid.js: HP, MP, regen, 4 skill).
+   30 murid Akademi (data arena3d/murid.js: HP, MP, regen, 4 skill). Yang bisa dipakai
+   hanya murid yang dimiliki (unlocks.js); lawan bot boleh murid mana saja.
    Murid yang dipilih dikirim ke arena 3D lewat ?murid=, lawan duel lewat ?lawan=.
    Untuk sementara semua murid memakai model 3D yang sama, warna sihir & efek
    skill yang beda. Dimuat paling akhir (setelah backButton.js).
@@ -44,7 +45,7 @@ const AccurantRealtime = (function () {
     frame.title = RT_ARENA_NAME[arena] || "Arena real-time";
     frame.setAttribute("allow", "fullscreen");
     frame.src = "arena3d/index.html?embed=1&arena=" + encodeURIComponent(arena) + "&murid=" + encodeURIComponent(rtMuridId()) +
-      (foe ? "&lawan=" + encodeURIComponent(foe) : "");
+      (foe ? "&lawan=" + encodeURIComponent(foe) : "") + setelanArena(); // setelan.js
     frame.addEventListener("load", function () {
       try { frame.contentWindow.focus(); } catch (e) { /* abaikan */ }
     });
@@ -126,10 +127,37 @@ function rtMuridList() {
   return (window.ACCURANT_MURID || []);
 }
 
+/** Murid yang dipakai sekarang: pilihan terakhir kalau dimiliki, kalau tidak murid pertama yang dimiliki. */
 function rtMuridId() {
   let id = null;
   try { id = localStorage.getItem(RT_MURID_KEY); } catch (e) { /* abaikan */ }
-  return rtMuridList().some(function (m) { return m.id === id; }) ? id : RT_MURID_DEFAULT;
+  const punya = rtMuridList().filter(function (m) { return isMuridOwned(m.id); }); // unlocks.js
+  if (punya.some(function (m) { return m.id === id; })) return id;
+  return punya.length ? punya[0].id : RT_MURID_DEFAULT;
+}
+
+/** Urutan tampil saat memilih muridmu: yang dimiliki dulu, lalu yang belum dibeli. */
+function rtMuridPilihan() {
+  const list = rtMuridList();
+  return list.filter(function (m) { return isMuridOwned(m.id); }).concat(list.filter(function (m) { return !isMuridOwned(m.id); }));
+}
+
+/** Kartu murid yang belum dibeli: gembok + harga, ketuk = diberi tahu cara membelinya. */
+function rtLockCard(card, m) {
+  card.classList.add("rt-locked");
+  const lock = document.createElement("span");
+  lock.className = "rt-lock";
+  lock.appendChild(v20Icon("ic-lock")); // v20.js
+  (card.querySelector(".sel-portrait-wrap") || card).appendChild(lock);
+  const note = document.createElement("span");
+  note.className = "rt-lock-note";
+  note.textContent = rtCharOf(m).price + " koin";
+  card.appendChild(note);
+  card.addEventListener("click", function () {
+    card.classList.remove("rt-shake"); void card.offsetWidth; card.classList.add("rt-shake");
+    v20Toast(m.nama + " belum kamu miliki. Beli di Kamar › Daftar (" + rtCharOf(m).price + " koin).");
+  });
+  return card;
 }
 
 function rtSetMurid(id) {
@@ -144,7 +172,7 @@ function rtMurid(id) {
 /** Kartu karakter lama (gambar, ikon) untuk potret murid. */
 function rtCharOf(m) {
   const c = (typeof CHARACTER_DATABASE !== "undefined" ? CHARACTER_DATABASE : []).find(function (x) { return x.id === "char_" + m.id; });
-  return c || { name: m.nama, icon: "🪄", image: null };
+  return c ? Object.assign({}, c, { image: c.potret || c.image }) : { name: m.nama, icon: "🪄", image: null, price: 0 };
 }
 
 function rtStatsText(m) {
@@ -225,6 +253,7 @@ function rtSelectionCard(m, picked, mark) {
     badge.textContent = mark || "1";
     card.appendChild(badge);
   }
+  if (rtSel.step !== "enemy" && !isMuridOwned(m.id)) return rtLockCard(card, m); // lawan boleh murid mana saja
   card.addEventListener("click", function () {
     if (rtSel.step === "enemy") {
       if (rtSel.foe === m.id) return;
@@ -263,7 +292,7 @@ function renderSelectionGrid() {
   const enemy = rtSel.step === "enemy";
   grid.appendChild(rtDivider(enemy ? "✦ PILIH LAWAN ✦" : "✦ PILIH MURIDMU ✦", enemy ? "sel-divider-enemy rt-divider-foe" : "sel-divider-elite"));
   const cur = enemy ? rtSel.foe : rtMuridId();
-  rtMuridList().forEach(function (m) { grid.appendChild(rtSelectionCard(m, m.id === cur, enemy ? "VS" : "1")); });
+  (enemy ? rtMuridList() : rtMuridPilihan()).forEach(function (m) { grid.appendChild(rtSelectionCard(m, m.id === cur, enemy ? "VS" : "1")); });
   grid.scrollTop = keep;
   renderTeamStrip();
 }
@@ -364,7 +393,7 @@ function renderBerlatih() { // dipanggil goToBerlatih (v20.js)
 
   const grid = v20El("div", "bt-grid");
   const cur = rtMuridId();
-  rtMuridList().forEach(function (m) {
+  rtMuridPilihan().forEach(function (m) {
     const card = v20El("button", "bt-char rt-murid" + (m.id === cur ? " picked" : ""));
     card.type = "button";
     card.style.setProperty("--rt-c", m.warna);
@@ -373,6 +402,7 @@ function renderBerlatih() { // dipanggil goToBerlatih (v20.js)
     card.appendChild(p);
     card.appendChild(v20El("span", "bt-char-name", m.nama));
     card.appendChild(v20El("span", "bt-char-rank", m.sihir));
+    if (!isMuridOwned(m.id)) { grid.appendChild(rtLockCard(card, m)); return; }
     if (m.id === cur) card.appendChild(v20El("span", "bt-char-num", "1"));
     card.addEventListener("click", function () {
       if (m.id === rtMuridId()) return;

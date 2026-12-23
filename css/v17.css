@@ -91,11 +91,6 @@ body[data-screen="selection-screen"] .bg-still { opacity: 0; }
 .v16-craft .rk-menu, .v16-craft .rk-box {
   background: linear-gradient(180deg, rgba(14, 26, 22, 0.58), rgba(7, 10, 12, 0.66));
 }
-/* Daftar */
-.rg-region { background: linear-gradient(180deg, rgba(14, 20, 36, 0.66), rgba(8, 12, 22, 0.7)); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-.rg-panel { background: radial-gradient(ellipse at 50% 0%, rgba(var(--rc-rgb), 0.34), rgba(8, 12, 22, 0.74) 62%); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
-.rg-ranks { background: rgba(0, 0, 0, 0.5); }
-
 /* ---------- 6. Toko Artefak ---------- */
 body[data-screen="shop-screen"][data-shopview="artifact"] .bg-page {
   background-image: url("../assets/bg/toko-artefak.jpg"); filter: brightness(0.6); transform: none;

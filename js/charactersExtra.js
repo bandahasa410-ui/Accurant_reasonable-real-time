@@ -91,7 +91,7 @@ const PRICE = {
   julian: 2500, mircea: 6800, ruben: 6600, loid: 9800
 };
 
-// Letak di Toko: region + nomor tab kedudukan (lihat SHOP_REGIONS di shopRegions.js)
+// Letak di Toko: region + nomor tab kedudukan (lihat SHOP_REGIONS di versi lama; tidak dipakai lagi)
 const RANK_PLACE = {
   Junior:    { region: "ability",   rank: 1 },
   Senior:    { region: "ability",   rank: 2 },

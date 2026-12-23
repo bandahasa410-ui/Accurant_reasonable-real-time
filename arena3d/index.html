@@ -24,10 +24,18 @@
   #shoot { position: fixed; z-index: 3; right: max(22px, env(safe-area-inset-right)); bottom: 22px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid #b9d0ff; color: #fff; font: 800 13px system-ui, sans-serif; letter-spacing: .08em;
     background: radial-gradient(circle at 50% 40%, #6f9dff, #2b4fb8 70%); box-shadow: 0 0 18px rgba(90,140,255,.55), inset 0 -4px 10px rgba(0,0,40,.4); touch-action: none; overflow: hidden; }
   #shoot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(10,14,30,.6) var(--cd, 0deg), transparent 0); pointer-events: none; }
-  #shoot:active { transform: scale(.95); }
-  #combo { right: max(22px, env(safe-area-inset-right)); bottom: 6px; width: 92px; display: flex; justify-content: center; gap: 8px; }
-  #combo i { width: 9px; height: 9px; border-radius: 50%; background: rgba(200,215,255,.28); border: 1px solid rgba(200,215,255,.5); transition: background .1s, transform .1s; }
-  #combo i.on { background: #9cc0ff; transform: scale(1.35); box-shadow: 0 0 8px #7fa8ff; }
+  #shoot.down { transform: scale(.95); }
+  /* BATAL: muncul saat membidik; geser jari ke sini lalu lepas = skill / serangan tidak jadi */
+  #aimCancel { position: fixed; z-index: 5; right: calc(max(22px, env(safe-area-inset-right)) + 12px); bottom: 232px; width: 66px; height: 66px; border-radius: 50%; box-sizing: border-box; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #ffd9d0; border: 2px solid rgba(255,140,120,.75);
+    background: radial-gradient(circle at 50% 38%, rgba(150,48,40,.85), rgba(40,12,14,.92) 74%); box-shadow: 0 0 14px rgba(0,0,0,.5); opacity: 0; transform: scale(.6); transition: opacity .12s, transform .16s cubic-bezier(.3,1.5,.5,1); }
+  #aimCancel svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+  #aimCancel b { font: 800 9px system-ui, sans-serif; letter-spacing: .1em; }
+  #aimCancel.on { opacity: 1; transform: scale(1); }
+  #aimCancel.hot { transform: scale(1.18); color: #fff; border-color: #fff; background: radial-gradient(circle at 50% 38%, #ff6a54, #a11f16 74%); box-shadow: 0 0 24px rgba(255,80,60,.9); }
+  /* tombol Tas (mode petualangan): logo tas, tulisannya tetap ada untuk pembaca layar */
+  #tools #btnTas { width: 46px; height: 46px; padding: 0; font-size: 0; border: 0; background: url("./ikon_tas.webp") center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+  #tools #btnTas:active { transform: scale(.93); }
   #loading { position: fixed; inset: 0; z-index: 9; display: none; place-items: center; background: #22252d; font-size: 15px; letter-spacing: .05em; }
   body.embed #loading { display: none; }   /* di dalam game: layar loading lama (MEMASUKI ARENA) yang tampil */
   #loading.show { display: grid; }
@@ -80,6 +88,7 @@
   .mstat { width: min(210px, 30vw); text-shadow: 0 1px 3px #000c; white-space: nowrap; }
   #mStat { top: calc(max(10px, env(safe-area-inset-top)) + 21px); left: max(12px, env(safe-area-inset-left)); }
   body.embed #mStat { left: calc(max(10px, env(safe-area-inset-left)) + 96px); }
+  body.embed #eStat { top: max(10px, env(safe-area-inset-top)); }
   #eStat { top: calc(max(8px, env(safe-area-inset-top)) + 40px); right: max(10px, env(safe-area-inset-right)); text-align: right; }
   .mstat .ms-top { display: flex; gap: 6px; align-items: baseline; margin-bottom: 3px; }
   .mstat.foe .ms-top { justify-content: flex-end; }
@@ -112,6 +121,19 @@
   #btnJump { right: calc(max(22px, env(safe-area-inset-right)) + 204px); bottom: 22px; }
   #btnRun { left: calc(max(22px, env(safe-area-inset-left)) + 6px); bottom: 128px; }
   #btnRun small { display: block; font-size: 7.5px; font-weight: 600; letter-spacing: 0; opacity: .8; margin-top: 1px; color: #a9c8ff; }
+  /* Setelan "Ukuran tombol" (js/setelan.js): semua tombol membesar / mengecil dari pojok layar, jadi susunannya tetap */
+  body.btn-kecil { --u: .85; } body.btn-besar { --u: 1.15; }
+  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun) { scale: var(--u); }
+  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun):is(.down, :active) { transform: none; filter: brightness(.82); }
+  body:is(.btn-kecil, .btn-besar) #aimCancel { width: calc(66px * var(--u)); height: calc(66px * var(--u)); bottom: calc(232px * var(--u)); right: calc((max(22px, env(safe-area-inset-right)) + 12px) * var(--u)); }
+  body:is(.btn-kecil, .btn-besar) #shoot { transform-origin: calc(100% + max(22px, env(safe-area-inset-right))) calc(100% + 22px); }
+  body:is(.btn-kecil, .btn-besar) .sk1 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 133px) calc(100% + 18px); }
+  body:is(.btn-kecil, .btn-besar) .sk2 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 124px) calc(100% + 89px); }
+  body:is(.btn-kecil, .btn-besar) .sk3 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 80px) calc(100% + 139px); }
+  body:is(.btn-kecil, .btn-besar) .sk4 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 14px) calc(100% + 154px); }
+  body:is(.btn-kecil, .btn-besar) #btnJump { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 204px) calc(100% + 22px); }
+  body:is(.btn-kecil, .btn-besar) #btnRun { transform-origin: calc(-6px - max(22px, env(safe-area-inset-left))) calc(100% + 128px); }
+  body.embed.fps-on #fps { display: block; opacity: .85; }
   #btnRun.on { border-color: #8fc0ff; background: radial-gradient(circle at 50% 38%, #6fa4ff, #2050c0 72%); box-shadow: 0 0 14px rgba(90,150,255,.8); }
   /* duel: hitung mundur & hasil */
   body.duel #btnArena { display: none; }
@@ -145,9 +167,9 @@
 <body>
 <div id="stage"></div>
 <div id="loading" class="show">Memuat arena…</div>
-<div class="hud" id="title"><b><span id="arenaName">ARENA</span> · REAL-TIME</b><span>Kiri: geser untuk jalan · LARI makan 1 MP / 2 m · Kanan: putar kamera · SERANG bisa ditahan · Skill: ketuk / geser untuk membidik · PC: WASD, Spasi, 1-4, J lompat, Shift lari</span></div>
+<div class="hud" id="title"><b><span id="arenaName">ARENA</span> · REAL-TIME</b><span>Kiri: geser untuk jalan · LARI makan 1 MP / 2 m · Kanan: putar kamera · SERANG & skill: ketuk, atau geser untuk membidik (geser ke BATAL untuk batal) · PC: WASD, Spasi, 1-4, J lompat, Shift lari</span></div>
 <button id="btnExit" type="button">← Keluar</button>
-<div id="tools"><button id="btnArena" type="button">Arena ▾</button><button id="btnRig" type="button">Rig</button><button id="btnSlow" type="button">Lambat</button><button id="btnAim" type="button">Auto Aim</button><button id="btnCam" type="button">Kamera</button></div>
+<div id="tools"><button id="btnArena" type="button">Arena ▾</button><button id="btnRig" type="button">Rig</button><button id="btnSlow" type="button">Lambat</button></div>
 <div id="arenaMenu"><button type="button" data-k="latih">Arena Pelatihan<small>halaman batu, lingkaran sihir</small></button><button type="button" data-k="tutor">Arena Tutorial<small>api unggun, boneka berzirah</small></button><button type="button" data-k="benteng">Benteng Arena<small>arena bundar bertribun</small></button></div>
 <div class="hud" id="joyHint">geser<br>di sini</div>
 <div id="joy"><div id="knob"></div></div>
@@ -156,7 +178,7 @@
 <button id="btnRun" class="mv" type="button">LARI<small>1 MP/2 m</small></button>
 <div id="countdown"></div>
 <div id="duelResult" role="dialog" aria-labelledby="resTitle"><b id="resTitle">MENANG!</b><p id="resSub"></p><p id="resNote"></p><div class="row"><button id="resAgain" type="button">Tanding lagi</button><button id="resExit" type="button">Keluar</button></div></div>
-<div class="hud" id="combo"><i></i><i></i><i></i></div>
+<div id="aimCancel" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg><b>BATAL</b></div>
 <div class="hud" id="fps"></div>
 <div id="doorAsk" role="dialog" aria-labelledby="doorAskTitle"><b id="doorAskTitle">Pintu ke Ruang Pelatihan</b><p>Nanti progres mu hilang lho. Ga dapat hadiah, mampus.</p><div class="row"><button id="doorStay" type="button">Tetap di sini</button><button id="doorExit" type="button">Keluar</button></div></div>
 <div id="fade"></div>

@@ -47,7 +47,7 @@ const BACA_SECTIONS = [
       { t: "HP", d: "Nyawa murid. Kalau habis, murid kalah." },
       { t: "Mana (MP)", d: "Bahan bakar skill dan lari. Tampil sebagai bar biru di bawah bar HP." },
       { t: "Regen", d: "MP pulih sendiri setiap detik (mis. regen 7 = +7 MP per detik, diisi sedikit-sedikit tiap 0,2 detik)." },
-      { t: "Serangan dasar", d: "Tembakan sihir polos dari tongkat (tanpa elemen), 11-26 damage. Tidak memakai MP. Tahan tombol serang untuk kombo 3 pukulan." },
+      { t: "Serangan dasar", d: "Tembakan sihir polos dari tongkat (tanpa elemen), 11-16 damage, jangkauan 5 meter. Tidak memakai MP. Tahan tombol serang untuk menembak terus." },
       { t: "4 skill", d: "Setiap murid punya 4 skill. Tiap skill memakai MP dan punya cooldown (detik). Skill 4 = pamungkas: paling kuat, paling boros MP, cooldown paling lama." },
       { t: "Peran", d: "Tahan, Penyerang, Cepat, Pengendali, Pengganggu, Penyembuh, Pendukung, Seimbang. Peran menunjukkan gaya bertarung, bukan kedudukan." },
       { t: "Murid Akademi", d: "Ada " + bacaMurid().length + " murid Akademi Sihir, semuanya bisa dipakai. Tidak ada guru dan tidak ada kedudukan." }
@@ -59,9 +59,10 @@ const BACA_SECTIONS = [
     items: function () { return [
       { t: "Bergerak", d: "Geser jempol di setengah layar kiri (joystick)." },
       { t: "Kamera", d: "Geser di setengah layar kanan untuk memutar kamera." },
-      { t: "Serang", d: "Tombol SERANG. Auto aim: tembakan otomatis mengarah ke lawan terdekat (sampai 16 m)." },
-      { t: "Skill", d: "Ketuk tombol skill = langsung dipakai ke lawan terdekat (auto aim). Tahan lalu geser = bidik sendiri (muncul penanda di tanah), lepas untuk memakai." },
-      { t: "Auto Aim", d: "Tombol Auto Aim di kanan atas: nyala = bidikan otomatis, mati = Bidik Manual (tembakan mengikuti arah hadap, bantuan bidik kecil saja). Pilihan diingat." },
+      { t: "Serang", d: "Ketuk SERANG = tembakan ke lawan terdekat. Tahan lalu geser = pilih arah sendiri. Jangkauannya 5 meter, jadi dekati dulu lawanmu." },
+      { t: "Skill", d: "Ketuk tombol skill = langsung dipakai ke lawan terdekat. Tahan lalu geser = bidik sendiri (muncul penanda di tanah), lepas untuk memakai." },
+      { t: "Batalkan", d: "Berubah pikiran saat membidik? Geser jari ke tombol merah BATAL lalu lepas. MP dan cooldown tidak terpakai." },
+      { t: "Kamera", d: "Kamera ikut berputar ke belakang muridmu. Geser sisi kanan layar kalau mau melihat ke arah lain." },
       { t: "Lompat", d: "Tombol LOMPAT. Gratis, bisa dipakai sambil lari." },
       { t: "Lari", d: "Tombol LARI (nyala/mati). Lebih cepat dari jalan biasa, memakan 1 MP setiap 2 meter. Kalau MP habis, kembali jalan biasa." },
       { t: "Di komputer", d: "WASD bergerak · Spasi serang · 1-4 atau Q E R F skill · J lompat · Shift tahan untuk lari · Esc keluar." },

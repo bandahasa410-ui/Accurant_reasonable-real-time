@@ -23,18 +23,19 @@ function buyItem(itemId) {
   renderShopScreen(); // refresh supaya harga/tombol ter-update
 }
 
+/** Beli murid memakai koin (halaman Daftar, daftar.js). true = berhasil. */
 function buyCharacter(characterId) {
   const character = CHARACTER_DATABASE.find(function (c) { return c.id === characterId; });
-  if (!character || !character.elite) return;
-  if (ownedCharacterIds.indexOf(characterId) !== -1) return;
-  if (playerAccount.coins < character.price) return;
+  if (!character || !character.elite) return false;
+  if (ownedCharacterIds.indexOf(characterId) !== -1) return false;
+  if (playerAccount.coins < character.price) return false;
 
   playerAccount.coins -= character.price;
   ownedCharacterIds.push(characterId);
   if (typeof saveGame === "function") saveGame(); // storage.js
 
   updateAccountBar();
-  renderShopScreen();
+  return true;
 }
 
 

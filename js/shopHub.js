@@ -16,7 +16,7 @@
      Kanan (tetap)          : "Beli ramuan" dan "Yang kamu punya"
 
    Memakai ulang mesin racik di craft.js dan item di potions.js. Dimuat setelah
-   shopRegions.js. Gaya ada di css/shop-hub.css.
+   daftar.js. Gaya ada di css/shop-hub.css.
    ============================================ */
 
 /* Harga ramuan jadi = biaya bahan + biaya racik, dikali pengali kemudahan. */

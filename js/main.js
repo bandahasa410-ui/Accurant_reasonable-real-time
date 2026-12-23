@@ -28,8 +28,7 @@ function goToShopScreen() {
 function goToDaftarScreen() {
   hideAllScreens();
   document.getElementById("daftar-screen").classList.remove("hidden");
-  rgState.enter = true;       // shopRegions.js: animasi masuk sekali
-  renderDaftarScreen();       // shopRegions.js
+  openDaftar();               // daftar.js
 }
 
 function goToMuseumScreen() {

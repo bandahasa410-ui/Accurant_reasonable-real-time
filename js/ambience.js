@@ -26,7 +26,7 @@
     "home-screen", "arena-menu-screen", "shop-screen", "daftar-screen", "museum-screen",
     "data-screen", "settings-screen", "baca-screen",
     // v20/v22: Kamar, Catatan, Pergi, Akademi Sihir, Ambil Misi (js/v20.js, js/v22.js)
-    "kamar-screen", "catatan-screen", "pergi-screen", "petualang-screen", "misi-screen", "akademi-screen",
+    "kamar-screen", "pratinjau-screen", "catatan-screen", "pergi-screen", "petualang-screen", "misi-screen", "akademi-screen",
     "belajar-screen", "pelatihan-screen", "peralatan-screen", "berlatih-screen",
     "selection-screen"
   ];
@@ -157,7 +157,7 @@
       '<div class="ss-bg"></div>' +
       '<div class="ss-center">' +
         '<div class="ss-title">ACCURANT</div>' +
-        '<div class="ss-sub">Fantasy Turn-Based RPG</div>' +
+        '<div class="ss-sub">Fantasy Real-Time RPG</div>' +
         '<button class="ss-enter" type="button">Ketuk untuk masuk</button>' +
       '</div>';
     document.body.appendChild(splash);
