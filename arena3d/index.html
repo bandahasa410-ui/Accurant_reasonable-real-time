@@ -34,7 +34,8 @@
   #aimCancel.on { opacity: 1; transform: scale(1); }
   #aimCancel.hot { transform: scale(1.18); color: #fff; border-color: #fff; background: radial-gradient(circle at 50% 38%, #ff6a54, #a11f16 74%); box-shadow: 0 0 24px rgba(255,80,60,.9); }
   /* tombol Tas (mode petualangan): logo tas, tulisannya tetap ada untuk pembaca layar */
-  #tools #btnTas { width: 44px; height: 44px; padding: 0; font-size: 0; border-radius: 50%; border-color: rgba(232,200,116,.7); background: url("./ikon_tas.webp") center / 34px no-repeat, radial-gradient(circle at 50% 38%, rgba(74,60,40,.92), rgba(22,18,20,.92) 74%); box-shadow: 0 0 10px rgba(0,0,0,.45); }
+  #tools #btnTas { width: 46px; height: 46px; padding: 0; font-size: 0; border: 0; background: url("./ikon_tas.webp") center / contain no-repeat; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
+  #tools #btnTas:active { transform: scale(.93); }
   #loading { position: fixed; inset: 0; z-index: 9; display: none; place-items: center; background: #22252d; font-size: 15px; letter-spacing: .05em; }
   body.embed #loading { display: none; }   /* di dalam game: layar loading lama (MEMASUKI ARENA) yang tampil */
   #loading.show { display: grid; }
@@ -120,6 +121,19 @@
   #btnJump { right: calc(max(22px, env(safe-area-inset-right)) + 204px); bottom: 22px; }
   #btnRun { left: calc(max(22px, env(safe-area-inset-left)) + 6px); bottom: 128px; }
   #btnRun small { display: block; font-size: 7.5px; font-weight: 600; letter-spacing: 0; opacity: .8; margin-top: 1px; color: #a9c8ff; }
+  /* Setelan "Ukuran tombol" (js/setelan.js): semua tombol membesar / mengecil dari pojok layar, jadi susunannya tetap */
+  body.btn-kecil { --u: .85; } body.btn-besar { --u: 1.15; }
+  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun) { scale: var(--u); }
+  body:is(.btn-kecil, .btn-besar) :is(#shoot, .sk, #btnJump, #btnRun):is(.down, :active) { transform: none; filter: brightness(.82); }
+  body:is(.btn-kecil, .btn-besar) #aimCancel { width: calc(66px * var(--u)); height: calc(66px * var(--u)); bottom: calc(232px * var(--u)); right: calc((max(22px, env(safe-area-inset-right)) + 12px) * var(--u)); }
+  body:is(.btn-kecil, .btn-besar) #shoot { transform-origin: calc(100% + max(22px, env(safe-area-inset-right))) calc(100% + 22px); }
+  body:is(.btn-kecil, .btn-besar) .sk1 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 133px) calc(100% + 18px); }
+  body:is(.btn-kecil, .btn-besar) .sk2 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 124px) calc(100% + 89px); }
+  body:is(.btn-kecil, .btn-besar) .sk3 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 80px) calc(100% + 139px); }
+  body:is(.btn-kecil, .btn-besar) .sk4 { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 14px) calc(100% + 154px); }
+  body:is(.btn-kecil, .btn-besar) #btnJump { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 204px) calc(100% + 22px); }
+  body:is(.btn-kecil, .btn-besar) #btnRun { transform-origin: calc(-6px - max(22px, env(safe-area-inset-left))) calc(100% + 128px); }
+  body.embed.fps-on #fps { display: block; opacity: .85; }
   #btnRun.on { border-color: #8fc0ff; background: radial-gradient(circle at 50% 38%, #6fa4ff, #2050c0 72%); box-shadow: 0 0 14px rgba(90,150,255,.8); }
   /* duel: hitung mundur & hasil */
   body.duel #btnArena { display: none; }

@@ -50,6 +50,7 @@ body.v20-train { --pl: 190, 160, 255; --pk: 12, 10, 24; }                       
 body[data-screen="arena-menu-screen"], body[data-screen="selection-screen"],
 body[data-scene="battle"]:not(.v20-train) { --pl: 222, 110, 96; --pk: 18, 8, 8; } /* panji merah benteng arena */
 body[data-screen="pergi-screen"], body[data-screen="petualang-screen"] { --pl: 228, 186, 120; --pk: 12, 12, 14; } /* obor gerbang */
+body[data-screen="pratinjau-screen"] { --pl: 168, 190, 226; --pk: 10, 12, 20; }  /* cahaya bulan ruang batu */
 body[data-screen="settings-screen"] { --pl: 214, 176, 100; --pk: 16, 12, 8; }    /* kuningan jam */
 body[data-screen="data-screen"], body[data-screen="daftar-screen"] { --pl: 222, 186, 110; --pk: 10, 14, 26; } /* bingkai emas + karpet biru */
 

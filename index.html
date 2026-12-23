@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="css/realtime.css">
   <link rel="stylesheet" href="css/pembuka.css">
   <link rel="stylesheet" href="css/pratinjau.css">
+  <link rel="stylesheet" href="css/setelan.css">
 </head>
 <body>
 
@@ -137,17 +138,26 @@
   <!-- ===== LAYAR PENGATURAN ===== -->
   <main class="settings-screen hidden" id="settings-screen">
     <button class="back-btn" id="settings-back-btn">← Beranda</button>
-    <div class="settings-card">
-      <div class="settings-row">
-        <span class="settings-label">Musik latar</span>
-        <button class="settings-toggle" id="music-setting-btn">Nyala</button>
-      </div>
-      <div class="settings-row">
-        <span class="settings-label">Volume</span>
-        <input class="settings-range" id="music-volume" type="range" min="0" max="100" step="5" value="60">
-      </div>
+    <div class="st-cols">
+      <section class="settings-card">
+        <h3 class="st-h">Suara</h3>
+        <div class="settings-row">
+          <span class="settings-label">Musik latar</span>
+          <button class="settings-toggle" id="music-setting-btn">Nyala</button>
+        </div>
+        <div class="settings-row">
+          <label class="settings-label" for="music-volume">Volume</label>
+          <input class="settings-range" id="music-volume" type="range" min="0" max="100" step="5" value="60">
+        </div>
+        <h3 class="st-h">Layar &amp; data</h3>
+        <div id="st-umum"></div>
+      </section>
+      <section class="settings-card">
+        <h3 class="st-h">Arena 3D</h3>
+        <div id="st-arena"></div>
+      </section>
     </div>
-    <p class="settings-note">Pengaturan lain menyusul di update berikutnya.</p>
+    <p class="settings-note" id="st-note"></p>
   </main>
 
   <!-- ===== LAYAR DATA ===== -->
@@ -254,6 +264,7 @@
          v20.js memindahkannya ke atas gambar kamar. -->
     <button class="v20-hot hot-daftar" id="home-daftar-btn" aria-label="Daftar Karakter"><svg class="ic"><use href="#ic-book"/></svg><span class="hot-label">Daftar</span></button>
   </main>
+  <main class="v20-screen pratinjau-screen hidden" id="pratinjau-screen"></main> <!-- Ruang Preview 3D: js/pratinjau.js -->
   <main class="v20-screen catatan-screen hidden" id="catatan-screen"></main>
   <main class="v20-screen pergi-screen hidden" id="pergi-screen"></main>
   <main class="v20-screen petualang-screen hidden" id="petualang-screen"></main>
@@ -322,6 +333,7 @@
   <script src="js/v22.js"></script>
   <script src="js/v24.js"></script>
   <script src="js/pratinjau.js"></script>
+  <script src="js/setelan.js"></script>
   <script src="js/backButton.js"></script>
   <script src="js/realtime.js"></script>
   <script src="js/pembuka.js"></script>

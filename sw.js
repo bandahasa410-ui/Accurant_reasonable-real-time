@@ -7,7 +7,7 @@
    - NAIKKAN CACHE_VERSION setiap rilis supaya cache lama dibersihkan.
    - Nama cache "accurant-stage-...": Accurant Arena ada di alamat github.io yang
      sama, jadi masing-masing hanya membersihkan cache miliknya sendiri. */
-const CACHE_VERSION = "2.7.0";
+const CACHE_VERSION = "2.7.1";
 const CACHE_PREFIX = "accurant-stage-";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -116,8 +116,10 @@ const CORE_FILES = [
   "css/realtime.css",
   "css/pembuka.css",
   "css/pratinjau.css",
+  "css/setelan.css",
   "js/pembuka.js",
   "js/pratinjau.js",
+  "js/setelan.js",
   "js/kode.js",
   "assets/realtime/murid_akademi.webp",
   "assets/lambang.webp",

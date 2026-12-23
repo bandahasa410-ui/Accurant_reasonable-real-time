@@ -78,7 +78,7 @@ function v20Toast(text) {
 }
 
 const V20_SCREENS = [
-  "kamar-screen", "catatan-screen", "pergi-screen", "petualang-screen", "misi-screen",
+  "kamar-screen", "pratinjau-screen", "catatan-screen", "pergi-screen", "petualang-screen", "misi-screen",
   "akademi-screen", "belajar-screen", "pelatihan-screen", "peralatan-screen", "berlatih-screen"
 ];
 

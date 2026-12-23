@@ -127,7 +127,7 @@ function renderKamar(screen) {
 
   top.insertBefore(v22BonusChip(), chips); // bonus harian: kecil, di kiri atas
   screen.appendChild(v22KamarBanner());
-  screen.appendChild(pratinjauNode());     // pratinjau.js: muridmu dalam 3D di atas batu
+  screen.appendChild(pratinjauBtn());      // pratinjau.js: tombol ke Ruang Preview 3D (kanan bawah)
   screen.appendChild(v22KamarFeed());
 
   if (!v22KamarHint) {

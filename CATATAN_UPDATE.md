@@ -1,5 +1,14 @@
 # Catatan Update Accurant Stage
 
+## v2.7.1 (23 Des 2026) · Ruang Preview 3D, halaman Setelan
+
+| Bagian | Sekarang |
+|---|---|
+| Ruang Preview | Halaman baru, dibuka dari tombol kanan bawah Kamar (`js/pratinjau.js`). Murid 3D berdiri di atas altar batu pada gambar dari Alex (`assets/dunia/ruang-batu.jpg`). Geser = putar, ketuk = gerakan sihir, cubit = mendekat. Semua 30 murid bisa dilihat, juga yang belum dibeli. Preview di dalam Kamar dihapus. |
+| Pembukaan | Dari "Selamat datang" sampai pilih karakter memakai gudang senjata (`assets/dunia/pilih-tim.jpg`). |
+| Setelan | Selain musik dan volume: layar penuh, data permainan, kualitas gambar, kamera ikut murid, kecepatan geser kamera, ukuran tombol, dan FPS (`js/setelan.js`). |
+| Tas | Logo tas tanpa bundaran, latar transparan. |
+
 ## v2.7.0 (22 Des 2026) · Kontrol baru, murid dibeli, layar pembukaan
 
 (v2.6.0 = mode petualangan, ada di branch `mode-petualangan`.)
@@ -12,7 +21,7 @@
 | Tombol kanan atas | Tombol "Auto Aim" dan "Kamera" dihapus. Ketukan tetap mengunci lawan terdekat. Logo tas dari Alex (`arena3d/ikon_tas.webp`) siap untuk tombol Tas mode petualangan (`#btnTas`). |
 | Murid dibeli | Harga 700-800 koin menurut HP + MP (`js/stageMurid.js`), dibeli di Daftar dengan dua ketukan. Murid yang belum dimiliki terkunci di Bertempur dan Berlatih; lawan bot boleh murid mana saja. Pemain lama (save sebelum versi ini) tetap memiliki semua murid. |
 | Daftar | Tampilan biru diganti batu gelap + emas, cahaya mengikuti warna sihir murid. Potret murid dari model 3D: `assets/murid/<id>.webp` (bisa diganti gambar sendiri). |
-| Pemain baru | Layar "Selamat datang di Accurant...", petunjuk, lalu pilih 1 dari 3 kartu: Rey, Eric, Steven (`js/pembuka.js`). Latar dari Alex: ruang batu berkabut (`assets/dunia/ruang-batu.jpg`) saat sapaan, gudang senjata (`pilih-tim.jpg`) saat memilih kartu. Muncul lagi setelah Reset Data. |
+| Pemain baru | Layar "Selamat datang di Accurant...", petunjuk, lalu pilih 1 dari 3 kartu: Rey, Eric, Steven (`js/pembuka.js`). Muncul lagi setelah Reset Data. |
 | Kamar | Murid 3D di atas batu melayang di sisi kanan (geser = putar, ketuk = gerakan sihir, panah = ganti murid). Bonus harian jadi tombol kado kecil di kiri atas. |
 | Kode admin | "masukkan kode..." di Daftar: membuka semua murid dan +2000 koin. Di sumber hanya ada sidik jari SHA-256 dari kodenya (`js/kode.js`). |
 

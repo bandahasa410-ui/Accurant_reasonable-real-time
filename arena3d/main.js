@@ -15,6 +15,10 @@ const low = isTouch || Q.has("low");
 // ?embed: dibuka dari dalam game (iframe). Tombol Keluar / Esc kembali ke layar game.
 const EMBED = Q.has("embed") && window.parent !== window;
 if (EMBED) document.body.classList.add("embed");
+// setelan pemain dari game (js/setelan.js): gambar=hemat|tajam, kamera=0 (tidak ikut), geser=0.5..2, tombol=kecil|besar, fps=1
+const GAMBAR = Q.get("gambar") || "", CAM_FOLLOW = Q.get("kamera") !== "0", CAM_SENS = Math.min(2, Math.max(0.5, Number(Q.get("geser")) || 1));
+if (Q.get("tombol")) document.body.classList.add(Q.get("tombol") === "besar" ? "btn-besar" : "btn-kecil");
+if (Q.has("fps")) document.body.classList.add("fps-on");
 function tellGame(type, extra) { if (EMBED) { try { window.parent.postMessage(Object.assign({ type }, extra), "*"); } catch (_) { } } }
 // ?lawan=<id murid>: duel 1 lawan 1 melawan bot murid di Benteng Arena (tanpa boneka)
 const LAWAN = (Q.get("lawan") || "").toLowerCase();
@@ -31,10 +35,10 @@ const LEVELS = {
 
 /* ---------- renderer & scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: Q.has("shot") });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, low ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GAMBAR === "hemat" ? 1 : GAMBAR === "tajam" ? 2.5 : low ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = GAMBAR !== "hemat";
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById("stage").appendChild(renderer.domElement);
 
@@ -297,9 +301,9 @@ stageEl.addEventListener("pointermove", e => {
     input.jx = dx / JR; input.jy = dy / JR;
     knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   } else {
-    camYaw -= (e.clientX - p.x) * 0.0065;
+    camYaw -= (e.clientX - p.x) * 0.0065 * CAM_SENS;
     camHold = CAM_HOLD;
-    camPitch = Math.min(1.15, Math.max(-0.12, camPitch + (e.clientY - p.y) * 0.0045));
+    camPitch = Math.min(1.15, Math.max(-0.12, camPitch + (e.clientY - p.y) * 0.0045 * CAM_SENS));
   }
   p.x = e.clientX; p.y = e.clientY;
 });
@@ -678,7 +682,7 @@ function step(dtReal) {
   // kamera ikut berputar ke belakang murid, jadi yang dibidik selalu terlihat di depan.
   // Tidak berputar selama pemain menggeser kamera atau sedang membidik (arah bidikan tetap).
   camHold = Math.max(0, camHold - dtReal);
-  if (!exiting && !isAiming()) {
+  if (CAM_FOLLOW && !exiting && !isAiming()) {
     const behind = angDiff(heroYaw + Math.PI, camYaw);
     if (atk) { if (camHold <= CAM_FIGHT) { camYaw += behind * Math.min(1, dt * 3.4); camHold = CAM_FIGHT; } }   // menghadap ke sasaran
     else if (camHold <= 0 && speed > 0.4) camYaw += Math.sin(behind) * CAM_TURN * Math.min(1, speed / RUN_SPEED) * dt;   // lari ke arah kamera: tidak berbalik mendadak

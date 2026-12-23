@@ -7,8 +7,7 @@
    Muncul lagi setelah Reset Data (storage.js). Gaya: css/pembuka.css.
    ============================================ */
 
-const PEMBUKA_BG = "assets/dunia/ruang-batu.jpg";       // sapaan: ruang batu berkabut
-const PEMBUKA_BG_PILIH = "assets/dunia/pilih-tim.jpg"; // pilih karakter: gudang senjata Benteng Arena
+const PEMBUKA_BG = "assets/dunia/pilih-tim.jpg"; // gudang senjata Benteng Arena, dari sapaan sampai pilih karakter
 const PEMBUKA_MURID = ["rey", "eric", "steven"];
 const PEMBUKA_SAPA = "Selamat datang di Accurant...";
 const PEMBUKA_PETUNJUK = [
@@ -27,11 +26,9 @@ function showOpening() {
   root.id = "pembuka";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", "Selamat datang di Accurant");
-  [["pb-bg", PEMBUKA_BG], ["pb-bg pilih", PEMBUKA_BG_PILIH]].forEach(function (x) {
-    const bg = v20El("div", x[0]);
-    bg.style.backgroundImage = "url('" + x[1] + "')";
-    root.appendChild(bg);
-  });
+  const bg = v20El("div", "pb-bg");
+  bg.style.backgroundImage = "url('" + PEMBUKA_BG + "')";
+  root.appendChild(bg);
   root.appendChild(v20El("div", "pb-fog a"));
   root.appendChild(v20El("div", "pb-fog b"));
   const body = v20El("div", "pb-body");
@@ -79,7 +76,7 @@ function pbSapa(body) {
 
 /* ---------- 2. Pilih karakter ---------- */
 function pbPilih(body) {
-  document.getElementById("pembuka").classList.add("pilih"); // latar berganti ke gudang senjata
+  document.getElementById("pembuka").classList.add("pilih"); // kabut menipis
   body.onclick = null;
   body.innerHTML = "";
   const w = v20El("div", "pb-pilih");

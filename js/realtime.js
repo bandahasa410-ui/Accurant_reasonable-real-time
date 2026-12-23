@@ -45,7 +45,7 @@ const AccurantRealtime = (function () {
     frame.title = RT_ARENA_NAME[arena] || "Arena real-time";
     frame.setAttribute("allow", "fullscreen");
     frame.src = "arena3d/index.html?embed=1&arena=" + encodeURIComponent(arena) + "&murid=" + encodeURIComponent(rtMuridId()) +
-      (foe ? "&lawan=" + encodeURIComponent(foe) : "");
+      (foe ? "&lawan=" + encodeURIComponent(foe) : "") + setelanArena(); // setelan.js
     frame.addEventListener("load", function () {
       try { frame.contentWindow.focus(); } catch (e) { /* abaikan */ }
     });
