@@ -1,7 +1,7 @@
 /* ============================================
    ACCURANT ARENA - ACCOUNT.JS
    Level akun, EXP akun, dan koin. Disimpan ke HP oleh storage.js.
-   (Hadiah pertarungan giliran lama sudah dihapus; hadiah real-time menyusul.)
+   (Koin duel & petualangan masuk lewat realtime.js.)
    ============================================ */
 
 const DEFAULT_PLAYER_NAME = "Pemain";

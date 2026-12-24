@@ -111,7 +111,7 @@ function dfAction(c) {
     b.classList.add("poor");
     b.appendChild(createCoinLabel(c.price)); // emblems.js
     b.appendChild(scEl("small", "", "Kurang " + kurang + " koin"));
-    b.addEventListener("click", function () { v20Toast("Koin kurang " + kurang + ". Ambil bonus harian di Kamar dan kuis di Ruang Belajar."); });
+    b.addEventListener("click", function () { v20Toast("Koin kurang " + kurang + ". Menangkan duel, kalahkan monster di petualangan, atau ambil bonus harian di Kamar."); });
     return b;
   }
   if (dfState.armed) b.classList.add("armed");

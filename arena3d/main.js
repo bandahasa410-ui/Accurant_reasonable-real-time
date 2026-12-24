@@ -403,6 +403,11 @@ document.getElementById("btnExit").addEventListener("click", () => openAsk("menu
 document.getElementById("doorStay").addEventListener("click", closeAsk);
 document.getElementById("doorExit").addEventListener("click", startExit);
 addEventListener("message", e => {
+  if (EMBED && e.source === window.parent && e.data) {        // jawaban dari layar game (js/realtime.js)
+    const d = e.data;
+    if (d.type === "accurant3d-saldo" && adv) adv.ui.koin(d.koin);
+    if (d.type === "accurant3d-hadiah" && duel) duel.hadiah = d.koin > 0 ? `+${d.koin} koin · hari ini ${d.hariIni}/${d.batas}` : `Batas koin duel hari ini sudah tercapai (${d.hariIni}/${d.batas})`;
+  }
   if (e.source !== window.parent || !e.data) return;
   if (e.data.type === "accurant3d-back" && !(adv && adv.ui.kembali())) toggleAsk();   // tombol back HP (diteruskan game)
 });
@@ -845,7 +850,7 @@ function showResult(won) {
   document.getElementById("resTitle").textContent = won ? "MENANG!" : "KALAH";
   document.getElementById("resSub").textContent = SK.murid.nama + " vs " + bot.murid.nama + " · " + Math.round(duel.t) + " detik" +
     (won ? " · sisa HP " + Math.round(SK.H.hp) + "/" + SK.H.maxHp : " · HP " + bot.murid.nama + " tersisa " + Math.round(bot.sk.H.hp));
-  document.getElementById("resNote").textContent = "Hadiah duel real-time menyusul.";
+  document.getElementById("resNote").textContent = duel.hadiah || "";
   el.classList.add("open"); document.body.classList.add("duel-end");
 }
 function hideResult() { document.getElementById("duelResult").classList.remove("open"); document.body.classList.remove("duel-end"); }

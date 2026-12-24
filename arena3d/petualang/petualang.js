@@ -87,7 +87,10 @@ export function buatPetualang(env) {
     tumbang(m) {
       const D = m.D, isi = {};
       for (const j of D.jatuhan || []) if (Math.random() < j.peluang) isi[j.item] = (isi[j.item] || 0) + (j.jumlah || 1);
-      P.kalahkan(m.jenis, { exp: Math.round(D.exp * m.hadiah), koin: Math.round((D.koin[0] + Math.random() * (D.koin[1] - D.koin[0])) * m.hadiah), item: isi, kunci: m.spot.sekali ? m.kunci : null });
+      const koin = Math.round((D.koin[0] + Math.random() * (D.koin[1] - D.koin[0])) * m.hadiah);
+      v.set(m.g.position.x, m.g.position.y + D.tinggi * 0.7, m.g.position.z).project(env.camera);   // di samping badan, supaya tidak menimpa angka damage
+      if (v.z < 1) ui.koinNaik(koin, (v.x + 1) / 2 * innerWidth + 75, (1 - v.y) / 2 * innerHeight);
+      P.kalahkan(m.jenis, { exp: Math.round(D.exp * m.hadiah), koin, item: isi, kunci: m.spot.sekali ? m.kunci : null });
       m.slot.tunggu.push({ spot: m.spot, t: m.spot.sekali ? 4 : m.spot.muncul || 60 });
     },
   };

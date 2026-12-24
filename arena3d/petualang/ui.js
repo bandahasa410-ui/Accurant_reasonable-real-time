@@ -9,11 +9,15 @@ const CSS = `
 #pMisi .arah i { display: inline-block; font-style: normal; margin-right: 5px; }
 #pLv { position: fixed; z-index: 2; pointer-events: none; top: calc(max(10px, env(safe-area-inset-top)) + 74px); left: max(12px, env(safe-area-inset-left)); font-size: 11.5px; color: #e9dcb8; text-shadow: 0 1px 3px #000c; }
 body.embed #pLv { left: calc(max(10px, env(safe-area-inset-left)) + 96px); }
+#pKoin { position: fixed; z-index: 2; pointer-events: none; top: calc(max(10px, env(safe-area-inset-top)) + 90px); left: max(12px, env(safe-area-inset-left)); font-size: 12px; font-weight: 700; color: #ffd98a; text-shadow: 0 1px 3px #000c; }
+body.embed #pKoin { left: calc(max(10px, env(safe-area-inset-left)) + 96px); }
+.pKoinNaik { position: fixed; z-index: 2; pointer-events: none; transform: translate(-50%, -100%); font: 800 17px system-ui, sans-serif; color: #ffdc7a; text-shadow: 0 1px 4px #000, 0 0 10px rgba(255, 190, 80, .5); white-space: nowrap; animation: pKoinNaik 1.3s ease-out forwards; }
+@keyframes pKoinNaik { from { translate: 0 0; } 70% { opacity: 1; } to { translate: 0 -46px; opacity: 0; } }
 #pAksi { display: none; position: fixed; z-index: 4; left: 50%; bottom: 84px; transform: translateX(-50%); min-height: 44px; padding: 9px 20px; border-radius: 999px; border: 1px solid #f0d79a; background: rgba(60, 46, 22, .92); color: #fff2cc; font: 700 14px system-ui, sans-serif; touch-action: none; }
 #pAksi.on { display: block; }
 #pObat { position: fixed; z-index: 3; left: calc(max(22px, env(safe-area-inset-left)) + 70px); bottom: 128px; width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(160, 230, 175, .6); background: radial-gradient(circle at 50% 38%, rgba(90, 150, 105, .55), rgba(18, 30, 22, .88) 72%); color: #eafff0; font: 800 10px system-ui, sans-serif; touch-action: none; }
 #pObat.kosong { opacity: .45; }
-#pKabar { position: fixed; z-index: 5; pointer-events: none; top: calc(max(10px, env(safe-area-inset-top)) + 93px); left: max(12px, env(safe-area-inset-left)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+#pKabar { position: fixed; z-index: 5; pointer-events: none; top: calc(max(10px, env(safe-area-inset-top)) + 110px); left: max(12px, env(safe-area-inset-left)); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 body.embed #pKabar { left: calc(max(10px, env(safe-area-inset-left)) + 96px); }
 #pBesar { position: fixed; z-index: 5; pointer-events: none; left: 50%; top: 17%; transform: translateX(-50%); }
 #pKabar div { padding: 3px 10px; border-radius: 999px; background: rgba(14, 16, 26, .8); font-size: 12px; color: #eef0f6; white-space: nowrap; animation: pMasuk .2s ease-out; }
@@ -54,6 +58,7 @@ export function buatUI({ aksi, obat, pakaiItem, bangun }) {
   panah.textContent = "➤"; arah.appendChild(meter); arah.style.display = "none";
   const lv = buat("div", "pLv"), btnAksi = buat("button", "pAksi"), btnObat = buat("button", "pObat"), kabar = buat("div", "pKabar"), besarEl = buat("div", "pBesar");
   kabar.setAttribute("aria-live", "polite"); besarEl.setAttribute("aria-live", "polite");
+  const koinEl = buat("div", "pKoin"); koinEl.style.display = "none";
   tekan(btnAksi, aksi); tekan(btnObat, obat);
   const btnTas = buat("button", "btnTas", "", document.getElementById("tools")); btnTas.textContent = "Tas";
   btnTas.addEventListener("click", () => (tas.classList.contains("on") ? tutupTas() : bukaTas()));
@@ -105,6 +110,10 @@ export function buatUI({ aksi, obat, pakaiItem, bangun }) {
     misi(nama, teks) { judul.textContent = nama; isi.textContent = teks; },
     arah(sudut, jarak) { arah.style.display = sudut === null ? "none" : ""; if (sudut === null) return; panah.style.transform = `rotate(${sudut.toFixed(2)}rad)`; const s = Math.round(jarak) + " m"; if (meter.data !== s) meter.data = s; },
     level(l, exp, perlu) { lv.textContent = `Lv. ${l} · EXP ${exp}/${perlu}`; },
+    /** Jumlah koin akun (dikirim layar game). */
+    koin(n) { koinEl.textContent = n + " koin"; koinEl.style.display = ""; },
+    /** Tulisan "+n koin" yang melayang naik dari titik layar (x, y). */
+    koinNaik(n, x, y) { const d = buat("div", "", "pKoinNaik"); d.textContent = "+" + n + " koin"; d.style.left = x.toFixed(1) + "px"; d.style.top = y.toFixed(1) + "px"; setTimeout(() => d.remove(), 1300); },
     aksi(teks) { btnAksi.classList.toggle("on", !!teks); if (teks && btnAksi.textContent !== teks) btnAksi.textContent = teks; },
     tas(isi) { isiTas = isi; const n = isi.perban || 0; btnObat.textContent = "Perban " + n; btnObat.classList.toggle("kosong", !n); if (tas.classList.contains("on")) gambarTas(); },
     /** Kabar kecil di kiri (item, koin); besar = satu judul di tengah atas (misi, level, wilayah). */

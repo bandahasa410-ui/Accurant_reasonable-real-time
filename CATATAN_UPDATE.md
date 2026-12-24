@@ -1,5 +1,12 @@
 # Catatan Update Accurant Stage
 
+## v2.9.0 (24 Des 2026) · Koin dari duel dan monster
+
+| Bagian | Sekarang |
+|---|---|
+| Duel | Menang +30 koin, kalah +10 koin, paling banyak 300 koin sehari (`RT_DUEL_...` di `js/realtime.js`). Jumlahnya tampil di jendela hasil dan sebelum mulai duel. Keluar di tengah duel tidak memberi koin. |
+| Petualangan | Koin monster, peti, dan misi sudah masuk ke akun sejak v2.8.0 dan jumlahnya tetap. Sekarang terlihat: "+koin" melayang di atas monster yang kalah, dan jumlah koin akun tampil di kiri atas. Tidak ada batas harian. |
+
 ## v2.8.0 (23 Des 2026) · Mode petualangan masuk ke versi utama
 
 | Bagian | Sekarang |

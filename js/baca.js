@@ -103,7 +103,8 @@ const BACA_SECTIONS = [
       { t: "Lawan bot", d: "Lawan dikendalikan komputer: mendekat, menjaga jarak, menghindar, dan memakai keempat skill-nya." },
       { t: "Berlatih", d: "Arena Pelatihan dengan boneka latihan (HP 480). Boneka yang kalah pulih lagi setelah beberapa detik." },
       { t: "Tutorial", d: "Arena Tutorial dengan boneka berzirah untuk mencoba kontrol dan skill." },
-      { t: "Hadiah", d: "Hadiah koin dan EXP untuk duel real-time menyusul." }
+      { t: "Hadiah duel", d: "Menang +" + RT_DUEL_MENANG + " koin, kalah +" + RT_DUEL_KALAH + " koin, paling banyak " + RT_DUEL_BATAS + " koin sehari." },
+      { t: "Hadiah petualangan", d: "Monster yang dikalahkan, peti, dan misi memberi koin, tanpa batas harian. Monster kuat memberi lebih banyak." }
     ]; }
   },
   {
