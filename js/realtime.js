@@ -23,6 +23,8 @@
 const RT_MURID_KEY = "accurant_stage_murid";
 const RT_FOE_KEY = "accurant_stage_lawan"; // lawan Roster terakhir
 const RT_MURID_DEFAULT = "eric"; // Eric: murid pertama & lambang Accurant
+// Hadiah koin duel (menang / kalah) dan batas totalnya per hari. Koin petualangan tidak ikut batas ini.
+const RT_DUEL_MENANG = 30, RT_DUEL_KALAH = 10, RT_DUEL_BATAS = 300;
 const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial", petualang: "Lapangan Petualangan" };
 
 /* ---------- Layar arena 3D (iframe) ---------- */
@@ -101,19 +103,27 @@ const AccurantRealtime = (function () {
     try { frame.contentWindow.postMessage({ type: "accurant3d-back" }, "*"); } catch (e) { close(); }
   }
 
+  function kirim(type, data) {
+    try { frame.contentWindow.postMessage(Object.assign({ type: type }, data), "*"); } catch (e) { /* abaikan */ }
+  }
+
   window.addEventListener("message", function (e) {
     if (!frame || e.source !== frame.contentWindow || !e.data) return;
     if (e.data.type === "accurant3d-ready") {
       ready = true;
+      kirim("accurant3d-saldo", { koin: playerAccount.coins }); // ditampilkan di petualangan
       if (onReady) { const f = onReady; onReady = null; f(); }
     } else if (e.data.type === "accurant3d-result") {
       // Duel selesai (menang/kalah): dicatat untuk "Kabar Terakhir" di Kamar (v20.js)
       const f = rtMurid(e.data.foe);
       if (typeof v20PushHistory === "function") v20PushHistory(!!e.data.won, "Duel " + arenaModeLabel(), f ? f.nama : ""); // arena.js
+      kirim("accurant3d-hadiah", rtHadiahDuel(!!e.data.won)); // ditampilkan di jendela hasil duel
+      updateStartButton();
     } else if (e.data.type === "accurant3d-koin") {
       // Koin dari mode petualangan (hadiah misi, monster, peti) masuk ke akun
       const koin = Math.floor(Number(e.data.koin));
       if (koin > 0 && koin <= 100000) { addAccountRewards(koin, 0); updateAccountBar(); } // account.js
+      kirim("accurant3d-saldo", { koin: playerAccount.coins });
     } else if (e.data.type === "accurant3d-exit") {
       close();
       if (document.body.dataset.screen === "petualang-screen") goToPetualang(); // petualang.js: tampilkan progres terbaru
@@ -124,6 +134,29 @@ const AccurantRealtime = (function () {
   return { open: open, close: close, isOpen: isOpen, back: back };
 })();
 window.AccurantRealtime = AccurantRealtime;
+
+/* ---------- Hadiah koin duel ---------- */
+
+/** Koin duel yang sudah didapat hari ini. */
+function rtKoinDuelHariIni() {
+  return v20State.duel.last === v22Today() ? v20State.duel.koin : 0; // v20.js, v22.js
+}
+
+/** Beri koin untuk satu duel yang selesai, tidak melewati batas harian. */
+function rtHadiahDuel(won) {
+  const sudah = rtKoinDuelHariIni();
+  const koin = Math.max(0, Math.min(won ? RT_DUEL_MENANG : RT_DUEL_KALAH, RT_DUEL_BATAS - sudah));
+  v20State.duel = { last: v22Today(), koin: sudah + koin };
+  addAccountRewards(koin, 0); // account.js: sekaligus menyimpan
+  updateAccountBar();
+  return { koin: koin, hariIni: sudah + koin, batas: RT_DUEL_BATAS };
+}
+
+function rtHadiahTeks() {
+  const n = rtKoinDuelHariIni();
+  return n >= RT_DUEL_BATAS ? "koin duel hari ini sudah penuh (" + n + "/" + RT_DUEL_BATAS + ")"
+    : "menang +" + RT_DUEL_MENANG + ", kalah +" + RT_DUEL_KALAH + " koin (hari ini " + n + "/" + RT_DUEL_BATAS + ")";
+}
 
 /* ---------- Murid (30 murid Akademi, arena3d/murid.js) ---------- */
 
@@ -342,19 +375,19 @@ function updateStartButton() {
   if (arenaMode === "roster" && rtSel.step === "player") {
     button.disabled = false;
     button.textContent = "Pilih Lawan ›";
-    hint.textContent = "Benteng Arena · " + me.nama + " · duel 1 lawan 1";
+    hint.textContent = "Benteng Arena · " + me.nama + " · " + rtHadiahTeks();
     return;
   }
   if (arenaMode === "roster") {
     const f = rtSel.foe ? rtMurid(rtSel.foe) : null;
     button.disabled = !f;
     button.textContent = f ? "Mulai Duel ⚔" : "Pilih 1 lawan";
-    hint.textContent = "Benteng Arena · " + me.nama + " vs " + (f ? f.nama : "?");
+    hint.textContent = "Benteng Arena · " + me.nama + " vs " + (f ? f.nama : "?") + " · " + rtHadiahTeks();
     return;
   }
   button.disabled = false;
   button.textContent = "Mulai Duel ⚔";
-  hint.textContent = "Benteng Arena · " + me.nama + " vs ? (acak)";
+  hint.textContent = "Benteng Arena · " + me.nama + " vs ? (acak) · " + rtHadiahTeks();
 }
 
 function rtStartBattle() {

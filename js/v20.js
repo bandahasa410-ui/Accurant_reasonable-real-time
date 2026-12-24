@@ -125,7 +125,8 @@ function v20DefaultState() {
     notes: [],                       // Catatan di meja Kamar: { id, t (judul), b (isi), d (waktu) }
     checkin: { streak: 0, last: "" }, // Absen harian (hari ke-1..7, lalu ulang)
     history: [],                     // pertarungan terakhir: { w (menang?), m (mode), e (lawan), d (waktu) }
-    quiz: { last: "", ok: 0, total: 0 } // Kuis harian Ruang Belajar
+    quiz: { last: "", ok: 0, total: 0 }, // Kuis harian Ruang Belajar
+    duel: { last: "", koin: 0 }      // koin dari duel pada tanggal "last" (batas harian, realtime.js)
   };
 }
 
@@ -159,6 +160,9 @@ function v20Sanitize(raw) {
   if (typeof q.last === "string" && /^\d{4}-\d{2}-\d{2}$/.test(q.last)) s.quiz.last = q.last;
   s.quiz.ok = toSafeInt(q.ok, 0, 1000000, 0);
   s.quiz.total = toSafeInt(q.total, 0, 1000000, 0);
+  const du = raw.duel || {};
+  if (typeof du.last === "string" && /^\d{4}-\d{2}-\d{2}$/.test(du.last)) s.duel.last = du.last;
+  s.duel.koin = toSafeInt(du.koin, 0, 1000000, 0);
   return s;
 }
 
