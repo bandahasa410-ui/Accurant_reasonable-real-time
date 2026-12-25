@@ -160,12 +160,24 @@ function pjBuild(THREE, buildHero, view, dunia) {
   const moteMat = new THREE.PointsMaterial({ size: 0.032, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 });
   const motes = new THREE.Points(mg, moteMat); motes.frustumCulled = false; stage.add(motes);
 
-  const hero = buildHero(THREE); stage.add(hero.group);
-  const mixer = new THREE.AnimationMixer(hero.group);
-  const idle = mixer.clipAction(hero.clips.idle); idle.play();
-  const casts = [hero.clips.cast1, hero.clips.atk2, hero.clips.cast2].map(function (c) { const a = mixer.clipAction(c); a.setLoop(THREE.LoopOnce, 1); return a; });
-  let nextCast = 0, flare = 0;
-  mixer.addEventListener("finished", function (e) { idle.reset().play(); e.action.crossFadeTo(idle, 0.2, false); });
+  let hero, mixer, idle, casts, nextCast=0, flare=0, selected;
+  function model(make) {
+    const hero=make(THREE), mixer=new THREE.AnimationMixer(hero.group);
+    hero.group.visible=false;
+    stage.add(hero.group);
+    const idle=mixer.clipAction(hero.clips.idle).play();
+    const casts=[hero.clips.cast1,hero.clips.atk2,hero.clips.cast2].map(c=>mixer.clipAction(c).setLoop(THREE.LoopOnce,1));
+    mixer.addEventListener("finished", e=>{idle.reset().play(); e.action.crossFadeTo(idle,.2,false);});
+    return {hero,mixer,idle,casts};
+  }
+  const standar=model(buildHero);
+  let daun;
+  function tampilkan(data) {
+    if(hero) hero.group.visible=false;
+    ({hero,mixer,idle,casts}=data);
+    hero.group.visible=true;
+    hero.group.rotation.y=yaw;
+  }
   function gaya() {
     if (casts.some(function (a) { return a.isRunning(); })) return;
     const a = casts[nextCast++ % casts.length];
@@ -252,9 +264,18 @@ function pjBuild(THREE, buildHero, view, dunia) {
       if (o.geometry) o.geometry.dispose();
       if (o.material) [].concat(o.material).forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
     });
-    renderer.dispose(); renderer.forceContextLoss(); el.remove();
+    daun?.hero.skeleton.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
   }
   function setMurid(m, anim) {
+    selected=m.id;
+    tampilkan(selected==="eric" && daun || standar);
+    if(selected==="eric" && !daun) {
+      import("../arena3d/eric.js").then(mod=>mod.siapkanEric()).then(make=>{
+        if(dead || !make || daun) return;
+        daun=model(make);
+        if(selected==="eric") { tampilkan(daun); if(anim) gaya(); }
+      });
+    }
     const c = new THREE.Color(m.warna), terang = c.clone().lerp(new THREE.Color(0xffffff), 0.35);
     if (hero.crystalMat) { hero.crystalMat.emissive = c; hero.crystalMat.color = terang; hero.crystalMat.emissiveIntensity = 1.2; }
     magic.color.copy(terang); ringMat.color.copy(terang); moteMat.color.copy(terang);

@@ -1,5 +1,26 @@
 # Panduan mengisi open world
 
+## Arunika 384
+
+Dunia luar memakai 8 × 8 sel, masing-masing 48 meter. Batas luar berada pada −216 hingga 168 meter untuk kedua sumbu. Inti desa dan delapan distrik di sekelilingnya mencakup 144 × 144 meter. Tiga interior memakai sel terpisah. ID misi, peti lama dan simpanan dipertahankan.
+
+| Arah dari alun-alun | Tujuan |
+|---|---|
+| Utara | Padang Goblin, Kemah Pemburu dan sarang tersegel |
+| Timur laut | Gerbang Raja dan tangga batu |
+| Timur | Danau Cermin, jembatan tiga lengkung dan air terjun |
+| Tenggara | Dusun Nelayan dan dermaga |
+| Selatan | Lembah Kincir, Mira, ladang dan ternak |
+| Barat daya | Tambang Kabut dan jembatan kayu |
+| Barat | Bukit Ek Tua |
+| Barat laut | Kuil Lumut di Hutan Purba |
+
+Gunakan `data/dunia.js` untuk mengatur wilayah, `medan.js` untuk jalur dan ketinggian, `bentang.js` untuk vegetasi dan `arunika.js` untuk bangunan. Perubahan jalur utama otomatis tampil di peta. Delapan peti tambahan berisi perban dan ramuan mana. Bangunan di pinggiran berfungsi sebagai dekorasi.
+
+Model `arena3d/eric.glb` berasal dari berkas Eric - Leaf magic. Pembaca `eric.js` dibuat khusus untuk struktur model tersebut. Efek sihir memakai sistem permainan. Tiga serangan dasar bergantian memakai waktu serang semula. Di arena, GLB diminta ketika Eric menjadi pemain atau lawan. Pratinjau memuatnya saat Eric dipilih.
+
+Jalankan `node tests/arunika384.mjs` dari root dengan Node 24 untuk memeriksa rig, klip, bentuk medan dan akses peti pada kisi satu meter. Uji ini tidak mengukur FPS atau menggambar piksel WebGL.
+
 ## Desa Arunika
 
 Jalankan dari server HTTP dan buka `arena3d/index.html?arena=petualang&murid=eric` untuk uji langsung. Dari game utama, buka **Pergi → Berpetualang**. Gunakan tombol kontekstual di layar atau T untuk berinteraksi, M untuk peta, dan B untuk tas.

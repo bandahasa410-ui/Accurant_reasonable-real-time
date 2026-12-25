@@ -8,7 +8,9 @@
 import * as THREE from "three";
 import * as L from "../lib.js";
 import { buildHero } from "../hero.js";
-import { cakrawala } from "./arunika.js";
+import { cakrawala } from "./bentang.js";
+import { lantai } from "./medan.js";
+export { lantai };
 import { makeSky } from "../world.js";
 import { buatDunia, keDunia, wilayah, wilayahDi, kotak, PEMBANGUN } from "./dunia.js";
 import { buatMonster } from "./monster.js";
@@ -31,7 +33,7 @@ export function buatLangit() {
   const u = sky.material.uniforms;
   u.uZen.value.set(0x647987); u.uHor.value.set(0xb9c2b8);
   u.uCd.value.set(0x78858a); u.uCl.value.set(0xe2dfcf);
-  return { group, sky, place() { }, update(t, camera) { sky.material.uniforms.uTime.value = t; sky.position.copy(camera.position); } };
+  return { group, sky, place() { }, update(t, camera) { group.userData.waktu(t); sky.material.uniforms.uTime.value = t; sky.position.copy(camera.position); } };
 }
 
 /** Arena kosong untuk loadLevel di main.js. Tembok diisi pemuat dunia. */
@@ -123,8 +125,8 @@ export function buatPetualang(env) {
     scene, level, terbuka: (w) => P.cekSyarat(w.syarat),
     isi(w, slot) {
       slot.tunggu = []; slot.tamu = [];
-      const taruh = (jenis, o, m, tinggi) => { const p = keDunia(w, o); m.g.position.set(p.x, 0, p.z); m.g.rotation.y = (o.hadap || 0) * D2R; scene.add(m.g); const t = { jenis, o, w, m, x: p.x, z: p.z, tinggi }; slot.tamu.push(t); tamu.push(t); return t; };
-      const kotakan = (t, lx, lz, h) => slot.boxes.push({ x0: t.x - lx, x1: t.x + lx, z0: t.z - lz, z1: t.z + lz, h, cam: false });
+      const taruh = (jenis, o, m, tinggi) => { const p = keDunia(w, o); m.g.position.set(p.x, lantai(p.x,p.z), p.z); m.g.rotation.y = (o.hadap || 0) * D2R; scene.add(m.g); const t = { jenis, o, w, m, x: p.x, z: p.z, tinggi }; slot.tamu.push(t); tamu.push(t); return t; };
+      const kotakan = (t, lx, lz, h) => slot.boxes.push({ x0: t.x - lx, x1: t.x + lx, z0: t.z - lz, z1: t.z + lz, h:h+t.m.g.position.y, cam: false });
       for (const n of w.npc || []) { const t = taruh("npc", n, buatNpc(n), 1.95); kotakan(t, 0.3, 0.3, 1.7); tag.set(t, ui.tag(NPC[n.id].nama, "npc")); }
       for (const p of w.peti || []) { const t = taruh("peti", p, modelPeti(), 0.9); t.k = P.petiDibuka(p.id) ? 1 : 0; t.m.buka(t.k); kotakan(t, 0.45, 0.3, 0.6); }
       // Pintu yang sudah tergambar pada fasad hanya memerlukan titik interaksi.
@@ -235,7 +237,10 @@ export function buatPetualang(env) {
     if (sini.bangun==="ruang") return keDunia(sini,sini.pintu[0]);
     const desa = wilayah(DUNIA.mulai);
     const tujuan = q.w.bangun==="ruang" ? keDunia(desa,desa.pintu.find(p=>p.ke[0]===q.w.id)) : q;
-    for (const z of (tujuan.z>hp.z ? [-22,22,48] : [48,22,-22])) {
+    if (hp.x>78 && hp.x<150 && Math.abs(hp.z)<2.6) return {x:76,z:0};
+    if (hp.x>144 && hp.z>-55 && hp.z<65) return Math.abs(hp.z)>1.8 ? {x:153,z:0} : {x:76,z:0};
+    if (Math.abs(hp.x)>24 && Math.abs(hp.z)<21) return {x:Math.sign(hp.x)*20,z:0};
+    for (const z of (tujuan.z>hp.z ? [-22,22,96] : [96,22,-22])) {
       if ((hp.z-z)*(tujuan.z-z)<0 && Math.abs(hp.z-z)>1.5) return {x:0,z:z+Math.sign(tujuan.z-hp.z)*2};
     }
     return tujuan;
@@ -276,7 +281,7 @@ export function buatPetualang(env) {
     }
     dunia.update(hp, waktu, dt);
     const w = wilayahDi(hp.x, hp.z);
-    if (w && w !== wilKini) { wilKini = w; ui.kabar(w.nama, true); if (w.titikAman) P.titik(w.id); P.datangi(w.id); }
+    if (w && w !== wilKini) { if(wilKini?.nama!==w.nama) ui.kabar(w.nama, true); wilKini = w; if (w.titikAman) P.titik(w.id); P.datangi(w.id); }
     if (w && w.aman && !mati && SK.H.hp < SK.H.maxHp) SK.H.hp = Math.min(SK.H.maxHp, SK.H.hp + SK.H.maxHp * 0.06 * dt);
 
     dekat = null; let bd = DEKAT;
@@ -297,6 +302,6 @@ export function buatPetualang(env) {
   }
 
   SK.initUnit(unit); segar(); SK.H.hp = SK.H.maxHp; SK.H.mp = SK.H.maxMp; keTitikAman();
-  return { update, papanNama, aksi, pakaiItem, ui, dunia, monster, tamu, progres: P, tahan: dunia.tahan, luar: dunia.luar, jeda: () => ui.terbuka() || !!mati, get mati() { return mati > 0; } };
+  return { update, kembali:keTitikAman, papanNama, aksi, pakaiItem, ui, dunia, monster, tamu, progres: P, tahan: dunia.tahan, luar: dunia.luar, jeda: () => ui.terbuka() || !!mati, get mati() { return mati > 0; } };
 }
 

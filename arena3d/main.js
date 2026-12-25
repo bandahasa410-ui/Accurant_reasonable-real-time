@@ -28,6 +28,7 @@ const DUEL = !!LAWAN && (window.ACCURANT_MURID || []).some(m => m.id === LAWAN) 
 const ADV = Q.get("arena") === "petualang";
 const ADVM = ADV ? await import("./petualang/petualang.js") : null;
 let adv = null;
+const ground = (x,z) => ADV ? ADVM.lantai(x,z) : 0;
 
 // kabut eksponensial biasa (bukan kuadrat): katedral & kota memudar pelan, tebing dan gunung tetap samar terlihat
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )", "exp( - fogDensity * vFogDepth )");
@@ -64,7 +65,7 @@ sun.shadow.mapSize.set(2048, 2048);
 { const c = sun.shadow.camera; c.left = -24; c.right = 24; c.top = 24; c.bottom = -24; c.near = 1; c.far = 95; }
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-if (ADV) { hemi.color.set(0xd2d7d6); hemi.groundColor.set(0xa59480); hemi.intensity = 2.05; sun.color.set(0xffecc8); sun.intensity = 2.06; scene.fog.color.set(0xb9c2b8); scene.fog.density = .012; }   // alam terbuka: lebih terang dari halaman bertembok
+if (ADV) { hemi.color.set(0xd2d7d6); hemi.groundColor.set(0xa59480); hemi.intensity = 2.05; sun.color.set(0xffecc8); sun.intensity = 2.06; scene.fog.color.set(0xb9c2b8); scene.fog.density = .019; }   // alam terbuka: lebih terang dari halaman bertembok
 
 /* ---------- dunia terbuka (dibangun sekali, dipindah sesuai arena) ---------- */
 const world = ADV ? ADVM.buatLangit() : buildWorld();
@@ -72,10 +73,15 @@ scene.add(world.group);
 scene.add(world.sky);
 
 /* ---------- murid ---------- */
-const hero = buildHero(THREE);
+let muridId = Q.get("murid");
+if (!muridId && !EMBED) { try { muridId = localStorage.getItem("accurant3d.murid"); } catch (_) { } }
+const playerId = (window.ACCURANT_MURID || []).find(m => m.id === (muridId||"").toLowerCase())?.id || "eric";
+const eric = (playerId==="eric" || (DUEL && LAWAN==="eric")) ? await (await import("./eric.js")).siapkanEric() : null;
+const hero = (playerId==="eric" && eric || buildHero)(THREE);
 hero.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
 // ringankan untuk HP: tongkat digabung per bahan, bagian badan berbahan sama digabung jadi satu mesh berkulit
 function optimizeHero(h) {
+  if (h.skill) return; // GLB sudah digabung, warna disimpan per vertex
   L.mergeStatic(h.staff);
   const sig = (m) => [m.type, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.emissiveIntensity, m.side, m.map ? m.map.uuid : "",
     m.transparent, m.opacity, m.flatShading, m.alphaTest, m.vertexColors, m.shininess, m.specular && m.specular.getHexString()].join("|");
@@ -115,6 +121,7 @@ const ACT = {
   run: mixer.clipAction(hero.clips.run),
   jump: mixer.clipAction(hero.clips.jump),
 };
+if (hero.clips.jog) ACT.jog = mixer.clipAction(hero.clips.jog);
 const ATK = hero.attacks.map(a => {
   const act = mixer.clipAction(a.clip);
   act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true;
@@ -277,7 +284,7 @@ function pushOut(p, r) {
 }
 // titik kamera boleh di sini? (di dalam batas arena, tidak di dalam tembok/menara)
 function camFree(p, m) {
-  if (p.y < 0.3) return false;
+  if (p.y < ground(p.x,p.z)+0.3) return false;
   for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < m) return false;
   for (const b of level.boxes) if (b.cam && p.y < b.h + m && p.x > b.x0 - m && p.x < b.x1 + m && p.z > b.z0 - m && p.z < b.z1 + m) return false;
   return true;
@@ -343,9 +350,10 @@ function setSprint(on) {
 }
 function runMsg(t) { const el = document.getElementById("castName"); if (!el) return; el.textContent = t; el.classList.add("on", "warn"); clearTimeout(runMsg.t); runMsg.t = setTimeout(() => el.classList.remove("on", "warn"), 1100); }
 function tryJump() {
-  if (exiting || hero.group.position.y > 0.01 || vy !== 0 || (adv && adv.jeda())) return;
+  if (exiting || hero.group.position.y > ground(hero.group.position.x,hero.group.position.z)+0.01 || vy !== 0 || (adv && adv.jeda())) return;
   if (SK && (SK.locked() || SK.rooted())) return;
   if (duel && !duel.running) return;
+  if (ACT.jog) ACT.jump.reset().play();
   vy = JUMP_V;
 }
 // SERANG: ketuk = ke lawan terdekat, tahan = menembak terus, tahan lalu geser = pilih arah sendiri (bidik.js)
@@ -395,6 +403,7 @@ function finishExit() {
   // dibuka sendiri (bukan dari game): kembali ke titik mulai
   exiting = null; doorArmed = false;
   if (level.exit) level.exit.door.setOpen(0);
+  if(adv) { adv.kembali(); fadeEl.style.opacity = "0"; return; }
   const sp = level.spawn; hero.group.position.set(sp.x, 0, sp.z); heroYaw = sp.yaw; camYaw = sp.camYaw; camPitch = 0.2; camDist = 5.4; camCur = camDist;
   camTarget.set(sp.x, 1.5, sp.z); speed = 0;
   fadeEl.style.opacity = "0";
@@ -471,9 +480,9 @@ function tryAttack(yaw = null) {
   if (duel && !duel.running) return false;
   if (atk && atk.t < ATK[atk.i].chain) return false;     // gerakan sebelumnya belum selesai
   if (atk) ATK[atk.i].fadeOut = true;
-  const a = ATK[0];
+  const i = hero.basic?.() ?? 0, a = ATK[i];
   a.act.reset(); a.act.paused = false; a.act.play(); a.fadeOut = false;
-  atk = { i: 0, t: 0, released: false, aimYaw: (yaw ?? aimYawFor(BASIC_RANGE)) + (SK && SK.blind() ? (Math.random() - 0.5) * 0.9 : 0) };   // buta: tembakan meleset
+  atk = { i, t: 0, released: false, aimYaw: (yaw ?? aimYawFor(BASIC_RANGE)) + (SK && SK.blind() ? (Math.random() - 0.5) * 0.9 : 0) };   // buta: tembakan meleset
   basicCd = a.chain;
   return true;
 }
@@ -482,8 +491,8 @@ function requestAttack(yaw) { if (!tryAttack(yaw)) queued = { yaw, t: 0.45 }; }
 
 /* ---------- gerakan skill: pakai klip serangan / angkat tongkat / tancap tongkat ---------- */
 const CAST_IDX = { shot: 0, sweep: 1, slam: 2, raise: 3, plant: 4 };
-function startCast(name, yaw, fn) {
-  const i = CAST_IDX[name] ?? 0;
+function startCast(name, yaw, fn, slot) {
+  const i = hero.skill?.(slot) ?? CAST_IDX[name] ?? 0;
   if (atk) ATK[atk.i].fadeOut = true;
   const a = ATK[i];
   a.act.reset(); a.act.paused = false; a.act.play(); a.fadeOut = false;
@@ -581,7 +590,15 @@ function step(dtReal) {
     if (sprintAcc >= 1) { const n = Math.floor(sprintAcc); sprintAcc -= n; SK.H.mp = Math.max(0, SK.H.mp - n); }
   }
   // lompat
-  if (vy !== 0 || hp.y > 0) { vy -= GRAV * dt; hp.y = Math.max(0, hp.y + vy * dt); if (hp.y <= 0) { if (vy < -3) sprite(sparkTex, tmp.copy(hp).setY(0.05), 0.5, 0.25, null, 0.5, 3); vy = 0; } }
+  const floorY=ground(hp.x,hp.z);
+  if (vy !== 0 || hp.y > ground(px,pz)+.001) {
+    vy -= GRAV * dt;
+    hp.y = Math.max(floorY,hp.y+vy*dt);
+    if(hp.y<=floorY){
+      if(vy < -3) sprite(sparkTex,tmp.copy(hp).setY(floorY+.05),.5,.25,null,.5,3);
+      vy=0;
+    }
+  } else hp.y=floorY;
 
   // bobot animasi (semua dicampur halus)
   runW += (Math.min(1, speed / (RUN_SPEED * 0.5)) - runW) * Math.min(1, dt * 12);
@@ -594,11 +611,14 @@ function step(dtReal) {
     a.act.setEffectiveWeight(a.w); atkSum += a.w;
   }
   const loco = Math.max(0, 1 - atkSum);
-  airW += ((hp.y > 0.05 ? 1 : 0) - airW) * Math.min(1, dt * 14);
+  airW += ((hp.y > floorY + 0.05 ? 1 : 0) - airW) * Math.min(1, dt * 14);
   ACT.jump.setEffectiveWeight(loco * airW);
   ACT.idle.setEffectiveWeight(loco * (1 - airW) * (1 - runW));
-  ACT.run.setEffectiveWeight(loco * (1 - airW) * runW);
-  ACT.run.setEffectiveTimeScale(Math.max(0.6, speed / RUN_SPEED));
+  const stride = loco * (1 - airW) * runW;
+  const sprintMix = ACT.jog ? THREE.MathUtils.smoothstep(speed, RUN_SPEED, SPRINT_SPEED) : 1;
+  ACT.jog?.setEffectiveWeight(stride * (1-sprintMix)).setEffectiveTimeScale(Math.max(.6,speed/RUN_SPEED));
+  ACT.run.setEffectiveWeight(stride * sprintMix);
+  ACT.run.setEffectiveTimeScale(Math.max(0.6, speed / (ACT.jog ? SPRINT_SPEED : RUN_SPEED)));
   mixer.update(playerKO ? 0 : dt);
   hero.bones.root.rotation.x += ((playerKO ? -1.45 : 0) - hero.bones.root.rotation.x) * Math.min(1, dt * 4);   // kalah: rebah
 
@@ -619,7 +639,7 @@ function step(dtReal) {
     const stepLen = 16 * dt;
     b.core.position.addScaledVector(b.dir, stepLen);
     const spent = Math.hypot(b.core.position.x - b.x0, b.core.position.z - b.z0) > BASIC_RANGE;   // sudah 5 meter: padam
-    b.core.position.y += (1.25 - b.core.position.y) * Math.min(1, dt * 10);    // terbang setinggi dada
+    b.core.position.y += (ground(b.core.position.x,b.core.position.z)+1.25 - b.core.position.y) * Math.min(1, dt * 10);    // terbang setinggi dada
     boltLight.position.copy(b.core.position); boltLight.intensity = 3;
     if (Math.random() < 0.9) sprite(sparkTex, b.core.position, 0.16, 0.22, b.dir.clone().multiplyScalar(-0.5), 0.7, -0.5);
     const bdmg = 11 + Math.floor(Math.random() * 6);   // tembakan biasa 11-16, tanpa elemen
@@ -677,7 +697,7 @@ function step(dtReal) {
 
   if (SK) SK.update(dt);
   if (bot) bot.update(dt);
-  if (adv) { adv.update(dt, dtReal, camYaw); sun.position.set(hp.x - 14, 32, hp.z + 18); sun.target.position.set(hp.x, 0, hp.z); }   // bayangan ikut murid di dunia luas
+  if (adv) { adv.update(dt, dtReal, camYaw); sun.position.set(hp.x - 14, 32+floorY, hp.z + 18); sun.target.position.set(hp.x, floorY, hp.z); }   // bayangan ikut murid di dunia luas
   if (duel) duelStep(dtReal);
 
   // pintu keluar: dekat lingkaran di depan pintu -> tanya dulu
@@ -702,7 +722,7 @@ function step(dtReal) {
     else if (camHold <= 0 && speed > 0.4) camYaw += Math.sin(behind) * CAM_TURN * Math.min(1, speed / RUN_SPEED) * dt;   // lari ke arah kamera: tidak berbalik mendadak
   }
   // kamera orang ketiga: mengikuti halus, tidak pernah masuk ke tembok/menara
-  camTarget.lerp(tmp.copy(hp).setY(1.5), Math.min(1, dtReal * 9));
+  camTarget.lerp(tmp.copy(hp).setY(ground(hp.x,hp.z)+1.5), Math.min(1, dtReal * 9));
   const cp = Math.cos(camPitch);
   off.set(Math.sin(camYaw) * cp, Math.sin(camPitch), Math.cos(camYaw) * cp);
   let allow = camDist;
@@ -737,14 +757,13 @@ function onResize() {
 addEventListener("resize", onResize); onResize();
 
 /* ---------- skill murid (data arena3d/murid.js) ---------- */
-let muridId = Q.get("murid");
-if (!muridId && !EMBED) { try { muridId = localStorage.getItem("accurant3d.murid"); } catch (_) { } }
+
 SK = createSkills({
   scene, hero, dummies, muridId, lights: { hemi, sun },
   self: () => (bot || ADV ? playerUnit : null), foe: () => (bot ? bot.unit : null),
   blocked: (p) => boltBlocked(p),
   pushWalls: (p, r) => pushWalls(p, r),
-  moveHero: (p, wallsOnly) => { hero.group.position.set(p.x, 0, p.z); if (wallsOnly) pushWalls(hero.group.position, HR); else pushOut(hero.group.position, HR); },
+  moveHero: (p, wallsOnly) => { hero.group.position.set(p.x, ground(p.x,p.z), p.z); if (wallsOnly) pushWalls(hero.group.position, HR); else pushOut(hero.group.position, HR); },
   getYaw: () => heroYaw,
   setYaw: (y) => { heroYaw = y; hero.group.rotation.y = y; },
   camYaw: () => camYaw,
@@ -784,7 +803,7 @@ function setupDuel() {
   const sp = level.spawn;
   const foeSpot = { x: -sp.x * 0.85, z: -sp.z * 0.85 };     // seberang titik mulai pemain
   bot = createBot({
-    scene, foeId: LAWAN, pos: foeSpot, yaw: Math.atan2(sp.x - foeSpot.x, sp.z - foeSpot.z),
+    scene, buildEric: eric, foeId: LAWAN, pos: foeSpot, yaw: Math.atan2(sp.x - foeSpot.x, sp.z - foeSpot.z),
     playerUnit, playerPos: () => hero.group.position,
     blocked: (p) => boltBlocked(p), pushWalls: (p, r) => pushWalls(p, r), pushOut: (p, r) => pushOut(p, r),
     optimize: Q.has("full") ? null : optimizeHero,
@@ -868,9 +887,10 @@ if (DUEL) startKey = "benteng";
 loadLevel(LEVELS[startKey] ? startKey : "latih");
 if (DUEL) { document.body.classList.add("duel"); setupDuel(); }
 if (ADV) {
+  if (!EMBED) document.getElementById("btnExit").textContent="Ke desa";
   document.body.classList.add("duel");      // menu pilih arena disembunyikan
   document.querySelector("#doorAsk p").textContent = "Progres petualanganmu sudah tersimpan.";
-  document.getElementById("doorStay").textContent = "Lanjut main"; askMenuTitle = "Keluar dari petualangan?";
+  document.getElementById("doorStay").textContent = "Lanjut main"; askMenuTitle = EMBED ? "Keluar dari petualangan?" : "Kembali ke alun-alun?";
   let simpanan = null; try { simpanan = window.localStorage; } catch (_) { }
   adv = ADVM.buatPetualang({
     scene, camera, SK, hero, unit: playerUnit, dummies, simpanan,
@@ -878,8 +898,8 @@ if (ADV) {
     pushOut: (p, r) => pushOut(p, r), terhalang: (p) => boltBlocked(p), kirim: tellGame, sibuk: () => !!(exiting || askFrom),
     tumbang: (on) => { playerKO = on; if (on) { atk = null; input.atkHeld = false; setSprint(false); } else hero.bones.root.rotation.x = 0; },
     pindah: (x, z, yaw) => {
-      hero.group.position.set(x, 0, z); heroYaw = yaw; hero.group.rotation.y = yaw; camYaw = yaw + Math.PI; camPitch = 0.2; camDist = 5.4; camCur = camDist;
-      camTarget.set(x, 1.5, z); atk = null; queued = null; camHold = 0; speed = 0; vy = 0; slide.set(0, 0, 0);
+      hero.group.position.set(x, ground(x,z), z); heroYaw = yaw; hero.group.rotation.y = yaw; camYaw = yaw + Math.PI; camPitch = 0.2; camDist = 5.4; camCur = camDist;
+      camTarget.set(x, 1.5+ground(x,z), z); atk = null; queued = null; camHold = 0; speed = 0; vy = 0; slide.set(0, 0, 0);
       for (let i = bolts.length - 1; i >= 0; i--) removeBolt(i);
     },
   });
@@ -911,7 +931,7 @@ window.__test = {
   get level() { return level; }, get adv() { return adv; },
   get camYaw() { return camYaw; }, get heroYaw() { return heroYaw; },
   setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; camCur = d; },
-  setHero: (x, z, yaw) => { hero.group.position.set(x, 0, z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5, z); },
+  setHero: (x, z, yaw) => { hero.group.position.set(x, ground(x,z), z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5+ground(x,z), z); },
   setSlow: v => slow = v, step, render: () => renderer.render(scene, camera),
   advance(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n; i++) step(1 / 30); renderer.render(scene, camera); },
   state: () => ({ level: levelKey, atk: atk && { i: atk.i, t: +atk.t.toFixed(2) }, speed: +speed.toFixed(2), pos: [+hero.group.position.x.toFixed(2), +hero.group.position.z.toFixed(2)], cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),

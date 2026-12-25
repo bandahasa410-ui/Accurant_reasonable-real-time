@@ -13,6 +13,8 @@
    ============================================ */
 import * as THREE from "three";
 import * as L from "../lib.js";
+import { tepi } from "./medan.js";
+import { garisHutan } from "./bentang.js";
 import { ARUNIKA } from "./arunika.js";
 import { DUNIA, WILAYAH } from "./data/dunia.js";
 
@@ -56,9 +58,9 @@ const jarakKotak = (k, x, z) => Math.hypot(Math.max(k.x0 - x, 0, x - k.x1), Math
  *        isi(w, slot) memasang NPC/monster/peti/pintu, kosongkan(slot) melepasnya }
  */
 export function buatDunia(env) {
+  const siluet=garisHutan(env.scene,WILAYAH);
   const aktif = new Map();     // id -> { w, k, bangunan, segel, terisi, ... }
-  // tanah jauh di luar wilayah, ikut murid, supaya cakrawala tidak bolong
-  const jauh = new THREE.Mesh(new THREE.CircleGeometry(1200, 48), L.lam({ color: 0x656b40 })); jauh.rotation.x = -Math.PI / 2; jauh.position.y = -0.06; env.scene.add(jauh);
+
 
   function hitungTembok() {
     const { boxes, circles } = env.level; boxes.length = 0; circles.length = 0;
@@ -85,12 +87,14 @@ export function buatDunia(env) {
     if (buka) { lepasSegel(a); if (!a.terisi) { a.terisi = true; env.isi(a.w, a); hitungTembok(); } }
   }
   function muat(w) {
+    siluet(w,false);
     const k = K.get(w.id), bangunan = PEMBANGUN[w.bangun](w, k.x1 - k.x0, k.z1 - k.z0);
     bangunan.group.position.set(k.cx, 0, k.cz); env.scene.add(bangunan.group);
     const a = { w, k, bangunan, segel: null, terisi: false, boxes: [] };
     aktif.set(w.id, a); cocokkan(a); hitungTembok();
   }
   function lepas(a) {
+    siluet(a.w,true);
     if (a.terisi) env.kosongkan(a);
     lepasSegel(a); env.scene.remove(a.bangunan.group);
     a.bangunan.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
@@ -100,7 +104,7 @@ export function buatDunia(env) {
 
   /** Panggil tiap frame. semua = muat semua yang dekat sekaligus (saat mulai / pindah lewat pintu). */
   function update(p, t, dt, semua) {
-    jauh.position.x = p.x; jauh.position.z = p.z;
+
     for (const a of [...aktif.values()]) if (jarakKotak(a.k, p.x, p.z) > DUNIA.radiusLepas) lepas(a);
     const antre = WILAYAH.filter(w => !aktif.has(w.id) && jarakKotak(K.get(w.id), p.x, p.z) < DUNIA.radiusMuat).sort((a, b) => jarakKotak(K.get(a.id), p.x, p.z) - jarakKotak(K.get(b.id), p.x, p.z));
     for (const w of semua ? antre : antre.slice(0, 1)) muat(w);    // satu wilayah per frame supaya tidak tersendat
@@ -112,6 +116,7 @@ export function buatDunia(env) {
   const boleh = (x, z) => { const w = wilayahDi(x, z); return !!w && env.terbuka(w); };
   /** Dorong p kembali ke wilayah yang terbuka. */
   function tahan(p, r) {
+    tepi(p,r);
     let w = wilayahDi(p.x, p.z);
     if (!w || !env.terbuka(w)) {
       let dekat = Infinity; w = null;

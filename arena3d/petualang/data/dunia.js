@@ -50,7 +50,7 @@ export const WILAYAH = [
     pintu: [{ id: "keluar_hotel", nama: "Ke alun-alun", x: 0, z: 7.6, ke: ["lapangan_uji", 6, 6], yaw: 270, terpasang: true }],
   },
   {
-    id: "lembah", nama: "Lembah Kincir", sel: [0, 1, 1, 1], bangun: "lembah", aman: true,
+    id: "lembah", nama: "Lembah Kincir", sel: [0, 2, 1, 1], bangun: "lembah", aman: true,
     npc: [{ id: "mira", x: -6, z: -11, hadap: 70 }],
     peti: [{ id: "peti_kincir", x: 9, z: 14, isi: { inti_mana: 1, perban: 2 },
       syarat: { misi: "kiriman" }, pesanKunci: "Minta izin Mira di dekat lumbung, di utara jembatan." }],
@@ -58,7 +58,7 @@ export const WILAYAH = [
   {
     id: "padang_goblin",
     nama: "Padang Goblin",
-    sel: [0, -1, 1, 1],
+    sel: [0, -2, 1, 1],
     bangun: "rimba",
     warna: [82, 80, 54],
     npc: [], peti: [], pintu: [],
@@ -75,7 +75,7 @@ export const WILAYAH = [
   {
     id: "sarang_pohon",
     nama: "Sarang Monster Pohon",
-    sel: [0, -2, 1, 1],
+    sel: [0, -3, 1, 1],
     bangun: "rimba",
     warna: [52, 62, 48],
     syarat: { misi: "ujian_guild", tahapMin: 1 },            // terkunci sampai syarat terpenuhi
@@ -87,3 +87,31 @@ export const WILAYAH = [
   },
 ];
 
+
+// Dunia luar 8 × 8. Interior berada di luar kisi ini.
+const nama = {
+  kota:"Pinggiran Arunika", barat:"Padang Angin", kuil:"Hutan Purba",
+  utara:"Rimba Utara", timur:"Danau Cermin", puing:"Kerajaan yang Hilang",
+  selatan:"Ladang Selatan", dusun:"Dusun Nelayan", tambang:"Tambang Kabut"
+};
+const lokasi = {
+  "-3,-3":["kuil_lumut","Kuil Lumut",5,-4],
+  "-3,0":["ek_tua","Bukit Ek Tua",-4,3],
+  "-3,2":["galian","Tambang Kabut",6,-8],
+  "2,-3":["gerbang_lama","Gerbang Raja",0,-13],
+  "2,2":["nelayan","Dusun Nelayan",-9,-4],
+  "-1,-3":["perkemahan","Kemah Pemburu",7,5],
+  "1,3":["gandum","Kincir Selatan",-7,4],
+  "2,-1":["air_terjun","Air Terjun Bertingkat",0,-16]
+};
+for(let z=-4;z<=3;z++) for(let x=-4;x<=3;x++){
+  if(WILAYAH.some(w=>w.sel[0]===x && w.sel[1]===z)) continue;
+  const bioma = z < -1 ? (x < -1 ? "kuil" : x>0 ? "puing":"utara")
+    : z > 1 ? (x < -1 ? "tambang" : x>1 ? "dusun":"selatan")
+    : x < -1 ? "barat" : x>1 ? "timur" : "kota";
+  const t=lokasi[[x,z]];
+  const w={id:t?.[0] || "luar_"+(x+4)+"_"+(z+4),nama:t?.[1] || nama[bioma],
+    sel:[x,z,1,1],aman:true,bioma,bangun:bioma==="kota"?"pinggir":"alam"};
+  if(t) w.peti=[{id:"peti_"+t[0],x:t[2],z:t[3],isi:{perban:1, inti_mana:1}}];
+  WILAYAH.push(w);
+}

@@ -1263,7 +1263,7 @@ export function createSkills(ctx) {
     const c = { yaw, tgt, pt, cost };
     const go = () => { try { RUN[sk.k](sk, c); } catch (err) { console.error(err); } };
     if (sk.a === "none") { ctx.setYaw(yaw); go(); }
-    else ctx.playCast(sk.a, yaw, go);
+    else ctx.playCast(sk.a, yaw, go, i);
     return true;
   }
 

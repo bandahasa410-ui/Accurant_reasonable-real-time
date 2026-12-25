@@ -1,0 +1,74 @@
+// Koordinat absolut. Peta, medan, penempatan tanaman dan jalur memakai data yang sama.
+export const jalan = [
+  [[0,-206],[0,-72],[0,72],[0,120],[-7,142],[0,165]],
+  [[-206,13],[-178,9],[-151,5],[-133,-5],[-108,-8],[-82,0],[163,0]],
+  [[-144,1],[-130,-37],[-143,-78],[-152,-116],[-144,-144],[-120,-170],[-83,-157],[-48,-142],[0,-135]],
+  [[-144,1],[-163,47],[-144,76],[-144,110],[-118,124],[-76,136],[-34,143],[-7,142],[48,144],[83,127],[96,96],[112,72],[154,53],[160,0]],
+  [[0,-95],[48,-103],[96,-99],[96,-144],[131,-166],[149,-199]],
+  [[48,0],[48,-48],[48,-103]], [[-48,0],[-48,-48],[-69,-103],[-48,-142]],
+  [[-48,0],[-48,48],[-61,89],[-76,136]], [[48,0],[48,48],[46,107],[48,144]],
+  [[78,0],[70,-42],[90,-61],[96,-99]],[[78,0],[70,43],[96,96]],
+  [[-48,-48],[48,-48]], [[-48,48],[48,48]], [[24,96],[46,107],[96,96]]
+];
+const garis=jalan.flatMap(l=>l.slice(1).map(([u,v],i)=>{
+  const [x,z]=l[i],a=u-x,b=v-z;
+  return {x,z,a,b,k:1/(a*a+b*b)};
+}));
+const clamp=t=>Math.min(1,Math.max(0,t));
+const ramp=t=>(t=clamp(t),t*t*(3-2*t));
+export function jarakJalan(x,z) {
+  let d=1e6;
+  for(const g of garis){
+    const u=x-g.x,v=z-g.z,t=clamp((u*g.a+v*g.b)*g.k);
+    d=Math.min(d,(u-t*g.a)**2+(v-t*g.b)**2);
+  }
+  return Math.sqrt(d);
+}
+export const danau=(x,z)=>Math.hypot((x-112)/32,(z-5)/62);
+export const jurang=(x,z)=>Math.max(Math.abs(x+144)/19, Math.abs(z-102)/5);
+export function tinggi(x,z) {
+  if(x>169) return 0;
+  const sisi=Math.max(Math.abs(x)-72,Math.abs(z)-72);
+  if(sisi<=0) return 0;
+  const bukit=ramp(sisi/30)*ramp((Math.abs(x)-24)/23);
+  const barat=ramp((-x-68)/59);
+  const utara=ramp((-z-92)/70);
+  let h=bukit*(1.3+barat*5+utara*4)*(1+.39*Math.sin(x*.081+z*.04)+.34*Math.cos(z*.127-x*.022)+.22*Math.sin(x*.17+z*.088));
+  // Teras batu di bawah reruntuhan dan bibir tambang.
+  h*=ramp((Math.max(Math.abs(x+144),Math.abs(z-96))-20)/19);
+  h*=ramp((Math.max(Math.abs(x-96),Math.abs(z+144))-20)/18);
+  h+=ramp((-z-140)/6)*ramp((22-Math.abs(x-96))/9)*ramp((z+168)/8)*2;
+  const d=danau(x,z);
+  h*=ramp((d-1.1)/.42);
+  h*=ramp((Math.max(Math.abs(x-96),Math.abs(z-96))-23)/17);
+  h*=ramp((Math.max(Math.abs(x-48),Math.abs(z-144))-21)/16);
+  return h-4*ramp((1.06-d)/.18)-6*ramp((1.2-jurang(x,z))/.51);
+}
+export function lantai(x,z) {
+  if(x>75 && x<149 && Math.abs(z)<2.5) return .07;
+  if(Math.abs(x-112)<1.9 && z>54 && z<72) return .1;
+  if(Math.abs(x+144)<1.72 && Math.abs(z-102)<6.6) return .08;
+  return tinggi(x,z);
+}
+// Proyeksi ke tepi terdekat termasuk sisi jembatan dan dermaga.
+export function tepi(p,r) {
+  const d=danau(p.x,p.z);
+  if(d===0){ p.z=0; return; }
+  if(d<1.054){
+    const x=112+(p.x-112)*1.054/d,z=5+(p.z-5)*1.054/d;
+    const bridge=Math.abs(p.z)-(2.45-r);
+    const pier=Math.abs(p.x-112)-(1.86-r);
+    const bank=Math.hypot(p.x-x,p.z-z);
+    if(bridge<bank) p.z=Math.sign(p.z)*Math.min(Math.abs(p.z),2.45-r);
+    else if(p.z>50 && Math.hypot(Math.max(0,pier),Math.max(0,54+r-p.z))<bank){
+      p.x=112+Math.sign(p.x-112)*Math.min(Math.abs(p.x-112),1.86-r);
+      p.z=Math.max(p.z,54+r);
+    } else {p.x=x;p.z=z;}
+  }
+  const u=p.x+144,v=p.z-102;
+  if(Math.abs(u)<22.7 && Math.abs(v)<6){
+    if(Math.abs(u)-1.6+r<6-Math.abs(v)) p.x=-144+Math.sign(u)*Math.min(Math.abs(u),1.6-r);
+    else if(22.7-Math.abs(u)<6-Math.abs(v)) p.x=-144+22.7*Math.sign(u);
+    else p.z=102+6*(v<0?-1:1);
+  }
+}

@@ -42,7 +42,7 @@ function reach(sk) {
  *        pushOut(p,r), optimize(hero), makeGhost(), running(), onBasic(from, dir), basicRange }
  */
 export function createBot(env) {
-  const hero = buildHero(THREE);
+  const hero = (env.foeId==="eric" && env.buildEric || buildHero)(THREE);
   hero.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
   if (env.optimize) env.optimize(hero);
   env.scene.add(hero.group);
@@ -89,7 +89,7 @@ export function createBot(env) {
     getYaw: () => yaw, setYaw: (y) => { yaw = y; g.rotation.y = y; },
     camYaw: () => yaw, aimYaw: () => aimYawToPlayer(),
     busy: () => !env.running(), casting: () => !!(atk && atk.skill && !atk.released),
-    playCast: (name, y, fn) => startAnim(CAST_IDX[name] ?? 0, y, fn),
+    playCast: (name, y, fn, slot) => startAnim(hero.skill?.(slot) ?? CAST_IDX[name] ?? 0, y, fn),
     makeGhost: env.makeGhost,
   });
   SKB.onLevel();
@@ -117,7 +117,7 @@ export function createBot(env) {
   }
   function basic() {
     aimErr = (Math.random() - 0.5) * (SKB.blind() ? 0.9 : 0.16);
-    startAnim(0, aimYawToPlayer(), null);
+    startAnim(hero.basic?.() ?? 0, aimYawToPlayer(), null);
     basicCd = 0.5;
   }
 

@@ -16,8 +16,7 @@
    30 murid Akademi (data arena3d/murid.js: HP, MP, regen, 4 skill). Yang bisa dipakai
    hanya murid yang dimiliki (unlocks.js); lawan bot boleh murid mana saja.
    Murid yang dipilih dikirim ke arena 3D lewat ?murid=, lawan duel lewat ?lawan=.
-   Untuk sementara semua murid memakai model 3D yang sama, warna sihir & efek
-   skill yang beda. Dimuat paling akhir (setelah backButton.js).
+   Eric memakai model GLB khusus. Murid lain memakai model Akademi. Dimuat paling akhir (setelah backButton.js).
    ============================================ */
 
 const RT_MURID_KEY = "accurant_stage_murid";
