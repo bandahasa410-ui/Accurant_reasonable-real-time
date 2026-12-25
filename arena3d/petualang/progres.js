@@ -133,6 +133,14 @@ export function buatProgres(simpanan, kabar = () => { }) {
     tambahItem(p.isi); majuSemua(); simpan();
     return true;
   }
+  function tukar(bahan) {
+    const hasil = bahan === "taring_goblin" ? "perban" : bahan === "bijih_besi" ? "inti_mana" : null;
+    if (!hasil || !s.tas[bahan]) return "Bahan tidak cukup. Cari di Padang Goblin.";
+    if ((s.tas[hasil] || 0) >= ITEM[hasil].maks) return "Tas sudah penuh untuk " + ITEM[hasil].nama;
+    if (--s.tas[bahan] === 0) delete s.tas[bahan];
+    tambahItem({ [hasil]: 1 }); majuSemua(); simpan();
+    return null;
+  }
   function pakai(id) {
     if (!s.tas[id] || !ITEM[id].pakai) return null;
     if (--s.tas[id] === 0) delete s.tas[id];
@@ -144,10 +152,11 @@ export function buatProgres(simpanan, kabar = () => { }) {
   }
 
   return {
-    get data() { return s; }, simpan, cekSyarat, mulaiMisi, kalahkan, bukaPeti, pakai, sudahMati, tahapKini,
+    get data() { return s; }, simpan, tukar, cekSyarat, mulaiMisi, kalahkan, bukaPeti, pakai, sudahMati, tahapKini,
     bicara: (npc) => tandai("bicara", npc),
     datangi: (w) => tandai("datangi", w),
     titik: (w) => { if (s.wilayah !== w) { s.wilayah = w; simpan(); } },
     petiDibuka: (id) => s.peti.includes(id),
   };
 }
+

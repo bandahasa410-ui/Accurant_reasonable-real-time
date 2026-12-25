@@ -29,6 +29,7 @@ export function cekData(pembangun, model) {
     if (pembangun && !ada(pembangun, w.bangun)) salah.push(`${w.id}: pembangun "${w.bangun}" tidak ada di dunia.js`);
     syarat(w.syarat, w.id);
     const dalam = (o, nama) => { if (Math.abs(o.x) > lw * S / 2 - 1 || Math.abs(o.z) > lh * S / 2 - 1) salah.push(`${w.id}: ${nama} berada di luar wilayah`); };
+    for (const o of [...w.pintu || [], ...w.layanan || []]) dalam(o, o.id);
     if (w.titikAman) dalam(w.titikAman, "titikAman");
     for (const n of w.npc || []) { dalam(n, n.id); npcAda.add(n.id); if (!ada(NPC, n.id)) salah.push(`${w.id}: NPC "${n.id}" tidak ada di dialog.js`); }
     const mid = new Set();
@@ -39,7 +40,15 @@ export function cekData(pembangun, model) {
     }
     for (const p of w.peti || []) { dalam(p, p.id); if (petiId.has(p.id)) salah.push(`peti "${p.id}" ditulis dua kali`); petiId.add(p.id); item(p.isi, p.id); syarat(p.syarat, p.id); }
   }
-  for (const w of WILAYAH) for (const p of w.pintu || []) { syarat(p.syarat, p.id); if (!wil.has(p.ke[0])) salah.push(`${w.id}: pintu "${p.id}" menuju wilayah yang tidak ada`); }
+  for (const w of WILAYAH) for (const p of w.pintu || []) {
+    syarat(p.syarat,p.id);
+    const [id,x,z] = p.ke || [], tujuan = wil.get(id);
+    if (!tujuan) salah.push(w.id + ": tujuan pintu " + p.id + " tidak ada");
+    else if (!Number.isFinite(x) || !Number.isFinite(z) ||
+      Math.abs(x) >= tujuan.sel[2]*S/2 || Math.abs(z) >= tujuan.sel[3]*S/2) {
+      salah.push(w.id + ": titik kedatangan " + p.id + " di luar " + id);
+    }
+  }
   const mulai = wil.get(DUNIA.mulai);
   if (!mulai || !mulai.titikAman) salah.push("DUNIA.mulai harus wilayah yang punya titikAman");
   for (const [id, m] of Object.entries(MONSTER)) { if (model && !ada(model, m.model)) salah.push(`${id}: model "${m.model}" tidak ada di model.js`); for (const j of m.jatuhan || []) item({ [j.item]: 1 }, id); }
@@ -65,3 +74,4 @@ if (typeof process !== "undefined" && process.argv && /petualang[\\/]cek\.js$/.t
   console.log(s.length ? s.join("\n") : "Isi dunia aman, tidak ada kesalahan.");
   process.exitCode = s.length ? 1 : 0;
 }
+

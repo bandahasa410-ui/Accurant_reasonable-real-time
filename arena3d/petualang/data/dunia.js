@@ -1,6 +1,6 @@
 /* ============================================
    ACCURANT STAGE - SLOT DUNIA (mode petualangan)
-   Open world nanti diisi DI FILE INI. Mesin (dunia.js, petualang.js) tidak perlu dibongkar.
+   Wilayah terbuka dan interior diatur di sini. Mesin (dunia.js, petualang.js) tidak perlu dibongkar.
    Cara menambah wilayah, NPC, musuh, peti, pintu: baca ../PANDUAN_DUNIA.md
 
    UKURAN DUNIA
@@ -21,22 +21,45 @@ export const DUNIA = {
 /* Semua posisi di dalam wilayah dihitung dari TENGAH wilayahnya, jadi wilayah bisa dipindah
    cukup dengan mengganti "sel". Isi yang tidak dipakai boleh dihapus. */
 export const WILAYAH = [
+  // ID lama dipertahankan untuk simpanan yang sudah ada.
   {
-    id: "lapangan_uji",
-    nama: "Lapangan Uji",
-    sel: [0, 0, 1, 1],                       // [x, z, lebar, panjang] dalam sel
-    bangun: "lapangan",                      // pembangun pemandangan (lihat PEMBANGUN di dunia.js)
-    warna: [70, 82, 58],                     // warna tanah untuk pembangun "lapangan"
-    aman: true,                              // HP pulih pelan di sini
-    titikAman: { x: 0, z: 12, yaw: 180 },    // tempat mulai & bangun lagi setelah tumbang (derajat, 180 = menghadap utara)
-    npc: [{ id: "penjaga_guild", x: 0, z: 3, hadap: 0 }],
-    monster: [], peti: [], pintu: [],
+    id: "lapangan_uji", nama: "Desa Arunika", sel: [0, 0, 1, 1], bangun: "desa",
+    aman: true, titikAman: { x: -1.2, z: 9, yaw: 180 },
+    pintu: [
+      { id: "guild", nama: "Balai Guild", x: -8, z: -7.2, ke: ["balai", 0, 4], terpasang: true },
+      { id: "toko", nama: "Toko Bekal", x: 9, z: -5.7, ke: ["kedai", 0, 4], terpasang: true },
+      { id: "hotel", nama: "Hotel Lentera", x: 8.7, z: 6, ke: ["kamar", 0, 4], terpasang: true },
+    ],
+    layanan: [
+      { id: "papan", nama: "Papan pengumuman", aksi: "Baca", x: -4.4, z: -5.9 },
+    ],
+  },
+  {
+    id: "balai", nama: "Balai Guild", sel: [5, 0, 1, 1], bangun: "ruang", aman: true,
+    npc: [{ id: "penjaga_guild", x: 0, z: -3.5 }],
+    pintu: [{ id: "keluar_guild", nama: "Ke alun-alun", x: 0, z: 7.6, ke: ["lapangan_uji", -8, -4.6], yaw: 0, terpasang: true }],
+  },
+  {
+    id: "kedai", nama: "Toko Bekal", sel: [8, 0, 1, 1], bangun: "ruang", aman: true,
+    npc: [{ id: "saudagar", x: 0, z: -3.5 }],
+    pintu: [{ id: "keluar_toko", nama: "Ke alun-alun", x: 0, z: 7.6, ke: ["lapangan_uji", 9, -3], yaw: 0, terpasang: true }],
+  },
+  {
+    id: "kamar", nama: "Hotel Lentera · Kamar 01", sel: [11, 0, 1, 1], bangun: "ruang", aman: true,
+    layanan: [{ id: "tidur", nama: "Tempat tidur", aksi: "Istirahat", x: -3.3, z: -3.5 }],
+    pintu: [{ id: "keluar_hotel", nama: "Ke alun-alun", x: 0, z: 7.6, ke: ["lapangan_uji", 6, 6], yaw: 270, terpasang: true }],
+  },
+  {
+    id: "lembah", nama: "Lembah Kincir", sel: [0, 1, 1, 1], bangun: "lembah", aman: true,
+    npc: [{ id: "mira", x: -6, z: -11, hadap: 70 }],
+    peti: [{ id: "peti_kincir", x: 9, z: 14, isi: { inti_mana: 1, perban: 2 },
+      syarat: { misi: "kiriman" }, pesanKunci: "Minta izin Mira di dekat lumbung, di utara jembatan." }],
   },
   {
     id: "padang_goblin",
     nama: "Padang Goblin",
     sel: [0, -1, 1, 1],
-    bangun: "lapangan",
+    bangun: "rimba",
     warna: [82, 80, 54],
     npc: [], peti: [], pintu: [],
     monster: [
@@ -53,13 +76,14 @@ export const WILAYAH = [
     id: "sarang_pohon",
     nama: "Sarang Monster Pohon",
     sel: [0, -2, 1, 1],
-    bangun: "lapangan",
+    bangun: "rimba",
     warna: [52, 62, 48],
     syarat: { misi: "ujian_guild", tahapMin: 1 },            // terkunci sampai syarat terpenuhi
     pesanKunci: "Segel sihir menutup sarang ini.",
     npc: [],
     monster: [{ id: "pohon", jenis: "monster_pohon", x: 0, z: -4, level: 1, sekali: true }],
     peti: [{ id: "peti_sarang", x: 0, z: -14, koin: 40, isi: { perban: 2, inti_mana: 1, lencana_guild: 1 }, syarat: { misi: "ujian_guild", tahapMin: 2 }, pesanKunci: "Kalahkan Monster Pohon dulu." }],
-    pintu: [{ id: "pulang", nama: "Pintu ke Lapangan Uji", x: 9, z: -14, hadap: 0, ke: ["lapangan_uji", 0, 9], syarat: { misi: "ujian_guild", tahapMin: 3 }, pesanKunci: "Pintunya belum bisa dibuka." }],
+    pintu: [{ id: "pulang", nama: "Pintu ke Desa Arunika", x: 9, z: -14, hadap: 0, ke: ["lapangan_uji", -8, -3], syarat: { misi: "ujian_guild", tahapMin: 3 }, pesanKunci: "Pintunya belum bisa dibuka." }],
   },
 ];
+

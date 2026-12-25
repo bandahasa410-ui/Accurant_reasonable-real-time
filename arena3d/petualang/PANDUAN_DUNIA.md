@@ -1,6 +1,24 @@
 # Panduan mengisi open world
 
-Mode petualangan dibaca dari file di folder `data/`. Untuk menambah isi dunia, ubah file data saja.
+## Desa Arunika
+
+Jalankan dari server HTTP dan buka `arena3d/index.html?arena=petualang&murid=eric` untuk uji langsung. Dari game utama, buka **Pergi → Berpetualang**. Gunakan tombol kontekstual di layar atau T untuk berinteraksi, M untuk peta, dan B untuk tas.
+
+Gerbang depan di utara tersambung ke Padang Goblin. Gerbang belakang di selatan mengarah ke Lembah Kincir. Peta di `peta.js` memakai koordinat dunia dan menandai pintu asal ketika pemain berada di dalam ruangan.
+
+| Tempat | Interaksi |
+|---|---|
+| Balai Guild | Daftar dan serahkan hasil ujian kepada Penjaga Guild di balik meja |
+| Papan pengumuman | Baca petunjuk misi dan layanan |
+| Toko Bekal | Tukar satu taring untuk satu perban atau satu bijih untuk satu ramuan mana |
+| Hotel Lentera | Pulihkan HP dan MP di ranjang Kamar 01 |
+| Lembah Kincir | Temui Mira di lumbung, periksa peti di seberang jembatan, lalu kembali |
+
+ID `lapangan_uji` dipakai untuk menjaga kompatibilitas simpanan. Ruang ditempatkan di sel terpisah sehingga pemuat wilayah bisa membersihkan dunia luar saat masuk. Fasad dengan `terpasang: true` sudah memiliki pintu. Koordinat `ke` dan `yaw` menentukan titik kedatangan dan arah pandang setelah melewatinya. Tambahkan geometri dan tabrakan di `arunika.js` ketika menambah bangunan.
+
+Uji perubahan dengan `node arena3d/petualang/cek.js` dan `node tests/arunika.mjs` dari root proyek menggunakan Node 24.
+
+## Data dunia
 
 | Mau menambah | Ubah file |
 |---|---|
@@ -78,3 +96,4 @@ Dipakai di `syarat` (wilayah, peti, pintu) dan `jika` (dialog). Semua isian haru
 - Medan naik turun. Tanah dianggap rata (tinggi 0), jadi bukit dan tangga yang bisa dipanjat butuh perubahan di `main.js`.
 - Monster mencari jalan memutari bangunan. Monster berjalan lurus dan tertahan tembok, jadi beri ruang terbuka di sekitarnya.
 - Model GLB. Perlu menambah `GLTFLoader` dari three.js dulu.
+

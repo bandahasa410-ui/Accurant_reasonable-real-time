@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import * as L from "../lib.js";
 import { buildHero } from "../hero.js";
+import { cakrawala } from "./arunika.js";
 import { makeSky } from "../world.js";
 import { buatDunia, keDunia, wilayah, wilayahDi, kotak, PEMBANGUN } from "./dunia.js";
 import { buatMonster } from "./monster.js";
@@ -26,7 +27,10 @@ const D2R = Math.PI / 180;
 
 /** Pengganti kota (world.js): langit saja. Kotanya tidak dimuat supaya ringan. */
 export function buatLangit() {
-  const group = new THREE.Group(), sky = makeSky();
+  const group = cakrawala(), sky = makeSky();
+  const u = sky.material.uniforms;
+  u.uZen.value.set(0x647987); u.uHor.value.set(0xb9c2b8);
+  u.uCd.value.set(0x78858a); u.uCl.value.set(0xe2dfcf);
   return { group, sky, place() { }, update(t, camera) { sky.material.uniforms.uTime.value = t; sky.position.copy(camera.position); } };
 }
 
@@ -43,7 +47,7 @@ export function buatPetualang(env) {
   for (const s of cekData(PEMBANGUN, MODEL)) console.error("[petualang] " + s);
 
   let koinBaru = 0;
-  const ui = buatUI({ aksi, obat: () => pakaiItem("perban"), pakaiItem, bangun });
+  const ui = buatUI({ lokasi: () => ({ x: hp.x, z: hp.z, w: wilayahDi(hp.x,hp.z) }), aksi, obat: () => pakaiItem("perban"), pakaiItem, bangun });
   const P = buatProgres(env.simpanan, kabar);
   const dasar = { hp: SK.murid.hp, mp: SK.murid.mp };
   const monster = [], tamu = [];         // tamu: NPC, peti, pintu yang sedang dimuat
@@ -70,17 +74,18 @@ export function buatPetualang(env) {
       const hitung = t.jenis === "kalahkan" ? Object.keys(t.target).map(k => MONSTER[k].nama + " " + (h[k] || 0) + "/" + t.target[k]).join(" · ")
         : t.jenis === "kumpulkan" ? Object.keys(t.target).map(k => ITEM[k].nama + " " + (s.tas[k] || 0) + "/" + t.target[k]).join(" · ") : "";
       ui.misi(MISI[id].nama, t.teks + (hitung ? " (" + hitung + ")" : ""));
-    } else ui.misi(s.selesai.length ? "Tidak ada misi aktif" : "Cari Penjaga Guild", s.selesai.length ? "" : "Bicara untuk mendapat misi pertama");
+    } else ui.misi(s.selesai.includes("ujian_guild") ? (s.selesai.includes("kiriman") ? "Penjelajahan bebas" : "Temui Mira") : "Cari Penjaga Guild",
+      s.selesai.includes("ujian_guild") ? (s.selesai.includes("kiriman") ? "" : "Lumbung di balik gerbang selatan") : "Masuki Balai Guild di barat laut desa");
     dunia.segarkan(); tujuan = cariTujuan();
     if (koinBaru) { env.kirim("accurant3d-koin", { koin: koinBaru }); koinBaru = 0; }
   }
 
   /* ---------- isi wilayah ---------- */
   const envMonster = {
-    scene, murid: () => hp, hidup: () => !mati, tahan: (p, r) => env.pushOut(p, r), terhalang: env.terhalang, getar: SK.shake,
+    scene, murid: () => hp, hidup: () => !mati && !wilayahDi(hp.x,hp.z)?.aman, tahan: (p, r) => env.pushOut(p, r), terhalang: env.terhalang, getar: SK.shake,
     faktorDmg: () => bonusLevel(P.data.level).dmg,
     kena(m, dmg, efek) {
-      if (mati || env.sibuk()) return;
+      if (mati || env.sibuk() || wilayahDi(hp.x,hp.z)?.aman) return;
       const v = SK.hitMe(m.unit, dmg, efek);
       if (v > 0 && SK.H.hp <= 0) tumbang();
     },
@@ -107,6 +112,8 @@ export function buatPetualang(env) {
     const h = buildHero(THREE);
     // baju guild: cokelat tanah & hijau lumut, rambut kelabu, tanpa tongkat
     const ganti = { "272b40": 0x4a3827, "6e2236": 0x4f5a34, "7a2233": 0x4f5a34, "7d7f87": 0x6b5a42, "1d2030": 0x2f2820, "3d302b": 0x77736d };
+    if(n.id==="mira") Object.assign(ganti, {"272b40":0x46564b, "3d302b":0x894628});
+    if(n.id==="saudagar") Object.assign(ganti, {"272b40":0x773838, "3d302b":0x302423});
     h.group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; const c = o.material.color && ganti[o.material.color.getHexString()]; if (c) o.material.color.setHex(c); } });
     h.staff.visible = false; if (env.optimize) env.optimize(h);
     const mx = new THREE.AnimationMixer(h.group); mx.clipAction(h.clips.idle).play();
@@ -120,7 +127,19 @@ export function buatPetualang(env) {
       const kotakan = (t, lx, lz, h) => slot.boxes.push({ x0: t.x - lx, x1: t.x + lx, z0: t.z - lz, z1: t.z + lz, h, cam: false });
       for (const n of w.npc || []) { const t = taruh("npc", n, buatNpc(n), 1.95); kotakan(t, 0.3, 0.3, 1.7); tag.set(t, ui.tag(NPC[n.id].nama, "npc")); }
       for (const p of w.peti || []) { const t = taruh("peti", p, modelPeti(), 0.9); t.k = P.petiDibuka(p.id) ? 1 : 0; t.m.buka(t.k); kotakan(t, 0.45, 0.3, 0.6); }
-      for (const p of w.pintu || []) { const t = taruh("pintu", p, modelPintu(), 3.6); const s = Math.abs(Math.sin((p.hadap || 0) * D2R)) > 0.7; kotakan(t, s ? 0.3 : 1.3, s ? 1.3 : 0.3, 3.4); tag.set(t, ui.tag(p.nama, "npc")); }
+      // Pintu yang sudah tergambar pada fasad hanya memerlukan titik interaksi.
+      for (const p of w.pintu || []) {
+        const t = taruh("pintu", p, p.terpasang ? {g:new THREE.Group()} : modelPintu(), p.terpasang ? 2.69 : 3.6);
+        if (!p.terpasang) {
+          const samping = Math.abs(Math.sin((p.hadap || 0)*D2R)) > .7;
+          kotakan(t, samping ? .3 : 1.3, samping ? 1.3 : .3, 3.4);
+        }
+        tag.set(t,ui.tag(p.nama, "tempat"));
+      }
+      for(const p of w.layanan || []) {
+        const t = taruh("layanan",p,{g:new THREE.Group()},p.id==="tidur" ? 1.64 : 2.92);
+        tag.set(t,ui.tag(p.nama,"tempat"));
+      }
       for (const s of w.monster || []) munculkan(slot, s);
     },
     kosongkan(slot) {
@@ -135,18 +154,41 @@ export function buatPetualang(env) {
   function aksi() {
     if (!dekat || ui.terbuka() || mati || env.sibuk()) return;
     const t = dekat, o = t.o;
-    if (t.jenis === "npc") {
+    if (t.jenis === "layanan") {
+      if (o.id === "tidur") {
+        ui.dialog("Hotel Lentera", ["Kamar ini disediakan untuk para murid. Beristirahat dan pulihkan seluruh HP serta MP?"],
+          [{teks:"Istirahat", pulih:true},{teks:"Batal"}], jawaban => {
+            if (!jawaban?.pulih) return;
+            const H = SK.H; H.hp = H.maxHp; H.mp = H.maxMp;
+            ui.kabar("HP dan MP pulih sepenuhnya",true);
+          });
+      } else {
+        ui.dialog("Papan pengumuman", [
+          "Ujian Masuk Guild • Daftar di balai sebelah papan ini. Lewati gerbang utara untuk mencapai Padang Goblin.",
+          "Kiriman di Seberang • Mira menunggu di dekat lumbung, di luar gerbang selatan.",
+          "Tukar taring dan bijih di Toko Bekal. Murid Akademi boleh menginap gratis di Hotel Lentera."
+        ], null, ()=>{});
+      }
+    } else if (t.jenis === "npc") {
       const n = NPC[o.id], d = n.dialog.find(x => P.cekSyarat(x.jika)); if (!d) return;
-      ui.dialog(n.nama, d.baris, d.pilihan, (p) => {
+      const baris = o.id === "saudagar" ? [d.baris[0] + " Taring ×" + (P.data.tas.taring_goblin||0) + " · Bijih ×" + (P.data.tas.bijih_besi||0)] : d.baris;
+      ui.dialog(n.nama, baris, d.pilihan, (p) => {
         if (p && p.balas) ui.dialog(n.nama, p.balas, null, () => jalankan(p.aksi, o.id)); else jalankan(p && p.aksi, o.id);
       });
     } else if (!P.cekSyarat(o.syarat)) ui.kabar(o.pesanKunci || "Masih terkunci.");
     else if (t.jenis === "peti") P.bukaPeti(o);
-    else if (t.jenis === "pintu") { const w = wilayah(o.ke[0]); if (P.cekSyarat(w.syarat)) pergi(keDunia(w, { x: o.ke[1], z: o.ke[2] }), Math.PI); else ui.kabar(w.pesanKunci || "Masih terkunci."); }
+    else if (t.jenis === "pintu") {
+      const w = wilayah(o.ke[0]);
+      if (P.cekSyarat(w.syarat)) pergi(keDunia(w, { x:o.ke[1], z:o.ke[2] }), (o.yaw ?? 180)*D2R);
+      else ui.kabar(w.pesanKunci || "Masih terkunci.");
+    }
     if (perluSegar) segar();
   }
   function jalankan(a, npc) {
-    if (a && a.mulaiMisi) P.mulaiMisi(a.mulaiMisi); else P.bicara(npc);
+    if (a?.tukar) {
+      const pesan = P.tukar(a.tukar);
+      if (pesan) ui.kabar(pesan);
+    } else if (a && a.mulaiMisi) P.mulaiMisi(a.mulaiMisi); else P.bicara(npc);
     if (perluSegar) segar();
   }
   function pakaiItem(id) {
@@ -177,7 +219,8 @@ export function buatPetualang(env) {
   function cariTujuan() {
     const id = Object.keys(P.data.misi)[0];
     const semua = (jenis, cocok) => WILAYAH.flatMap(w => (w[jenis] || []).filter(cocok).map(o => ({ ...keDunia(w, o), w, o })));
-    if (!id) return P.data.selesai.length ? [] : semua("npc", o => o.id === "penjaga_guild");
+    if (!id) return !P.data.selesai.includes("ujian_guild") ? semua("npc",o=>o.id==="penjaga_guild")
+      : P.data.selesai.includes("kiriman") ? [] : semua("npc",o=>o.id==="mira");
     const t = P.tahapKini(id), h = P.data.misi[id].hitung;
     if (t.jenis === "kalahkan") return semua("monster", o => t.target[o.jenis] > (h[o.jenis] || 0));
     if (t.jenis === "buka") return semua("peti", o => o.id === t.target);
@@ -185,15 +228,28 @@ export function buatPetualang(env) {
     if (t.jenis === "datangi") { const k = kotak(wilayah(t.target)); return [{ x: k.cx, z: k.cz, w: wilayah(t.target) }]; }
     return [];
   }
+  // Arahkan ke pintu, gerbang atau jembatan dahulu jika tujuan ada di seberang.
+  function lintasan(q) {
+    const sini = wilayahDi(hp.x,hp.z);
+    if (!sini || (sini===q.w && sini.id!=="lembah")) return q;
+    if (sini.bangun==="ruang") return keDunia(sini,sini.pintu[0]);
+    const desa = wilayah(DUNIA.mulai);
+    const tujuan = q.w.bangun==="ruang" ? keDunia(desa,desa.pintu.find(p=>p.ke[0]===q.w.id)) : q;
+    for (const z of (tujuan.z>hp.z ? [-22,22,48] : [48,22,-22])) {
+      if ((hp.z-z)*(tujuan.z-z)<0 && Math.abs(hp.z-z)>1.5) return {x:0,z:z+Math.sign(tujuan.z-hp.z)*2};
+    }
+    return tujuan;
+  }
   function tunjuk(camYaw) {
     let b = null, bd = Infinity;
     for (const q of tujuan || []) {
       let x = q.x, z = q.z;
       const a = dunia.aktif.get(q.w.id);
       if (q.o && q.o.jenis && a && a.terisi) { const m = monster.find(m => m.spot === q.o && !m.unit.ko); if (!m) continue; x = m.g.position.x; z = m.g.position.z; }
+      ({x,z} = lintasan({...q,x,z}));
       const d = Math.hypot(x - hp.x, z - hp.z); if (d < bd) { bd = d; b = { x, z }; }
     }
-    if (!b || bd < 3) { ui.arah(null); return; }
+    if (!b || bd < 2.3) { ui.arah(null); return; }
     ui.arah(camYaw - Math.atan2(b.x - hp.x, b.z - hp.z) + Math.PI - Math.PI / 2, bd);     // panah ➤ menghadap kanan; atas layar = arah kamera
   }
 
@@ -229,7 +285,7 @@ export function buatPetualang(env) {
       if (t.jenis === "peti") { const buka = P.petiDibuka(t.o.id); if (buka && t.k < 1) { t.k = Math.min(1, t.k + dt * 2.2); t.m.buka(t.k); } if (buka) continue; }
       const d = Math.hypot(t.x - hp.x, t.z - hp.z); if (d < bd) { bd = d; dekat = t; }
     }
-    ui.aksi(dekat && !jeda && !mati ? (dekat.jenis === "npc" ? "Bicara" : dekat.jenis === "peti" ? "Buka peti" : "Masuk") : "");
+    ui.aksi(dekat && !jeda && !mati ? (dekat.jenis === "npc" ? "Bicara" : dekat.jenis === "peti" ? "Buka peti" : dekat.jenis === "layanan" ? dekat.o.aksi : dekat.w.bangun==="ruang" ? "Keluar" : "Masuk") : "");
     if (perluSegar) segar();
     const kunci = dunia.terkunciDekat(hp, 1.2); pesanT -= dtNyata;
     if (kunci && pesanT <= 0) { pesanT = 5; ui.kabar(kunci.pesanKunci || "Wilayah ini masih terkunci."); }
@@ -237,9 +293,10 @@ export function buatPetualang(env) {
   }
   function papanNama() {      // setelah kamera bergerak
     for (const m of monster) { const tg = tag.get(m); if (m.unit.ko) { tg.e.style.display = "none"; continue; } letak(tg, m.g.position.x, m.g.position.y + m.D.tinggi + 0.25, m.g.position.z, m.D.bos ? 30 : 16); tg.set(m.unit.hp / m.unit.maxHp); }
-    for (const t of tamu) if (tag.has(t)) letak(tag.get(t), t.x, t.tinggi, t.z, 14);
+    for (const t of tamu) if (tag.has(t)) letak(tag.get(t), t.x, t.tinggi, t.z, t.jenis==="pintu" ? 9 : t.jenis==="layanan" ? 5 : 14);
   }
 
   SK.initUnit(unit); segar(); SK.H.hp = SK.H.maxHp; SK.H.mp = SK.H.maxMp; keTitikAman();
   return { update, papanNama, aksi, pakaiItem, ui, dunia, monster, tamu, progres: P, tahan: dunia.tahan, luar: dunia.luar, jeda: () => ui.terbuka() || !!mati, get mati() { return mati > 0; } };
 }
+

@@ -13,11 +13,13 @@
    ============================================ */
 import * as THREE from "three";
 import * as L from "../lib.js";
+import { ARUNIKA } from "./arunika.js";
 import { DUNIA, WILAYAH } from "./data/dunia.js";
 
 const S = DUNIA.sel;
 export const PEMBANGUN = {
-  // Lapangan kosong polos untuk uji coba: tanah berumput + patok kayu di sudut-sudut sel.
+  ...ARUNIKA,
+  // Pembangun cadangan untuk wilayah uji.
   lapangan(w, lebar, panjang) {
     const group = new THREE.Group(), [r, g0, b] = w.warna || [70, 82, 58];
     const tex = L.canvasTex(256, 256, (g, W, H) => {
@@ -56,7 +58,7 @@ const jarakKotak = (k, x, z) => Math.hypot(Math.max(k.x0 - x, 0, x - k.x1), Math
 export function buatDunia(env) {
   const aktif = new Map();     // id -> { w, k, bangunan, segel, terisi, ... }
   // tanah jauh di luar wilayah, ikut murid, supaya cakrawala tidak bolong
-  const jauh = new THREE.Mesh(new THREE.CircleGeometry(1200, 48), L.lam({ color: 0x3b3e3b })); jauh.rotation.x = -Math.PI / 2; jauh.position.y = -0.06; env.scene.add(jauh);
+  const jauh = new THREE.Mesh(new THREE.CircleGeometry(1200, 48), L.lam({ color: 0x656b40 })); jauh.rotation.x = -Math.PI / 2; jauh.position.y = -0.06; env.scene.add(jauh);
 
   function hitungTembok() {
     const { boxes, circles } = env.level; boxes.length = 0; circles.length = 0;
@@ -90,7 +92,9 @@ export function buatDunia(env) {
   }
   function lepas(a) {
     if (a.terisi) env.kosongkan(a);
-    lepasSegel(a); env.scene.remove(a.bangunan.group); L.disposeTree(a.bangunan.group);
+    lepasSegel(a); env.scene.remove(a.bangunan.group);
+    a.bangunan.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
+    L.disposeTree(a.bangunan.group);
     aktif.delete(a.w.id); hitungTembok();
   }
 
@@ -123,3 +127,4 @@ export function buatDunia(env) {
 
   return { update, segarkan, tahan, terkunciDekat, aktif, luar: (p) => !boleh(p.x, p.z), hitungTembok };
 }
+

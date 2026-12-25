@@ -23,7 +23,7 @@
 const RT_MURID_KEY = "accurant_stage_murid";
 const RT_FOE_KEY = "accurant_stage_lawan"; // lawan Roster terakhir
 const RT_MURID_DEFAULT = "eric"; // Eric: murid pertama & lambang Accurant
-const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial", petualang: "Lapangan Petualangan" };
+const RT_ARENA_NAME = { benteng: "Benteng Arena", latih: "Arena Pelatihan", tutor: "Arena Tutorial", petualang: "Desa Arunika" };
 
 /* ---------- Layar arena 3D (iframe) ---------- */
 // Gambar loading per arena (prompt di catatan). Kalau belum ada, layar loading lama tampil seperti biasa.
@@ -434,3 +434,4 @@ function startTraining() { AccurantRealtime.open("latih"); }
 /* ---------- Tutorial -> Arena Tutorial 3D ---------- */
 
 function startTutorial() { AccurantRealtime.open("tutor"); } // tombol Tutorial di Ruang Pelatihan (v20.js)
+

@@ -8,6 +8,14 @@
      kumpulkan { target: { <id item>: jumlah } }
    ============================================ */
 export const MISI = {
+  kiriman: {
+    nama: "Kiriman di Seberang",
+    tahap: [
+      { jenis: "buka", target: "peti_kincir", teks: "Seberangi jembatan dan periksa peti di kaki kincir" },
+      { jenis: "bicara", target: "mira", teks: "Laporkan kepada Mira di lumbung" },
+    ],
+    hadiah: { exp: 45, koin: 25, item: { perban: 1 } },
+  },
   ujian_guild: {
     nama: "Ujian Masuk Guild",
     tahap: [
@@ -19,3 +27,4 @@ export const MISI = {
     hadiah: { exp: 120, koin: 100, item: { perban: 3 } },
   },
 };
+

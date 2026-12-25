@@ -39,7 +39,7 @@ goToPetualang = function () { // v20.js
 
   const d = petualangCadangan();
   const card = v20El("div", "pt-card pq-card");
-  card.appendChild(v20El("h2", "pt-title", "Pilih muridmu"));
+  card.appendChild(v20El("h2", "pt-title", "Desa Arunika · Pilih muridmu"));
   const row = v20El("div", "pq-row");
   const cur = rtMuridId(); // realtime.js
   let picked = null;
@@ -71,3 +71,4 @@ goToPetualang = function () { // v20.js
   if (keep !== null) row.scrollLeft = keep;
   else if (picked) row.scrollLeft = picked.offsetLeft - row.clientWidth / 2;
 };
+

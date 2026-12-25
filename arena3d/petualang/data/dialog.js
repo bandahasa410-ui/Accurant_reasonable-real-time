@@ -5,13 +5,32 @@
    pilihan : [{ teks, aksi: { mulaiMisi: <id> }, balas: [kalimat] }] di akhir baris (boleh kosong).
    ============================================ */
 export const NPC = {
+  saudagar: {
+    nama: "Ranu · Perbekalan",
+    dialog: [{ baris: ["Aku menerima bahan dari Padang Goblin. Mau tukar apa hari ini?"],
+      pilihan: [
+        { teks: "1 taring → 1 perban", aksi: { tukar: "taring_goblin" } },
+        { teks: "1 bijih → 1 ramuan mana", aksi: { tukar: "bijih_besi" } },
+        { teks: "Batal" },
+      ] }],
+  },
+  mira: {
+    nama: "Mira · Penjaga lumbung",
+    dialog: [
+      { jika: { selesai: "kiriman" }, baris: ["Terima kasih! Sekarang para penggiling bisa kembali bekerja."] },
+      { jika: { misi: "kiriman", tahapMin: 1 }, baris: ["Segelnya masih utuh? Syukurlah. Ambil bekal ini untuk perjalananmu."] },
+      { jika: { misi: "kiriman" }, baris: ["Seberangi jembatan ke selatan. Cari peti di kaki kincir sebelah timur."] },
+      { baris: ["Kiriman dari kota belum sampai. Bisakah kamu periksa peti di kaki kincir, di seberang jembatan?"],
+        pilihan: [{ teks: "Aku akan periksa", aksi: { mulaiMisi: "kiriman" } }, { teks: "Lain kali" }] },
+    ],
+  },
   penjaga_guild: {
     nama: "Penjaga Guild",
     model: "penjaga",
     dialog: [
       {
         jika: { selesai: "ujian_guild" },
-        baris: ["Lencanamu sudah sah. Untuk sekarang belum ada misi lain.", "Padang Goblin tetap terbuka kalau kamu mau mengasah sihir."],
+        baris: ["Lencanamu sudah sah. Mira di lumbung selatan sering butuh bantuan.", "Padang Goblin tetap terbuka kalau kamu mau mengasah sihir."],
       },
       {
         jika: { misi: "ujian_guild", tahapMin: 3 },
@@ -23,12 +42,12 @@ export const NPC = {
       },
       {
         jika: { misi: "ujian_guild" },
-        baris: ["Padangnya ada di utara. Tiga Goblin dan dua Kurcaci, lalu segel sarangnya kubuka."],
+        baris: ["Lewati gerbang depan di utara. Tiga Goblin dan dua Kurcaci, lalu segel sarangnya kubuka."],
       },
       {
         baris: ["Kamu murid Akademi, ya? Guild baru menerima yang lulus ujian.", "Goblin dan Kurcaci menguasai padang di utara, dan ada Monster Pohon di sarang belakangnya."],
         pilihan: [
-          { teks: "Aku ikut ujiannya", aksi: { mulaiMisi: "ujian_guild" }, balas: ["Bagus. Bawa perban ini. Kalau tumbang, kamu bangun lagi di sini."] },
+          { teks: "Aku ikut ujiannya", aksi: { mulaiMisi: "ujian_guild" }, balas: ["Bagus. Bawa perban ini. Kalau tumbang, kamu bangun lagi di alun-alun."] },
           { teks: "Nanti dulu" },
         ],
       },
@@ -37,3 +56,4 @@ export const NPC = {
 };
 /** Barang yang diberikan saat misi dimulai. */
 export const BEKAL = { ujian_guild: { perban: 3 } };
+

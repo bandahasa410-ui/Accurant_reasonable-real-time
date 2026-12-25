@@ -1,7 +1,15 @@
 /* TAMPILAN mode petualangan: misi, penunjuk arah, tombol aksi, dialog, tas, layar tumbang. */
+import { gambarPeta } from "./peta.js";
 import { ITEM } from "./data/item.js";
 
 const CSS = `
+.pTag.tempat { font: bold 13px Georgia, serif; color: #ffeac1; background: #271d15de; border: 1px solid #ad8c54; border-radius: 4px; padding: 3px 7px; }
+#pPeta { top:50%; left:50%; transform: translate(-50%,-50%); padding:9px; max-height:96vh; box-sizing:border-box; }
+#pPeta header { display:flex; align-items:center; justify-content:space-between; font:bold 14px Georgia; color:#ffe3ad; gap:12px; padding-bottom:6px; }
+#pPeta canvas { position:static; display:block; height:min(70vh,78vw,490px); width:auto; margin:auto; }
+#pPeta small { display:block; font-size:12px; margin-top:4px; text-align:center; color:#e8d5b5; }
+@media(max-height:360px){ #pPeta canvas {height:61vh} }
+
 #pMisi { position: fixed; z-index: 2; pointer-events: none; top: calc(max(8px, env(safe-area-inset-top)) + 50px); right: max(10px, env(safe-area-inset-right)); max-width: min(250px, 34vw); text-align: right; text-shadow: 0 1px 3px #000c; }
 #pMisi b { display: block; font: 700 13px Georgia, "Times New Roman", serif; color: #f3e6c8; letter-spacing: .03em; }
 #pMisi span { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; }
@@ -45,7 +53,7 @@ body.pJeda .sk, body.pJeda .mv, body.pJeda #shoot, body.pJeda #pAksi, body.pJeda
 body.portrait #pMisi { top: calc(max(8px, env(safe-area-inset-top)) + 128px); }
 `;
 
-export function buatUI({ aksi, obat, pakaiItem, bangun }) {
+export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun }) {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   const buat = (tag, id, cls, induk = document.body) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (tag === "button") e.type = "button"; induk.appendChild(e); return e; };
   const tekan = (el, fn) => el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); fn(); });
@@ -58,6 +66,21 @@ export function buatUI({ aksi, obat, pakaiItem, bangun }) {
   const btnTas = buat("button", "btnTas", "", document.getElementById("tools")); btnTas.textContent = "Tas";
   btnTas.addEventListener("click", () => (tas.classList.contains("on") ? tutupTas() : bukaTas()));
 
+  const peta = buat("div","pPeta","pPanel"), ph=buat("header","","",peta);
+  const namaPeta = buat("span","","",ph), kembaliPeta=buat("button","","",ph);
+  kembaliPeta.textContent="Tutup";
+  const kanvas=buat("canvas","","",peta); kanvas.width=484; kanvas.height=490;
+  buat("small","","",peta).textContent="Titik merah menunjukkan posisimu";
+  const btnPeta=buat("button","btnPeta","",document.getElementById("tools"));
+  btnPeta.textContent="Peta";
+  function tutupPeta() { peta.classList.remove("on"); jeda(); }
+  function bukaPeta() {
+    if (peta.classList.contains("on")) { tutupPeta(); return; }
+    if (terbuka()) return;
+    const p=lokasi(); namaPeta.textContent=p.w?.nama || "Arunika";
+    gambarPeta(kanvas,p); peta.classList.add("on"); jeda();
+  }
+  btnPeta.addEventListener("click",bukaPeta); kembaliPeta.addEventListener("click",tutupPeta);
   /* dialog */
   const dlg = buat("div", "pDialog", "pPanel"), dNama = buat("b", "", "", dlg), dTeks = buat("p", "", "", dlg), dBaris = buat("div", "", "baris", dlg);
   let tutupDlg = null, tunggu = 0;
@@ -95,13 +118,13 @@ export function buatUI({ aksi, obat, pakaiItem, bangun }) {
   const tb = buat("div", "pTumbang", "pPanel"); buat("b", "", "", tb).textContent = "Kamu tumbang"; buat("p", "", "", tb).textContent = "Misi dan isi tasmu tetap aman."; const tbB = buat("button", "", "utama", tb); tbB.textContent = "Bangun di titik aman";
   tbB.addEventListener("click", () => { tb.classList.remove("on"); jeda(); bangun(); });
 
-  const terbuka = () => dlg.classList.contains("on") || tas.classList.contains("on") || tb.classList.contains("on");
+  const terbuka = () => peta.classList.contains("on") || dlg.classList.contains("on") || tas.classList.contains("on") || tb.classList.contains("on");
   function jeda() { document.body.classList.toggle("pJeda", terbuka()); }
 
   return {
-    terbuka, dialog, bukaTas, tumbang() { if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
+    terbuka, dialog, bukaTas, bukaPeta, tumbang() { tutupPeta(); if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
     /** Esc / tombol back: tutup panel teratas. true kalau ada yang ditutup. */
-    kembali() { if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },
+    kembali() { if (peta.classList.contains("on")) { tutupPeta(); return true; } if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },
     misi(nama, teks) { judul.textContent = nama; isi.textContent = teks; },
     arah(sudut, jarak) { arah.style.display = sudut === null ? "none" : ""; if (sudut === null) return; panah.style.transform = `rotate(${sudut.toFixed(2)}rad)`; const s = Math.round(jarak) + " m"; if (meter.data !== s) meter.data = s; },
     level(l, exp, perlu) { lv.textContent = `Lv. ${l} · EXP ${exp}/${perlu}`; },
@@ -112,3 +135,4 @@ export function buatUI({ aksi, obat, pakaiItem, bangun }) {
     tag(nama, cls, bar) { const e = buat("div", "", "pTag " + cls); e.append(nama); let i = null; if (bar) i = buat("i", "", "", buat("span", "", "", e)); return { e, set(k) { i.style.width = (Math.max(0, k) * 100).toFixed(1) + "%"; }, buang() { e.remove(); } }; },
   };
 }
+

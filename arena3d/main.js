@@ -64,7 +64,7 @@ sun.shadow.mapSize.set(2048, 2048);
 { const c = sun.shadow.camera; c.left = -24; c.right = 24; c.top = 24; c.bottom = -24; c.near = 1; c.far = 95; }
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-if (ADV) { hemi.intensity = 2.2; sun.intensity = 1.9; }   // alam terbuka: lebih terang dari halaman bertembok
+if (ADV) { hemi.color.set(0xd2d7d6); hemi.groundColor.set(0xa59480); hemi.intensity = 2.05; sun.color.set(0xffecc8); sun.intensity = 2.06; scene.fog.color.set(0xb9c2b8); scene.fog.density = .012; }   // alam terbuka: lebih terang dari halaman bertembok
 
 /* ---------- dunia terbuka (dibangun sekali, dipindah sesuai arena) ---------- */
 const world = ADV ? ADVM.buatLangit() : buildWorld();
@@ -327,7 +327,7 @@ stageEl.addEventListener("pointercancel", endPtr);
 stageEl.addEventListener("wheel", e => { camDist = Math.min(10, Math.max(2.6, camDist + e.deltaY * 0.004)); e.preventDefault(); }, { passive: false });
 addEventListener("keydown", e => {
   if (e.key === "Escape") { if (!(adv && adv.ui.kembali())) toggleAsk(); return; }
-  if (adv && !e.repeat) { if (e.code === "KeyT") adv.aksi(); if (e.code === "KeyB" && !adv.ui.kembali()) adv.ui.bukaTas(); if (e.code === "KeyH") adv.pakaiItem("perban"); }
+  if (adv && !e.repeat) { if (e.code === "KeyT") adv.aksi(); if (e.code === "KeyM") adv.ui.bukaPeta(); if (e.code === "KeyB" && !adv.ui.kembali()) adv.ui.bukaTas(); if (e.code === "KeyH") adv.pakaiItem("perban"); }
   input.keys.add(e.code);
   if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { input.atkHeld = true; tryAttack(); } }
   if (e.code === "KeyJ" && !e.repeat) tryJump();
@@ -918,3 +918,4 @@ window.__test = {
 };
 if (Q.has("shot")) { step(1 / 30); renderer.render(scene, camera); }
 window.done = true;
+
