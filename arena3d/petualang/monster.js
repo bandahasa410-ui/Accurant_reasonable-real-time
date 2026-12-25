@@ -1,3 +1,4 @@
+import { lantai } from "./medan.js";
 /* ============================================
    OTAK MONSTER: diam/keliling -> mengejar -> menyerang -> pulang.
    Angka tiap monster ada di data/monster.js. Setiap monster juga jadi "unit" di daftar sasaran
@@ -19,7 +20,7 @@ function tanda(scene, x, z, r, busur, yaw) {
   const g = new THREE.Group(), warna = { color: 0xff3a24, transparent: true, depthWrite: false };
   const luar = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ ...warna, opacity: 0.22 })), isi = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ ...warna, opacity: 0.34 }));
   luar.scale.setScalar(r); isi.position.z = 0.005; g.add(luar, isi);
-  g.rotation.set(-Math.PI / 2, 0, busur ? yaw + Math.PI : 0); g.position.set(x, 0.05, z); g.renderOrder = 2; scene.add(g);
+  g.rotation.set(-Math.PI / 2, 0, busur ? yaw + Math.PI : 0); g.position.set(x, lantai(x,z)+0.05, z); g.renderOrder = 2; scene.add(g);
   return {
     set(k) { isi.scale.setScalar(Math.max(0.01, r * Math.min(1, k))); },
     buang() { scene.remove(g); luar.material.dispose(); isi.material.dispose(); if (busur) geo.dispose(); },
@@ -34,7 +35,7 @@ function tanda(scene, x, z, r, busur, yaw) {
 export function buatMonster(jenis, spot, asal, env) {
   const D = MONSTER[jenis], lv = spot.level || 1, naik = lv - 1;
   const M = MODEL[D.model](), g = M.g;
-  g.position.set(asal.x, 0, asal.z);
+  g.position.set(asal.x, lantai(asal.x,asal.z), asal.z);
   let yaw = Math.random() * 6.28; g.rotation.y = yaw;
   env.scene.add(g);
 
@@ -73,15 +74,15 @@ export function buatMonster(jenis, spot, asal, env) {
     const { s, i } = aksi, q = g.position, p = env.murid(), dx = p.x - q.x, dz = p.z - q.z, jarak = Math.hypot(dx, dz);
     cd[i] = s.jeda; pukul = 1;
     if (s.jenis === "pukul") { if (jarak <= s.jangkau + D.r + 0.3 && Math.abs(sudut(Math.atan2(dx, dz), aksi.yaw)) <= s.sudut / 2 * Math.PI / 180 + 0.1) env.kena(api, dmg(s), s.efek); }
-    else if (s.jenis === "hantam") { if (jarak <= s.jangkau + 0.25 && p.y < 0.45) env.kena(api, dmg(s), s.efek); env.getar(0.12); }
+    else if (s.jenis === "hantam") { if (jarak <= s.jangkau + 0.25 && p.y-lantai(p.x,p.z) < 0.45) env.kena(api, dmg(s), s.efek); env.getar(0.12); }
     else if (s.jenis === "akar") {
       if (Math.hypot(p.x - aksi.x, p.z - aksi.z) <= s.lebar / 2 + 0.2) env.kena(api, dmg(s), s.efek);
       const m = new THREE.MeshLambertMaterial({ color: 0x3a2d21, flatShading: true }), grup = new THREE.Group();
       for (let k = 0; k < 9; k++) { const a = k * 2.4, r = s.lebar / 2 * Math.sqrt(k / 9); const c = new THREE.Mesh(kerucut, m); c.position.set(Math.sin(a) * r, 0.4, Math.cos(a) * r); c.rotation.set(Math.cos(a) * 0.35, 0, -Math.sin(a) * 0.35); c.castShadow = true; grup.add(c); }
-      grup.position.set(aksi.x, -1.4, aksi.z); env.scene.add(grup); duri.push({ grup, m, t: 0 });
+      const base=lantai(aksi.x,aksi.z); grup.position.set(aksi.x, base-1.4, aksi.z); env.scene.add(grup); duri.push({ grup, m, t: 0, base });
     } else if (s.jenis === "lempar") {
       const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), new THREE.MeshLambertMaterial({ color: 0x8b8d92, flatShading: true }));
-      b.position.set(q.x + Math.sin(aksi.yaw) * 0.4, 1.1, q.z + Math.cos(aksi.yaw) * 0.4); b.castShadow = true; env.scene.add(b);
+      b.position.set(q.x + Math.sin(aksi.yaw) * 0.4, q.y+1.1, q.z + Math.cos(aksi.yaw) * 0.4); b.castShadow = true; env.scene.add(b);
       lemparan.push({ b, vx: Math.sin(aksi.yaw) * s.laju, vz: Math.cos(aksi.yaw) * s.laju, t: 0, s, dmg: dmg(s) });
     }
     batal();
@@ -93,14 +94,14 @@ export function buatMonster(jenis, spot, asal, env) {
     t += dt; pukul = Math.max(0, pukul - dt * 3);
     const p = env.murid();
     for (let i = lemparan.length - 1; i >= 0; i--) {
-      const l = lemparan[i]; l.t += dt; l.b.position.x += l.vx * dt; l.b.position.z += l.vz * dt; l.b.rotation.x += dt * 9; l.b.rotation.y += dt * 5;
-      const kena = env.hidup() && Math.hypot(l.b.position.x - p.x, l.b.position.z - p.z) < 0.42 && p.y < 1.0;
+      const l = lemparan[i]; l.t += dt; l.b.position.x += l.vx * dt; l.b.position.z += l.vz * dt; l.b.position.y=lantai(l.b.position.x,l.b.position.z)+1.1; l.b.rotation.x += dt * 9; l.b.rotation.y += dt * 5;
+      const kena = env.hidup() && Math.hypot(l.b.position.x - p.x, l.b.position.z - p.z) < 0.42 && p.y-lantai(p.x,p.z) < 1.0;
       if (kena) env.kena(api, l.dmg, l.s.efek);
       if (kena || l.t * l.s.laju > l.s.jangkau + 4 || env.terhalang(l.b.position)) buangLempar(i);
     }
-    for (let i = duri.length - 1; i >= 0; i--) { const d = duri[i]; d.t += dt; d.grup.position.y = d.t < 0.12 ? -1.4 + 1.4 * d.t / 0.12 : d.t > 0.8 ? -(d.t - 0.8) * 3 : 0; if (d.t > 1.3) buangDuri(i); }
+    for (let i = duri.length - 1; i >= 0; i--) { const d = duri[i]; d.t += dt; d.grup.position.y = d.base+(d.t < 0.12 ? -1.4 + 1.4 * d.t / 0.12 : d.t > 0.8 ? -(d.t - 0.8) * 3 : 0); if (d.t > 1.3) buangDuri(i); }
 
-    if (unit.ko) { mati = Math.min(1, mati + dt * 2.4); api.sisa -= dt; if (api.sisa < 0.6) g.position.y = -(0.6 - api.sisa) * D.tinggi; M.gerak({ t, jalan: 0, ancang: 0, pukul: 0, mati }); return; }
+    if (unit.ko) { mati = Math.min(1, mati + dt * 2.4); api.sisa -= dt; if (api.sisa < 0.6) g.position.y = lantai(g.position.x,g.position.z)-(0.6 - api.sisa) * D.tinggi; M.gerak({ t, jalan: 0, ancang: 0, pukul: 0, mati }); return; }
 
     const st = unit.st, kunci = st.stunT > 0 || st.freeze > 0 || st.cage > 0 || st.sleep > 0 || st.sealed > 0 || st.bhHeld > 0 || !!unit.wrap;
     for (let i = 0; i < cd.length; i++) cd[i] -= dt;
@@ -136,6 +137,7 @@ export function buatMonster(jenis, spot, asal, env) {
     if (geser.lengthSq() > 1e-6) { const s = geser.clone().multiplyScalar(Math.min(1, dt * 8)); q.add(s); geser.sub(s); }
     env.tahan(q, D.r);
     { const ex = q.x - p.x, ez = q.z - p.z, l = Math.hypot(ex, ez), m = D.r + 0.32; if (l < m && l > 1e-4) { q.x = p.x + ex / l * m; q.z = p.z + ez / l * m; env.tahan(q, D.r); } }
+    q.y=lantai(q.x,q.z);
     g.rotation.y = yaw;
     jalan += ((laju > 0.1 ? Math.min(1, laju / D.laju + 0.2) : 0) - jalan) * Math.min(1, dt * 9);
     if (!(st.freeze > 0)) M.gerak({ t, jalan, ancang: aksi ? aksi.t / aksi.s.ancang : 0, pukul, mati: 0 });

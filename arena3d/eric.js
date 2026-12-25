@@ -1,5 +1,5 @@
-// Pembaca khusus Eric - Leaf magic.glb. Efek partikel dalam ekspor untuk film
-// dilewati karena proyektil, sasaran dan efek skill diatur mesin pertarungan.
+// Pembaca khusus Eric - Leaf magic.glb. Pose dan sihir menggunakan satu sumber.
+import {efekEric,waktuPose} from "./ericfx.js";
 let sumber;
 export function siapkanEric() {
   return sumber ??= fetch(new URL("./eric.glb", import.meta.url)).then(r => {
@@ -61,13 +61,14 @@ export function bacaEric(buffer) {
       for(const {sampler,target:{node,path}} of a.channels) {
         if(!joints[node]) continue;
         const s=a.samplers[sampler], times=read(s.input).slice(), values=read(s.output).slice();
+        if(i>=7) for(let j=0;j<times.length;j++) times[j]=waktuPose(i-7,times[j]);
         const rot=path==="rotation", Track=rot?T.QuaternionKeyframeTrack:T.VectorKeyframeTrack;
         if(i===3 && node===1 && path==="translation")
           for(let j=1;j<values.length;j+=3) values[j]=Math.min(.9,values[j]);
         tracks.push(new Track(joints[node].name+(rot?".quaternion":path==="scale"?".scale":".position"),times,values));
       }
       const c=new T.AnimationClip(a.name,-1,tracks);
-      if(duration){ for(const t of tracks)t.scale(duration/c.duration); c.duration=duration; }
+      if(duration){ if(i<7) for(const t of tracks)t.scale(duration/c.duration); c.duration=duration; c.trim(); }
       return c;
     }
     const attacks=Array.from({length:7},(_,i)=>{
@@ -75,9 +76,31 @@ export function bacaEric(buffer) {
       return {clip:clip(4+i,up ? .95:.6),release:up ? .38:.2,chain:up ? .7:.4,cancel:up ? .6:.3};
     });
     const [atk1,atk2,atk3,cast1,,,cast2]=attacks.map(a=>a.clip);
+    // Bilah serangan dasar dan jejaknya dari mesh Basic_Attack GLB Eric.
+    let blade;
+    function createBlade() {
+      if (!blade) {
+        blade=new T.Group(); blade.name="Eric · Bilah daun";
+        for(const id of [9,10]) for(const p of gl.meshes[id].primitives){
+          const g=new T.BufferGeometry();
+          g.setAttribute("position",new T.BufferAttribute(read(p.attributes.POSITION),3));
+          g.setAttribute("color",new T.BufferAttribute(read(p.attributes.COLOR_0),3));
+          g.setIndex(new T.BufferAttribute(read(p.indices),1));
+          const opacity=gl.materials[p.material].pbrMetallicRoughness.baseColorFactor[3];
+          const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false,
+            opacity,transparent:opacity<1,depthWrite:opacity===1});
+          m.forceSinglePass=true;
+          const part=new T.Mesh(g,m); blade.add(part);
+          if(id===10) {const cross=part.clone();cross.rotation.y=Math.PI/2;blade.add(cross);}
+        }
+        blade.scale.set(2,1.72,2);
+      }
+      return blade.clone();
+    }
     let combo=0;
-    return {group,bones,skeleton,staff:bones.wand,staffTip:bones.projectile,attacks,
+    return {group,bones,skeleton,createBlade,staff:bones.wand,staffTip:bones.projectile,attacks,
       basic:()=>combo++%3, skill:i=>3+i,
+      createEffects:scene=>efekEric(T,gl,read,group,bones.projectile,scene),
       clips:{idle:clip(0),jog:clip(1),run:clip(2),jump:clip(3,.707),atk1,atk2,atk3,cast1,cast2}};
   };
 }

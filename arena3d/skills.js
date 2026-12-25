@@ -1,3 +1,4 @@
+import { penunjuk } from "./indikator.js";
 /* ============================================
    ACCURANT STAGE - SKILL REAL-TIME (arena 3D)
    4 skill tiap murid dari arena3d/murid.js: MP, cooldown (detik), regen MP tiap 200 ms.
@@ -385,6 +386,7 @@ export function createSkills(ctx) {
     onEnd: null, speed: { pct: 0, t: 0 }, slowSelf: { pct: 0, t: 0 }, regenBuff: { pct: 0, t: 0 }, lock: 0, dash: null, inSnow: false, clone: null, mirror: null, reflect: null };
   let regenAcc = 0;
   const hpos = () => hero.group.position;
+  const ericFx = M.id === "eric" ? hero.createEffects?.(scene) : null;
   function tip() { hero.group.updateMatrixWorld(true); return hero.staffTip.getWorldPosition(new THREE.Vector3()); }
   function heroHeal(v, label) {
     if (selfSt().antiheal > 0) { heroStatus("Tak bisa heal", "#c9d49a"); return; }
@@ -403,7 +405,7 @@ export function createSkills(ctx) {
   const dummies = ctx.dummies;
   const alive = () => dummies.filter(d => !d.ko);
   const dp = (d) => d.g.position;
-  const headY = (d) => d.headY || (d.type === "armor" ? 2.2 : 2.0);
+  const headY = (d) => dp(d).y+(d.headY || (d.type === "armor" ? 2.2 : 2.0));
   const headPos = (d) => tmp.copy(dp(d)).setY(headY(d)).clone();
   function initDummy(d) {
     if (!d.ext) { d.maxHp = DUMMY_HP; d.hp = DUMMY_HP; d.maxMp = DUMMY_MP; d.mp = DUMMY_MP; }   // murid (pemain/bot): HP & MP milik pemiliknya
@@ -508,7 +510,7 @@ export function createSkills(ctx) {
         case "push": shove(d, tmp.copy(dp(d)).sub(from), v); status(d, "Terdorong " + v + " m"); break;
         case "pull": shove(d, tmp.copy(from).sub(dp(d)), v); status(d, "Tertarik " + v + " m"); break;
         case "mpDrain": d.mp = Math.max(0, d.mp - v); ftext(tmp.copy(dp(d)).setY(headY(d) + 0.1), "-" + v + " MP", { color: "#7fb6ff", h: 0.42, anchor: d }); break;
-        case "dot": d.dots.push({ dmg: v[0], every: v[1], t: v[2], acc: 0 }); status(d, M.id === "lira" ? "Terbakar " + v[2] + " dtk" : "Racun " + v[2] + " dtk", M.id === "lira" ? "#ffb070" : "#c79cff"); break;
+        case "dot": d.dots.push({ dmg: v[0], every: v[1], t: v[2], acc: 0 }); status(d, M.id === "lira" ? "Terbakar " + v[2] + " dtk" : "Racun " + v[2] + " dtk", M.id === "lira" ? "#ffb070" : ericFx ? "#beff8a" : "#c79cff"); break;
         case "seal4": d.st.seal4 = Math.max(d.st.seal4 || 0, v); status(d, "Skill 4 tersegel " + v + " dtk", "#e0d4ff", 0.36); stVis(d, "seal4", v, () => VIS.rune(d, new THREE.Color(0xffffff))); break;
         case "heavy": d.st.heavy = Math.max(d.st.heavy || 0, v); status(d, "Tak bisa dash " + v + " dtk", "#c7c7e6"); break;
       }
@@ -529,10 +531,10 @@ export function createSkills(ctx) {
   const yawTo = (p) => Math.atan2(p.x - hpos().x, p.z - hpos().z);
   const fwd = (yaw) => new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
   const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  function pickTarget(r, yaw, cone = 40) {
+  function pickTarget(r, yaw, cone = 40, strict = false) {
     let best = null, bestA = cone * DEG;
     for (const d of alive()) { if (DOM && d !== DOM.tgt) continue; const ds = dist2(dp(d), hpos()); if (ds > r + d.r + 0.3) continue; const a = Math.abs(angDiff(yawTo(dp(d)), yaw)); if (a < bestA) { bestA = a; best = d; } }
-    if (best) return best;
+    if (best || strict) return best;
     let bd = Infinity;     // skill sasaran tunggal: kalau tidak ada di depan, kunci boneka terdekat dalam jangkauan
     for (const d of alive()) { if (DOM && d !== DOM.tgt) continue; const ds = dist2(dp(d), hpos()); if (ds <= r + d.r + 0.3 && ds < bd) { bd = ds; best = d; } }
     return best;
@@ -573,7 +575,17 @@ export function createSkills(ctx) {
     flash(from, 0.35, C2, 0.18);
     // dari ujung tongkat, tapi tetap menuju garis bidik (ujung tongkat bisa di samping badan saat mengayun)
     const aimAt = hpos().clone().addScaledVector(fwd(yaw), Math.max(3, sk.r || 6)), dir = aimAt.sub(from).setY(0).normalize();
-    projs.push({ s, glow, sk, dmg, dir, yaw, pos: from.clone(), dist: 0, max: (sk.r || 6) + 0.4, speed: sk.speed || (sk.arc ? 11 : 16), t: 0,
+    if (o.fx) {
+      s.visible = false;
+      // Prediksi visual sampai kontak pertama. Uji tabrakan di bawah tetap menentukan hit.
+      const nearest = inLine(from, Math.atan2(dir.x,dir.z), sk.r+.4, .45)
+        .sort((a,b)=>dist2(dp(a),from)-dist2(dp(b),from))[0];
+      const length = nearest ? Math.max(.15,dist2(dp(nearest),from)-.34-nearest.r*.8) : sk.r+.4;
+      o.fx.arrival = .2 + length/(sk.speed || 16);
+      o.fx.endPoint.copy(from).addScaledVector(dir,length).setY(1.22+hpos().y);
+      if (nearest) o.fx.endPoint.lerp(tmp.copy(dp(nearest)).add(new THREE.Vector3(0,1.16,0)),.72);
+    }
+    projs.push({ s, glow, sk, dmg, dir, yaw, fx:o.fx, pos: from.clone(), dist: 0, max: (sk.r || 6) + 0.4, speed: sk.speed || (sk.arc ? 11 : 16), t: 0,
       hover: sk.hover || 0, curve: sk.curve ? (Math.random() - 0.5) * 2.4 : 0, base: from.y, spin: sk.spin ? 14 : 0 });
   }
   function updateProjs(dt) {
@@ -591,7 +603,7 @@ export function createSkills(ctx) {
       else if (p.sk.v === "windspear" || p.sk.v === "bamboospear") p.s.material.rotation = 0;
       if (p.sk.v === "blink") p.glow.material.opacity = Math.sin(p.t * 40) > 0 ? 1 : 0.2;
       projLight.position.copy(p.s.position); projLight.intensity = 2.5;
-      if (Math.random() < 0.8) part(Math.random() < 0.5 ? "glow" : SHAPE, Math.random() < 0.5 ? C2 : col(), p.s.position, { size: 0.08 + Math.random() * 0.08, life: 0.3, vel: tmp2.copy(p.dir).multiplyScalar(-0.6).add(new THREE.Vector3(0, 0.3, 0)), add: Math.random() < 0.5 ? true : undefined });
+      if (!p.fx && Math.random() < 0.8) part(Math.random() < 0.5 ? "glow" : SHAPE, Math.random() < 0.5 ? C2 : col(), p.s.position, { size: 0.08 + Math.random() * 0.08, life: 0.3, vel: tmp2.copy(p.dir).multiplyScalar(-0.6).add(new THREE.Vector3(0, 0.3, 0)), add: Math.random() < 0.5 ? true : undefined });
       // black hole menyerap?
       if (BH && dist2(p.s.position, BH.pos) < 0.7) { absorbBH(p.dmg); kill(i); continue; }
       let target = null;
@@ -604,10 +616,18 @@ export function createSkills(ctx) {
           hit(target, p.dmg, { dir: p.dir, k: 2.6 + (p.sk.size || 1), st: p.sk.st, skill: true, from: hpos().clone() });
           if (p.sk.v === "can") burst(p.s.position, 14, { shape: "trash", color: C1, speed: 3.5, size: 0.17, add: false });
         }
-        kill(i);
+        kill(i, target);
       }
     }
-    function kill(i) { const p = projs[i]; scene.remove(p.s); p.glow.material.dispose(); p.s.material.dispose(); projs.splice(i, 1); }
+    function kill(i, target=null) {
+      const p = projs[i];
+      if (p.fx) {
+        const point = p.s.position.clone();
+        if (target) point.lerp(tmp.copy(dp(target)).add(new THREE.Vector3(0,1.16,0)),.72);
+        p.fx.impact(point,!!target);
+      }
+      scene.remove(p.s); p.glow.material.dispose(); p.s.material.dispose(); projs.splice(i, 1);
+    }
   }
 
   /* ================= jenis skill ================= */
@@ -617,7 +637,7 @@ export function createSkills(ctx) {
       const n = sk.count || 1, per = splitDmg(sk.dmg, n);
       for (let j = 0; j < n; j++) {
         const off = n > 1 && !sk.seq ? (j - (n - 1) / 2) * (sk.spread || 0) / Math.max(1, n - 1) * DEG : 0;
-        later(sk.seq ? j * sk.seq : j * 0.03, () => projectile(sk, c.yaw + off, per[j]));
+        later(sk.seq ? j * sk.seq : j * 0.03, () => projectile(sk, c.yaw + off, per[j], {fx:c.fx}));
       }
     },
     zap(sk, c) {
@@ -698,7 +718,7 @@ export function createSkills(ctx) {
     },
     target(sk, c) {
       const d = c.tgt, P = dp(d).clone().setY(0), n = sk.hits || 1, per = splitDmg(sk.dmg, n), delay = sk.delay ?? 0.25;
-      VFX_TARGET(sk, d, P, delay);
+      if (!c.fx) VFX_TARGET(sk, d, P, delay);
       if (sk.dmg > 0) for (let i = 0; i < n; i++) later(delay + i * (sk.gap || 0), () => hit(d, per[i], { skill: true, st: i === 0 ? sk.st : null, from: hpos().clone(), dir: tmp.copy(P).sub(hpos()) }));
       else later(delay, () => { if (!d.ko) applySt(d, sk.st || {}, hpos().clone()); });
     },
@@ -727,7 +747,7 @@ export function createSkills(ctx) {
     zone(sk, c) { zone(sk, sk.at === "self" ? hpos().clone().setY(0) : c.pt, sk.follow); },
     nova(sk, c) {
       const rad = sk.d / 2, delay = sk.delay ?? 0.1, ticks = sk.ticks || 1, per = splitDmg(sk.dmg, ticks);
-      VFX_NOVA(sk, rad, delay);
+      if (!c.fx) VFX_NOVA(sk, rad, delay);
       if (sk.spin) { H.lock = Math.max(H.lock, sk.dur); const y0 = ctx.getYaw(); timed(null, sk.dur, (k) => ctx.setYaw(y0 + k * sk.spin * Math.PI * 2)); }
       for (let i = 0; i < ticks; i++) later(delay + (ticks > 1 ? (i + 0.5) * (sk.dur / ticks) : 0), () => {
         const P = hpos().clone();
@@ -735,8 +755,8 @@ export function createSkills(ctx) {
       });
       if (sk.self && sk.self.dmg) later(delay, () => heroHurt(sk.self.dmg));
     },
-    heal(sk) {
-      VFX_HEAL(sk);
+    heal(sk, c) {
+      if (!c.fx) VFX_HEAL(sk);
       later(0.15, () => {
         heroHeal(sk.amt, sk.to === "team" ? " (tim)" : "");
         if (sk.cleanse) { heroStatus(M.id === "dinara" ? "Racun & larangan heal hilang" : "Buta & lambat hilang", "#e8fff0"); H.slowSelf.t = 0; }
@@ -1154,6 +1174,13 @@ export function createSkills(ctx) {
     const b = document.createElement("button"); b.type = "button"; b.className = "sk sk" + (i + 1); b.style.setProperty("--c", M.warna);
     b.innerHTML = `<span class="nm"></span><span class="mpc"></span><span class="cdn"></span>`;
     b.querySelector(".nm").textContent = sk.nama; b.querySelector(".mpc").textContent = (sk.k === "blackhole" ? sk.mpMin + "-" + sk.mpMax : sk.mp) + " MP";
+    b.title=(i+1)+" · "+sk.nama+" · "+sk.ket;
+    b.setAttribute("aria-label",b.title);
+    if(M.id==="eric"){
+      b.classList.add("ikon");
+      const key=document.createElement("span");key.className="tuts";key.textContent=String(i+1);
+      b.appendChild(key);
+    }
     wrap.appendChild(b); return b;
   });
   if (wrap) document.body.appendChild(wrap);
@@ -1184,44 +1211,91 @@ export function createSkills(ctx) {
   /* ---------- bidik dengan menggeser tombol skill (seperti game MOBA) ---------- */
   const needsTarget = (sk) => ["target", "wrap", "seal", "ink", "domain"].includes(sk.k) || (sk.k === "tele" && sk.mode === "behind");
   const needsPoint = (sk) => ["area", "mine", "blackhole"].includes(sk.k) || (sk.k === "zone" && sk.at === "aim");
-  const aimEl = { ring: null, line: null, range: null };
-  function aimShow(sk, aim) {
-    const r = sk.r || sk.dist || sk.at || 3;
-    if (!aimEl.range) { aimEl.range = new THREE.Mesh(G.plane, glowMat(new THREE.Color(0xdfe8ff), 0.35, btex("ring"))); aimEl.range.rotation.x = -Math.PI / 2; aimEl.range.renderOrder = 2; scene.add(aimEl.range); }
-    aimEl.range.material.color.copy(aim.cancel ? AIM_NO : AIM_RANGE);
-    aimEl.range.visible = true; aimEl.range.position.set(hpos().x, 0.05, hpos().z); aimEl.range.scale.setScalar(r * 2);
-    if (needsPoint(sk)) {
-      if (!aimEl.ring) { aimEl.ring = new THREE.Mesh(G.plane, glowMat(C1, 0.7, btex("circle"))); aimEl.ring.rotation.x = -Math.PI / 2; aimEl.ring.renderOrder = 2; scene.add(aimEl.ring); }
-      const p = aimPoint(sk.r, aim.yaw, aim.dist * sk.r); aimEl.ring.material.color.copy(aim.cancel ? AIM_NO : C1); aimEl.ring.visible = true; aimEl.ring.position.set(p.x, 0.06, p.z); aimEl.ring.scale.setScalar((sk.d || 2) + 0.2);
-      if (aimEl.line) aimEl.line.visible = false;
-    } else {
-      if (!aimEl.line) { aimEl.line = new THREE.Mesh(G.plane, glowMat(C1, 0.45)); aimEl.line.rotation.x = -Math.PI / 2; aimEl.line.renderOrder = 2; aimEl.line.geometry = G.plane; scene.add(aimEl.line); }
-      const len = sk.k === "cone" ? sk.r : r, w = sk.w || (sk.k === "cone" ? sk.r * Math.tan((sk.ang || 60) / 2 * DEG) * 2 : 0.5);
-      aimEl.line.material.color.copy(aim.cancel ? AIM_NO : C1);
-      aimEl.line.visible = true; aimEl.line.scale.set(w, len, 1); aimEl.line.rotation.set(-Math.PI / 2, 0, aim.yaw + Math.PI);
-      aimEl.line.position.copy(hpos()).addScaledVector(fwd(aim.yaw), len / 2).setY(0.06);
-      if (aimEl.ring) aimEl.ring.visible = false;
+  const indicator=AI?null:penunjuk(THREE,scene,ctx.ground);
+  const cursor={x:0,y:0,seen:false};
+  const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(), mousePoint=new THREE.Vector3();
+  let held=null,aimNow=null;
+  function mouseAim(sk) {
+    const r=sk.r||sk.dist||3,p=hpos();
+    if(!cursor.seen)return {yaw:ctx.aimYaw(r),dist:1,auto:true};
+    ndc.set(cursor.x/innerWidth*2-1,1-cursor.y/innerHeight*2);
+    ctx.camera.updateMatrixWorld();
+    ray.setFromCamera(ndc,ctx.camera);
+    const {origin:o,direction:v}=ray.ray;
+    let t=0, y=ctx.ground(p.x,p.z);
+    for(let i=0;i<3;i++){
+      t=v.y<-.001?Math.max(.01,(y-o.y)/v.y):80;
+      ray.ray.at(Math.min(80,t),mousePoint);
+      y=ctx.ground(mousePoint.x,mousePoint.z);
     }
+    const x=mousePoint.x-p.x,z=mousePoint.z-p.z;
+    return {yaw:Math.atan2(x,z),dist:Math.min(1,Math.hypot(x,z)/r),mouse:true};
   }
-  const AIM_NO = new THREE.Color(0xff4a3a), AIM_RANGE = new THREE.Color(0xdfe8ff);   // merah: jari di atas tombol BATAL
-  function aimHide() { for (const k in aimEl) if (aimEl[k]) aimEl[k].visible = false; }
-  // penanda digambar ulang tiap frame (update) supaya ikut kaki murid yang bergerak sambil membidik
-  let aimNow = null;
-  function setAim(sk, aim) { aimNow = aim ? { sk, aim } : null; if (aimNow) aimShow(sk, aim); else aimHide(); }
-  btns.forEach((b, i) => aimButton(b, {
-    camYaw: ctx.camYaw,
-    onTap: () => cast(i, null),
-    onAim: (aim) => setAim(M.skill[i], aim),
-    onFire: (aim) => cast(i, aim),
-    onEnd: () => setAim(null, null),
-    onCancel: () => showCast(M.skill[i].nama + " dibatalkan", true),
+  function lockedTarget(sk,aim){
+    if(aim?.mouse) {
+      // Dekatkan kunci ke musuh di bawah kursor, termasuk di lereng dan saat melompat.
+      let best=null, gap=Math.max(34,innerHeight*.065);
+      for(const d of alive()){
+        if((DOM && d!==DOM.tgt)||dist2(dp(d),hpos())>sk.r+d.r+.3)continue;
+        const pt=mousePoint.copy(dp(d));pt.y+=.6*(d.tinggi||1.84);pt.project(ctx.camera);
+        if(pt.z< -1||pt.z>1)continue;
+        const ds=Math.hypot((pt.x+1)*innerWidth*.5-cursor.x,(1-pt.y)*innerHeight*.5-cursor.y);
+        if(ds<gap){best=d;gap=ds;}
+      }
+      if(best)return best;
+    }
+    return pickTarget(sk.r,aim.yaw,aim.auto?40:24,!aim.auto);
+  }
+  function aimShow(sk,aim){
+    const lock=needsTarget(sk);
+    const target=lock?lockedTarget(sk,aim):null;
+    const point=needsPoint(sk)?aimPoint(sk.r,aim.yaw,aim.dist*sk.r):null;
+    indicator.draw(hpos(),sk,aim,time,point,target,lock,M.id==="eric"?0x91ffe1:M.warna);
+  }
+  function setAim(sk,aim) {
+    if(held)endKeyboard(false);
+    aimNow=aim?{sk,aim}:null;
+    if(aimNow)aimShow(sk,aim);else indicator?.hide();
+  }
+  btns.forEach((b,i)=>aimButton(b,{
+    camYaw:ctx.camYaw,
+    onTap:()=>cast(i,null),
+    onAim:aim=>setAim(M.skill[i],aim),
+    onFire:aim=>cast(i,aim),
+    onEnd:()=>setAim(null,null),
+    onCancel:()=>showCast(M.skill[i].nama+" dibatalkan",true)
   }));
-  if (!AI) addEventListener("keydown", e => {
-    if (e.repeat) return;
-    const i = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyQ: 0, KeyE: 1, KeyR: 2, KeyF: 3 }[e.code];
-    if (i !== undefined) cast(i, null);
-  });
-
+  function endKeyboard(fire){
+    if(!held)return;
+    const {i,start,moved}=held;
+    const aim=moved||performance.now()-start>=160?mouseAim(M.skill[i]):null;
+    held=null;
+    document.body.classList.remove("membidik");
+    btns[i].classList.remove("down");
+    indicator.hide();
+    if(fire && !ctx.busy())cast(i,aim);
+  }
+  if(!AI){
+    addEventListener("pointermove",e=>{
+      if(e.pointerType!=="mouse")return;
+      if(held && (!cursor.seen||Math.hypot(held.x-e.clientX,held.y-e.clientY)>1))held.moved=true;
+      cursor.x=e.clientX;cursor.y=e.clientY;cursor.seen=true;
+    });
+    addEventListener("keydown",e=>{
+      const i={Digit1:0,Digit2:1,Digit3:2,Digit4:3,Numpad1:0,Numpad2:1,Numpad3:2,Numpad4:3,
+        KeyQ:0,KeyE:1,KeyR:2,KeyF:3}[e.code];
+      if(i===undefined || e.repeat || e.metaKey || e.altKey || ctx.busy() || aimNow)return;
+      e.preventDefault();
+      if(held)endKeyboard(false);
+      const sk=M.skill[i];
+      if(H.cd[i]>0||H.mp<(sk.mp??sk.mpMin)||ccName(i)||H.lock>0||ctx.casting()){cast(i,null);return;}
+      held={i,code:e.code,start:performance.now(),moved:false,x:cursor.x,y:cursor.y};
+      btns[i].classList.add("down");document.body.classList.add("membidik");
+      aimShow(sk,mouseAim(sk));
+    });
+    addEventListener("keyup",e=>{if(held?.code===e.code){e.preventDefault();endKeyboard(true);}});
+    addEventListener("blur",()=>{endKeyboard(false);cursor.seen=false;});
+  }
   /* ================= pakai skill ================= */
   // efek status lawan yang mengunci kita (disimpan di unit kita di sisi lawan)
   function hardCC() {
@@ -1254,14 +1328,15 @@ export function createSkills(ctx) {
     if (H.mp < cost) { shakeBtn(b); showCast("MP kurang (" + cost + ")", true); return false; }
     let yaw = aim ? aim.yaw : ctx.aimYaw(sk.r || sk.dist || (sk.d ? sk.d / 2 : 0) || 0), tgt = null, pt = null;
     if (needsTarget(sk)) {
-      tgt = pickTarget(sk.r, yaw);
+      tgt = aim ? lockedTarget(sk,aim) : pickTarget(sk.r, yaw);
       if (!tgt) { shakeBtn(b); showCast("Tidak ada sasaran dalam " + sk.r + " m", true); return false; }
       yaw = yawTo(dp(tgt));
     }
     if (needsPoint(sk)) { pt = aimPoint(sk.r, yaw, aim ? aim.dist * sk.r : null); if (dist2(pt, hpos()) > 0.3) yaw = yawTo(pt); }
     H.mp -= cost; H.cd[i] = sk.cd; showCast(sk.nama);
-    const c = { yaw, tgt, pt, cost };
-    const go = () => { try { RUN[sk.k](sk, c); } catch (err) { console.error(err); } };
+    const fx = ericFx?.play(i,yaw,tgt ? () => tgt.ko ? null : dp(tgt) : null);
+    const c = { yaw, tgt, pt, cost, fx };
+    const go = () => { try { fx?.release(); RUN[sk.k](sk, c); } catch (err) { console.error(err); } };
     if (sk.a === "none") { ctx.setYaw(yaw); go(); }
     else ctx.playCast(sk.a, yaw, go, i);
     return true;
@@ -1314,7 +1389,10 @@ export function createSkills(ctx) {
   /* ================= loop ================= */
   function update(dt) {
     time += dt;
-    if (aimNow) aimShow(aimNow.sk, aimNow.aim);
+    if(held){
+      if(ctx.busy()||hardCC())endKeyboard(false);
+      else{const sk=M.skill[held.i];aimShow(sk,mouseAim(sk));}
+    } else if (aimNow) aimShow(aimNow.sk, aimNow.aim);
     // MP pulih tiap 200 ms
     regenAcc += dt;
     while (regenAcc >= 0.2) {
@@ -1349,6 +1427,7 @@ export function createSkills(ctx) {
     // pewaktu
     for (let i = timers.length - 1; i >= 0; i--) { const t = timers[i]; t.t -= dt; if (t.t <= 0) { timers.splice(i, 1); t.fn(); } }
     updateProjs(dt);
+    if (ericFx) { if (selfUnit()?.ko || H.hp<=0) ericFx.clear(); else ericFx.update(dt); }
     // objek sementara
     for (let i = objs.length - 1; i >= 0; i--) {
       const e = objs[i]; if (e.dead) { objs.splice(i, 1); continue; }
@@ -1395,7 +1474,7 @@ export function createSkills(ctx) {
       if (!d.ko) {
         for (let j = d.dots.length - 1; j >= 0; j--) {
           const o = d.dots[j]; o.t -= dt; o.acc += dt;
-          while (o.acc >= o.every && !d.ko) { o.acc -= o.every; hit(d, o.dmg, { small: true, color: o.ink ? "#c8b8ff" : M.id === "lira" ? "#ffc27a" : "#d8b8ff" }); if (!o.ink && M.id === "eric") part("dust", new THREE.Color(0xb48aff), dp(d).clone().setY(1.3), { size: 0.18, life: 0.6, vel: new THREE.Vector3(0, 0.6, 0), add: false }); }
+          while (o.acc >= o.every && !d.ko) { o.acc -= o.every; hit(d, o.dmg, { small: true, color: o.ink ? "#c8b8ff" : M.id === "lira" ? "#ffc27a" : ericFx ? "#beff8a" : "#d8b8ff" }); if (!o.ink && M.id === "eric") part("dust", new THREE.Color(ericFx ? 0x9de955 : 0xb48aff), dp(d).clone().add(new THREE.Vector3(0,1.3,0)), { size: 0.18, life: 0.6, vel: new THREE.Vector3(0, 0.6, 0), add: false }); }
           if (o.t <= 0) d.dots.splice(j, 1);
         }
         if (d.wrap) { d.wrap.acc += dt; while (d.wrap && d.wrap.acc >= 1) { d.wrap.acc -= 1; hit(d, d.wrap.dps, { small: true, color: "#c9d49a" }); } }
@@ -1404,7 +1483,7 @@ export function createSkills(ctx) {
       if (!d.mobile) {
         if (d.backT > 0) d.backT -= dt; else d.offTo.multiplyScalar(Math.max(0, 1 - dt * 1.6));
         d.off.lerp(d.offTo, Math.min(1, dt * 9));
-        const np = d.home.clone().add(d.off); ctx.pushWalls(np, d.r); d.g.position.set(np.x, 0, np.z);
+        const np = d.home.clone().add(d.off); ctx.pushWalls(np, d.r); d.g.position.set(np.x, d.home.y, np.z);
       }
       for (const k in d.vis) { const v = d.vis[k]; v.t -= dt; if (v.o.userData.up) v.o.userData.up(time, dt); if (v.t <= 0) { d.g.remove(v.o); disposeTree(v.o); delete d.vis[k]; } }
     }
@@ -1421,6 +1500,8 @@ export function createSkills(ctx) {
   }
   // dipanggil saat arena dimuat ulang
   function onLevel() {
+    setAim(null,null);
+    ericFx?.clear();
     for (const e of objs) killObj(e); objs.length = 0;
     for (const p of parts) { scene.remove(p.s); p.s.material.dispose(); } parts.length = 0;
     for (const f of texts) { scene.remove(f.s); f.t.dispose(); f.s.material.dispose(); } texts.length = 0;
@@ -1445,7 +1526,7 @@ export function createSkills(ctx) {
 
   return {
     murid: M, H, update, cast, onLevel, reset, hitBasic, hitUnit, camShake, shake, defend, hitMe, tickSelf, heal: (v) => heroHeal(v), clearSelf: () => { const me = selfUnit(); if (me && me.vis) clearVis(me); }, initUnit: initDummy, ccName,
-    setAim,                                                      // penanda bidik di tanah (dipakai juga oleh SERANG)
+    keyboardAim:()=>!!held, cancelAim:()=>endKeyboard(false), setAim,                                                      // penanda bidik di tanah (dipakai juga oleh SERANG)
     absorb: (pos, v) => { if (BH && dist2(pos, BH.pos) < 0.7) { absorbBH(v); return true; } return false; },
     speedMul: () => (1 + (H.inSnow ? 0.2 : 0)) * (1 - (H.slowSelf.t > 0 ? H.slowSelf.pct / 100 : 0)) * (selfSt().slow > 0 ? 1 - (selfStp().slow || 0) / 100 : 1),
     locked: () => H.lock > 0 || hardCC(),                       // tidak bisa bergerak

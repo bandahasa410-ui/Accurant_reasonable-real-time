@@ -1,3 +1,4 @@
+import { jedaDasar } from "./tembak.js";
 /* ============================================
    ACCURANT STAGE - BOT LAWAN (duel 1 lawan 1, Benteng Arena)
    Murid lawan dikendalikan komputer, memakai model 3D yang sama dengan
@@ -118,7 +119,7 @@ export function createBot(env) {
   function basic() {
     aimErr = (Math.random() - 0.5) * (SKB.blind() ? 0.9 : 0.16);
     startAnim(hero.basic?.() ?? 0, aimYawToPlayer(), null);
-    basicCd = 0.5;
+    basicCd = jedaDasar + Math.max(-.05,basicCd);
   }
 
   function chooseSkill(dist) {
@@ -169,7 +170,7 @@ export function createBot(env) {
       if (!atk.released && atk.t >= a.release) {
         atk.released = true;
         if (atk.skill) atk.skill();
-        else if (run) { g.updateMatrixWorld(true); env.onBasic(hero.staffTip.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw))); }
+        else if (run) { g.updateMatrixWorld(true); env.onBasic(hero.staffTip.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw)),hero); }
       }
       if (atk.t >= a.clip.duration || (noAct && !atk.released)) { a.fadeOut = true; atk = null; }
     }
@@ -177,7 +178,7 @@ export function createBot(env) {
     // keputusan
     let want = 0; moveDir.set(0, 0, 0);
     if (run && !locked) {
-      think -= dt; castGap -= dt; basicCd -= dt; strafeT -= dt;
+      think -= dt; castGap -= dt; basicCd = Math.max(0,basicCd) - dt; strafeT -= dt;
       if (strafeT <= 0) { strafe = -strafe; strafeT = 1.1 + Math.random() * 1.8; }
       if (!atk && think <= 0) {
         think = 0.22 + Math.random() * 0.18;
@@ -193,7 +194,7 @@ export function createBot(env) {
         const wr = readyOffReach();
         goal = wr > 0 && dist > wr + 0.2 ? Math.max(1.8, wr - 0.7) : wr > 0 ? prefer : Math.min(prefer, env.basicRange - 1);   // tidak ada skill siap: masuk jarak serangan dasar
         const chase = goal < prefer - 0.1 || (wr > 0 && dist > wr + 0.2);
-        if (!atk && !noAct && basicCd <= 0 && dist < env.basicRange && Math.abs(angDiff(toYaw, yaw)) < 0.6 && !(chase && Math.random() < 0.8)) basic();
+        if ((!atk || (!atk.skill && atk.released)) && !noAct && basicCd <= 0 && dist < env.basicRange && Math.abs(angDiff(toYaw, yaw)) < 0.6 && !(chase && Math.random() < 0.8)) basic();
       }
       // gerak: dekati / mundur / menyamping
       if (!atk && !rooted) {

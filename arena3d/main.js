@@ -1,3 +1,4 @@
+import { jedaDasar, arahDada, kena } from "./tembak.js";
 import * as THREE from "three";
 import * as L from "./lib.js";
 import { buildHero } from "./hero.js";
@@ -157,12 +158,19 @@ const coreGeo = new THREE.SphereGeometry(0.055, 12, 8);
 const boltLight = new THREE.PointLight(0x7fb0ff, 0, 6, 2); scene.add(boltLight);
 const foeMat = new THREE.MeshBasicMaterial({ color: 0xffe2dc });
 const foeGlowTex = radialTex([[0, "rgba(255,255,255,1)"], [0.2, "rgba(255,210,200,0.95)"], [0.5, "rgba(255,110,90,0.45)"], [1, "rgba(255,60,40,0)"]]);
-function fireBolt(from, dir, owner, body) {           // body: posisi penembak, jarak 5 m dihitung dari badannya
-  const foe = owner === "bot";                       // tembakan bot: kemerahan supaya mudah dibedakan
-  const core = new THREE.Mesh(coreGeo, foe ? foeMat : coreMat); core.position.copy(from); scene.add(core);
-  const glow = new THREE.Sprite(addMat(foe ? foeGlowTex : glowTex, 0.95)); glow.scale.setScalar(0.55); core.add(glow);
-  bolts.push({ core, dir: dir.clone(), x0: body.x, z0: body.z, t: 0, owner });
-  sprite(glowTex, from, 0.25, 0.18, null, 1, 5);   // kilatan di ujung tongkat
+const daunTex=radialTex([[0,"#f6fff0"],[.22,"#aefc57"],[1,"rgba(38,185,75,0)"]]);
+const sumbuDaun=new THREE.Vector3(0,1,0);
+function fireBolt(from, dir, owner, body, source, target, manual=false) {
+  const foe = owner==="bot", leaf=!!source?.createBlade;
+  if(target && !target.ko) arahDada(from,target,dir,manual);
+  const core=leaf?source.createBlade():new THREE.Mesh(coreGeo,foe?foeMat:coreMat);
+  const map=leaf?daunTex:foe?foeGlowTex:glowTex;
+  if(leaf)core.quaternion.setFromUnitVectors(sumbuDaun,dir);
+  core.position.copy(from); scene.add(core);
+  const glow=new THREE.Sprite(addMat(map,leaf ? .42:.95));
+  glow.scale.setScalar(leaf ? .16:.55);core.add(glow);
+  bolts.push({ core, dir:dir.clone(), x0:body.x,z0:body.z,t:0,owner,leaf,glow,dist:0 });
+  sprite(map,from,.27,.18,null,1,4);
 }
 function burst(pos, n = 14, color = sparkTex) {
   sprite(glowTex, pos, 0.3, 0.25, null, 1, 6);
@@ -171,7 +179,7 @@ function burst(pos, n = 14, color = sparkTex) {
     sprite(color, pos, 0.09 + Math.random() * 0.08, 0.35 + Math.random() * 0.25, v, 1, -0.2);
   }
 }
-function removeBolt(i) { const b = bolts[i]; scene.remove(b.core); b.core.children.forEach(c => c.material && c.material.dispose()); bolts.splice(i, 1); }
+function removeBolt(i) { const b = bolts[i]; scene.remove(b.core); b.glow.material.dispose(); bolts.splice(i, 1); }
 // angka kerusakan
 function dmgText(pos, txt) {
   const c = document.createElement("canvas"); c.width = 128; c.height = 64;
@@ -304,7 +312,18 @@ const pointers = new Map();
 const JR = 52;
 const BASIC_RANGE = 5;                 // serangan dasar: 5 meter (pemain dan bot)
 const stageEl = renderer.domElement;
+stageEl.addEventListener("contextmenu",e=>e.preventDefault());
+let mouseFire=null;
 stageEl.addEventListener("pointerdown", e => {
+  if(e.pointerType==="mouse"){
+    if(askFrom || adv?.jeda() || exiting)return;
+    if(SK.keyboardAim()){if(e.button===2)SK.cancelAim();return;}
+    if(e.button===0){
+      e.preventDefault();
+      try{stageEl.setPointerCapture(e.pointerId);}catch(_){}
+      mouseFire=e.pointerId; input.atkHeld=true;tryAttack();return;
+    }
+  }
   try { stageEl.setPointerCapture(e.pointerId); } catch (_) { }
   const isJoy = e.pointerType !== "mouse" && e.clientX < innerWidth * 0.45 && ![...pointers.values()].some(p => p.joy);
   pointers.set(e.pointerId, { joy: isJoy, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY });
@@ -325,21 +344,57 @@ stageEl.addEventListener("pointermove", e => {
   p.x = e.clientX; p.y = e.clientY;
 });
 const endPtr = e => {
+  if(mouseFire===e.pointerId){mouseFire=null;input.atkHeld=false;}
   const p = pointers.get(e.pointerId); if (!p) return;
   if (p.joy) { input.jx = input.jy = 0; joy.classList.remove("on"); }
   pointers.delete(e.pointerId);
 };
+stageEl.addEventListener("lostpointercapture",endPtr);
 stageEl.addEventListener("pointerup", endPtr);
 stageEl.addEventListener("pointercancel", endPtr);
 stageEl.addEventListener("wheel", e => { camDist = Math.min(10, Math.max(2.6, camDist + e.deltaY * 0.004)); e.preventDefault(); }, { passive: false });
+const moveCodes = new Set(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowLeft","ArrowDown","ArrowRight"]);
+let keyboardMoving = false;
+function movementPaused() {
+  return !!(askFrom || menu.classList.contains("open") || adv?.jeda());
+}
 addEventListener("keydown", e => {
+  if(e.code==="Escape" && SK?.keyboardAim()){e.preventDefault();SK.cancelAim();return;}
   if (e.key === "Escape") { if (!(adv && adv.ui.kembali())) toggleAsk(); return; }
   if (adv && !e.repeat) { if (e.code === "KeyT") adv.aksi(); if (e.code === "KeyM") adv.ui.bukaPeta(); if (e.code === "KeyB" && !adv.ui.kembali()) adv.ui.bukaTas(); if (e.code === "KeyH") adv.pakaiItem("perban"); }
-  input.keys.add(e.code);
-  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { input.atkHeld = true; tryAttack(); } }
+  if (moveCodes.has(e.code)) {
+    if (e.metaKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) ctrlStart=null; // Ctrl + arah hanya lari selama ditahan.
+    if (!exiting && !movementPaused() && !e.repeat) input.keys.add(e.code);
+    return;
+  }
+  if(e.code==="ControlLeft"||e.code==="ControlRight"){
+    e.preventDefault();
+    if(!e.repeat)ctrlStart=keyboardMoving ? null : performance.now();
+  }
+  if (/^(Control|Shift)(Left|Right)$/.test(e.code)) input.keys.add(e.code);
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) tryJump(); }
+  if(e.code==="KeyK"&&!e.repeat&&!askFrom&&!adv?.jeda()){input.atkHeld=true;tryAttack();}
   if (e.code === "KeyJ" && !e.repeat) tryJump();
 });
-addEventListener("keyup", e => { input.keys.delete(e.code); if (e.code === "Space") input.atkHeld = false; });
+let ctrlStart=null;
+addEventListener("keyup",e=>{
+  input.keys.delete(e.code);
+  if(e.code==="KeyK")input.atkHeld=false;
+  if(ctrlStart!==null && (e.code==="ControlLeft"||e.code==="ControlRight")){
+    if(performance.now()-ctrlStart<190 && !askFrom && !adv?.jeda())setSprint(!sprintOn);
+    ctrlStart=null;
+  }
+});
+function resetInput(){
+  input.keys.clear();input.atkHeld=false;mouseFire=ctrlStart=null;pointers.clear();
+  input.jx=input.jy=0;joy.classList.remove("on");queued=null;setSprint(false);
+  speed=0; keyboardMoving=false;
+  SK?.cancelAim();
+}
+addEventListener("blur",resetInput);
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) resetInput(); });
 // LOMPAT (gratis) & LARI (nyala/mati, makan 1 MP tiap 2 meter)
 const btnJump = document.getElementById("btnJump"), btnRun = document.getElementById("btnRun");
 btnJump.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); tryJump(); });
@@ -350,13 +405,18 @@ function setSprint(on) {
 }
 function runMsg(t) { const el = document.getElementById("castName"); if (!el) return; el.textContent = t; el.classList.add("on", "warn"); clearTimeout(runMsg.t); runMsg.t = setTimeout(() => el.classList.remove("on", "warn"), 1100); }
 function tryJump() {
-  if (exiting || hero.group.position.y > ground(hero.group.position.x,hero.group.position.z)+0.01 || vy !== 0 || (adv && adv.jeda())) return;
+  if (exiting || askFrom || hero.group.position.y > ground(hero.group.position.x,hero.group.position.z)+0.01 || vy !== 0 || (adv && adv.jeda())) return;
   if (SK && (SK.locked() || SK.rooted())) return;
   if (duel && !duel.running) return;
   if (ACT.jog) ACT.jump.reset().play();
   vy = JUMP_V;
 }
 // SERANG: ketuk = ke lawan terdekat, tahan = menembak terus, tahan lalu geser = pilih arah sendiri (bidik.js)
+if(playerId==="eric") {
+  const shoot=document.getElementById("shoot");
+  shoot.classList.add("ikon");shoot.textContent="";
+  shoot.title="Serangan dasar · Klik kiri atau K";shoot.setAttribute("aria-label",shoot.title);
+}
 const BASIC_AIM = { k: "line", r: BASIC_RANGE, w: 0.6 };
 aimButton(document.getElementById("shoot"), {
   camYaw: () => camYaw,
@@ -439,51 +499,57 @@ function switchLevel(key) {
 }
 
 /* ---------- arah gerak dari joystick / keyboard (relatif kamera) ---------- */
-function moveInput() {
-  if (adv && adv.jeda()) return { dir: new THREE.Vector3(), mag: 0 };   // sedang bicara / buka tas / tumbang
-  let mx = input.jx, my = input.jy;
-  if (input.keys.has("KeyA") || input.keys.has("ArrowLeft")) mx -= 1;
-  if (input.keys.has("KeyD") || input.keys.has("ArrowRight")) mx += 1;
-  if (input.keys.has("KeyW") || input.keys.has("ArrowUp")) my -= 1;
-  if (input.keys.has("KeyS") || input.keys.has("ArrowDown")) my += 1;
+function moveInput(paused=movementPaused()) {
+  if (paused) return {dir:new THREE.Vector3(), mag:0, keyboard:false};
+  const left  = input.keys.has("KeyA") || input.keys.has("ArrowLeft");
+  const right = input.keys.has("KeyD") || input.keys.has("ArrowRight");
+  const up    = input.keys.has("KeyW") || input.keys.has("ArrowUp");
+  const down  = input.keys.has("KeyS") || input.keys.has("ArrowDown");
+  const keyboard = left || right || up || down;
+  const mx = keyboard ? right-left : input.jx;
+  const my = keyboard ? down-up : input.jy;
   let mag = Math.min(1, Math.hypot(mx, my));
   if (mag < 0.15) mag = 0;
   const dir = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw)).multiplyScalar(-my)
     .add(new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw)).multiplyScalar(mx));
   if (dir.lengthSq() > 1e-6) dir.normalize();
-  return { dir, mag };
+  return { dir, mag, keyboard };
 }
 
 /* ---------- serangan dasar: satu tembakan lurus, jangkauan 5 meter ---------- */
 const AUTO_R = 16;                     // ketuk: menghadap lawan terdekat sampai sejauh ini
 // range: jangkauan serangan / skill (sasaran di dalam jangkauan didahulukan)
-function aimYawFor(range) {
+function pilihDasar(range, manual=null) {
   const { dir, mag } = moveInput();
   const yaw = mag > 0 ? Math.atan2(dir.x, dir.z) : heroYaw;   // arah joystick, kalau diam: arah hadap
   const hp = hero.group.position;
   // lawan terdekat (yang searah joystick sedikit didahulukan); tidak ada lawan: lurus ke depan
-  let best = yaw, bestS = Infinity;
+  let best = null, bestS = Infinity;
   for (const d of dummies) {
     if (d.ko) continue;
     const dx = d.g.position.x - hp.x, dz = d.g.position.z - hp.z, dist = Math.hypot(dx, dz);
     if (dist > AUTO_R) continue;
     const to = Math.atan2(dx, dz), a = Math.abs(angDiff(to, yaw));
-    const sc = dist * (1 + a / Math.PI) + (range && dist > range + 0.5 ? 40 : 0);
-    if (sc < bestS) { bestS = sc; best = to; }
+    if(manual!==null && (Math.abs(angDiff(to,manual))>.22 || dist>range+d.r))continue;
+    const sc = manual!==null ? Math.abs(angDiff(to,manual))*20+dist : dist * (1 + a / Math.PI) + (range && dist > range + 0.5 ? 40 : 0);
+    if (sc < bestS) { bestS = sc; best = d; }
   }
-  return best;
+  return {target:best, yaw:best?Math.atan2(best.g.position.x-hp.x,best.g.position.z-hp.z):yaw};
 }
+function aimYawFor(range){ return pilihDasar(range).yaw; }
 /** yaw: arah pilihan pemain (geser tombol SERANG); kosong = lawan terdekat. */
 function tryAttack(yaw = null) {
-  if (exiting || basicCd > 0 || (adv && adv.jeda())) return false;
+  if (exiting || askFrom || menu.classList.contains("open") || SK?.keyboardAim() || basicCd > 1e-8 || (adv && adv.jeda())) return false;
   if (SK && SK.actBlocked()) return false;
   if (duel && !duel.running) return false;
-  if (atk && atk.t < ATK[atk.i].chain) return false;     // gerakan sebelumnya belum selesai
+  if (atk && (atk.skill ? atk.t < ATK[atk.i].chain : !atk.released)) return false;     // gerakan sebelumnya belum selesai
   if (atk) ATK[atk.i].fadeOut = true;
   const i = hero.basic?.() ?? 0, a = ATK[i];
   a.act.reset(); a.act.paused = false; a.act.play(); a.fadeOut = false;
-  atk = { i, t: 0, released: false, aimYaw: (yaw ?? aimYawFor(BASIC_RANGE)) + (SK && SK.blind() ? (Math.random() - 0.5) * 0.9 : 0) };   // buta: tembakan meleset
-  basicCd = a.chain;
+  const lock=pilihDasar(BASIC_RANGE,yaw), blind=SK && SK.blind();
+  atk = { i,t:0,released:false,target:lock.target,manual:yaw!==null||blind,
+          aimYaw:(yaw??lock.yaw)+(blind?(Math.random()-.5)*.9:0) };
+  basicCd = jedaDasar + (input.atkHeld ? Math.min(0,basicCd) : 0);
   return true;
 }
 /** Ketukan yang datang sedikit terlalu cepat tidak hilang: dijalankan begitu gerakan sebelumnya selesai. */
@@ -538,7 +604,9 @@ function exitMove(dtReal) {
 function step(dtReal) {
   const dt = Math.min(dtReal, 0.05) * slow;
   time += dt;
-  const { dir, mag } = exiting ? exitMove(dtReal) : moveInput();
+  const paused = !exiting && movementPaused();
+  if (paused && input.keys.size) resetInput();
+  const { dir, mag, keyboard=false } = exiting ? exitMove(dtReal) : moveInput(paused);
 
   // serangan berjalan?
   let rooted = false;
@@ -546,6 +614,13 @@ function step(dtReal) {
     const a = ATK[atk.i];
     atk.t += dt;
     rooted = atk.t < a.cancel;
+    if(!atk.skill && !atk.manual && !atk.released){
+      if(!atk.target || atk.target.ko || !dummies.includes(atk.target)) atk.target=pilihDasar(BASIC_RANGE).target;
+      if(atk.target) {
+        const p=atk.target.g.position, me=hero.group.position;
+        atk.aimYaw=Math.atan2(p.x-me.x,p.z-me.z);
+      }
+    }
     heroYaw += angDiff(atk.aimYaw, heroYaw) * Math.min(1, dt * 22);
     if (!atk.released && atk.t >= a.release) {
       atk.released = true;
@@ -553,30 +628,35 @@ function step(dtReal) {
       else {
         hero.group.updateMatrixWorld(true);
         const from = hero.staffTip.getWorldPosition(new THREE.Vector3());
-        fireBolt(from, new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw)), "player", hero.group.position);
+        fireBolt(from, new THREE.Vector3(Math.sin(atk.aimYaw), 0, Math.cos(atk.aimYaw)), "player", hero.group.position,hero,atk.target,atk.manual);
       }
     }
     const done = atk.t >= a.clip.duration;
     const cancel = !rooted && mag > 0;                   // gerak membatalkan sisa animasi (seperti game MOBA)
     if (done || cancel) { a.fadeOut = true; atk = null; }
   }
-  basicCd = Math.max(0, basicCd - dt);
+  basicCd = basicCd>0 ? basicCd-dt : 0;
+  document.getElementById("shoot").style.setProperty("--cd", Math.max(0,basicCd)/jedaDasar*360+"deg");
   if (queued) { queued.t -= dt; if (tryAttack(queued.yaw) || queued.t <= 0) queued = null; }
   else if (input.atkHeld) tryAttack();
 
   // gerak dengan percepatan halus; LARI lebih cepat (makan MP)
   const locked = SK && (SK.locked() || SK.rooted() || (duel && !duel.running && !exiting));
-  const sprinting = (sprintOn || input.keys.has("ShiftLeft") || input.keys.has("ShiftRight")) && mag > 0 && !(SK && SK.heavy()) && !(SK && SK.H.mp < 1);
+  const sprinting = (sprintOn || input.keys.has("ControlLeft") || input.keys.has("ControlRight") || input.keys.has("ShiftLeft") || input.keys.has("ShiftRight")) && mag > 0 && !(SK && SK.heavy()) && !(SK && SK.H.mp < 1);
   if (sprintOn && SK && SK.H.mp < 1) { setSprint(false); runMsg("MP habis, lari berhenti"); }
   const want = rooted || atk || locked ? 0 : (mag > 0 ? (sprinting ? SPRINT_SPEED : RUN_SPEED) * (SK ? SK.speedMul() : 1) * Math.max(0.55, mag) : 0);
-  speed += (want - speed) * Math.min(1, dt * (want > speed ? 9 : 12));
+  // Keyboard berhenti saat tombol dilepas. Joystick tetap punya perlambatan halus.
+  if (!want && (keyboard || keyboardMoving || paused)) speed=0;
+  else speed += (want - speed) * Math.min(1, dt * (want > speed ? 9 : 12));
+  keyboardMoving = keyboard;
   const prevYaw = heroYaw;
   if (!atk && !locked && mag > 0) heroYaw += angDiff(Math.atan2(dir.x, dir.z), heroYaw) * Math.min(1, dt * 11);
   yawVel = angDiff(heroYaw, prevYaw) / Math.max(dt, 1e-4);
   hero.group.rotation.y = heroYaw;
   const hp = hero.group.position;
   const px = hp.x, pz = hp.z;
-  if (speed > 0.02) hp.addScaledVector(tmp.set(Math.sin(heroYaw), 0, Math.cos(heroYaw)), speed * dt);
+  // Langkah WASD mengikuti kamera langsung, walau tubuh masih berputar.
+  if (speed > 0.02) hp.addScaledVector(keyboard ? dir : tmp.set(Math.sin(heroYaw), 0, Math.cos(heroYaw)), speed * dt);
   if (!exiting || exiting.kind !== "door") pushOut(hp, HR);   // keluar lewat pintu: boleh masuk ke lengkung pintu
   // menabrak tembok: langkah melambat (tidak berlari di tempat sambil menembus tembok)
   if (speed > 0.02 && dt > 0) {
@@ -636,40 +716,32 @@ function step(dtReal) {
   for (let i = bolts.length - 1; i >= 0; i--) {
     const b = bolts[i];
     b.t += dt;
-    const stepLen = 16 * dt;
-    b.core.position.addScaledVector(b.dir, stepLen);
-    const spent = Math.hypot(b.core.position.x - b.x0, b.core.position.z - b.z0) > BASIC_RANGE;   // sudah 5 meter: padam
-    b.core.position.y += (ground(b.core.position.x,b.core.position.z)+1.25 - b.core.position.y) * Math.min(1, dt * 10);    // terbang setinggi dada
-    boltLight.position.copy(b.core.position); boltLight.intensity = 3;
-    if (Math.random() < 0.9) sprite(sparkTex, b.core.position, 0.16, 0.22, b.dir.clone().multiplyScalar(-0.5), 0.7, -0.5);
-    const bdmg = 11 + Math.floor(Math.random() * 6);   // tembakan biasa 11-16, tanpa elemen
-    if ((SK && SK.absorb(b.core.position, bdmg)) || (bot && bot.sk.absorb(b.core.position, bdmg))) { burst(b.core.position, 10); removeBolt(i); continue; }   // diserap black hole Loid
-    if (b.owner === "bot") {      // tembakan bot: kena pemain?
-      const dx = hp.x - b.core.position.x, dz = hp.z - b.core.position.z, cy = b.core.position.y - hp.y;
-      const hitMe = !playerKO && Math.hypot(dx, dz) < 0.36 && cy > 0.3 && cy < 2.0;
-      if (hitMe || spent || boltBlocked(b.core.position)) {
-        burst(b.core.position, spent ? 5 : 14);
-        if (hitMe && bot) bot.sk.hitBasic(playerUnit, bdmg, b.dir, 2.6);
-        removeBolt(i);
-      }
-      continue;
+    // Sapuan pendek mencegah bilah melewati musuh kecil atau tembok pada FPS rendah.
+    let hit=null,spent=false;
+    const part=Math.ceil(16*dt/.085),pos=b.core.position;
+    for(let k=0;k<part;k++){
+      const ds=16*dt/part;
+      b.dist+=ds;pos.addScaledVector(b.dir,ds);
+      if(Math.hypot(pos.x-b.x0,pos.z-b.z0)>BASIC_RANGE || b.dist>BASIC_RANGE*2 ||
+         boltBlocked(pos) || pos.y<ground(pos.x,pos.z)-.03){spent=true;break;}
+      hit=b.owner==="bot"?(!playerKO&&kena(pos,playerUnit)?playerUnit:null):dummies.find(d=>kena(pos,d));
+      if(hit)break;
     }
-    let hit = null;
-    for (const d of dummies) {
-      if (d.ko) continue;
-      const dx = d.g.position.x - b.core.position.x, dz = d.g.position.z - b.core.position.z;
-      if (Math.hypot(dx, dz) < 0.34 + (d.r - 0.35) && b.core.position.y > 0.5 && b.core.position.y < 2.0) { hit = d; break; }
-    }
-    if (hit || spent || boltBlocked(b.core.position)) {
-      burst(b.core.position, spent ? 5 : 14);
-      if (hit) {
-        const push = b.dir.clone(); push.y = 0; push.normalize();
-        const inv = new THREE.Quaternion().copy(hit.g.quaternion).invert();
-        push.applyQuaternion(inv);
-        const k = 2.6 * (hit.type === "armor" ? 0.7 : 1);
-        hit.hits++;
-        if (SK) SK.hitBasic(hit, bdmg, b.dir, k);
-        else { hit.vx += push.z * k; hit.vz -= push.x * k; hit.flash = 0.14; dmgText(hit.g.position.clone().setY(hit.type === "armor" ? 2.25 : 2.05), String(bdmg)); }
+    if(b.leaf)b.core.rotateY(dt*9);
+    boltLight.color.set(b.leaf?0xafff62:0x7fb0ff);
+    boltLight.position.copy(pos); boltLight.intensity = 3;
+    if(Math.random()<.9)sprite(b.leaf?daunTex:sparkTex,pos,.14,.18,b.dir.clone().multiplyScalar(-.5),.8,-.5);
+    const bdmg=11+Math.floor(Math.random()*6);
+    const absorbed=SK?.absorb(pos,bdmg)||bot?.sk.absorb(pos,bdmg);
+    if(hit||spent||absorbed){
+      burst(pos,hit?14:5,b.leaf?daunTex:sparkTex);
+      if(hit&&!absorbed){
+        const push=b.dir.clone().setY(0).normalize();
+        if(b.owner==="bot")bot.sk.hitBasic(playerUnit,bdmg,push,2.6);
+        else {
+          hit.hits++;
+          SK.hitBasic(hit,bdmg,push,2.6*(hit.type==="armor" ? .7:1));
+        }
       }
       removeBolt(i);
     }
@@ -716,7 +788,7 @@ function step(dtReal) {
   // kamera ikut berputar ke belakang murid, jadi yang dibidik selalu terlihat di depan.
   // Tidak berputar selama pemain menggeser kamera atau sedang membidik (arah bidikan tetap).
   camHold = Math.max(0, camHold - dtReal);
-  if (CAM_FOLLOW && !exiting && !isAiming()) {
+  if (CAM_FOLLOW && !keyboard && !exiting && !isAiming() && !SK?.keyboardAim()) {
     const behind = angDiff(heroYaw + Math.PI, camYaw);
     if (atk) { if (camHold <= CAM_FIGHT) { camYaw += behind * Math.min(1, dt * 3.4); camHold = CAM_FIGHT; } }   // menghadap ke sasaran
     else if (camHold <= 0 && speed > 0.4) camYaw += Math.sin(behind) * CAM_TURN * Math.min(1, speed / RUN_SPEED) * dt;   // lari ke arah kamera: tidak berbalik mendadak
@@ -759,7 +831,7 @@ addEventListener("resize", onResize); onResize();
 /* ---------- skill murid (data arena3d/murid.js) ---------- */
 
 SK = createSkills({
-  scene, hero, dummies, muridId, lights: { hemi, sun },
+  scene, hero, dummies, muridId, camera, ground, lights: { hemi, sun },
   self: () => (bot || ADV ? playerUnit : null), foe: () => (bot ? bot.unit : null),
   blocked: (p) => boltBlocked(p),
   pushWalls: (p, r) => pushWalls(p, r),
@@ -768,7 +840,7 @@ SK = createSkills({
   setYaw: (y) => { heroYaw = y; hero.group.rotation.y = y; },
   camYaw: () => camYaw,
   aimYaw: (range) => aimYawFor(range),
-  busy: () => !!(exiting || askFrom || (adv && adv.jeda()) || (duel && !duel.running)),
+  busy: () => !!(exiting || askFrom || menu.classList.contains("open") || (adv && adv.jeda()) || (duel && !duel.running)),
   casting: () => !!(atk && atk.skill && !atk.released),
   playCast: startCast,
   makeGhost: () => {          // bayangan Julian: murid kedua tembus pandang yang meniru gerak
@@ -810,7 +882,7 @@ function setupDuel() {
     makeGhost: () => { const g = buildHero(THREE); const mat = new THREE.MeshBasicMaterial({ color: 0xffd6cf, transparent: true, opacity: 0.36, depthWrite: false }); g.group.traverse(o => { if (o.isMesh) { o.material = mat; o.castShadow = false; } }); g.group.visible = false; scene.add(g.group); return g; },
     running: () => !!(duel && duel.running),
     basicRange: BASIC_RANGE,
-    onBasic: (from, dir) => fireBolt(from, dir, "bot", bot.group.position),
+    onBasic: (from,dir,source) => fireBolt(from,dir,"bot",bot.group.position,source,playerUnit,true),
     onKO: () => duelOver(true),
   });
   dummies.push(bot.unit); SK.initUnit(bot.unit);

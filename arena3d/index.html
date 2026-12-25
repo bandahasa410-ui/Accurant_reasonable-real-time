@@ -163,12 +163,54 @@
   @media (max-height: 420px) { body.embed #title > span { display: none; } }
   @media (max-height: 420px) { #title > span { display: none; } }
   @media (pointer: fine) { #joyHint { display: none; } }
+  /* Ikon 3 x 2. Posisi tengah baris bawah adalah tongkat. */
+  .sk.ikon,#shoot.ikon {
+    --rim:#b6e5bf;
+    border:2px solid var(--rim);
+    background:#102628 url("./sihir.webp") var(--x) var(--y) / 300% 200% no-repeat;
+    box-shadow:0 0 0 2px #152227,0 0 0 3px #638278,0 4px 12px #010e15b8,inset 0 0 6px 2px #041f2a99;
+    cursor:pointer;
+  }
+  .sk1.ikon{--x:0%;--y:0%}
+  .sk2.ikon{--x:50%;--y:0%;--rim:#99e8f2}
+  .sk3.ikon{--x:100%;--y:0%;--rim:#ddbcff}
+  .sk4.ikon{--x:0%;--y:100%;--rim:#affff0;box-shadow:0 0 0 2px #0b2c29,0 0 0 3px #7cbead,0 0 16px #5fffd890}
+  #shoot.ikon{--x:50%;--y:100%;--rim:#e0f7df;box-shadow:0 0 0 3px #0c2323,0 0 0 5px #88b6a5,0 4px 15px #021919c4,inset 0 0 0 3px #1a433998}
+  .sk.ikon .nm{display:none}
+  .sk.ikon::before{background:linear-gradient(transparent 58%,#001321bc 86%,#071020e0)}
+  .sk.ikon .mpc{bottom:4px;color:#eefaff;font:bold 9px/1.2 system-ui; text-shadow:0 1px 3px #000,0 0 4px #000}
+  .sk.ikon.nomp .mpc{color:#ff986e}
+  .sk.ikon .tuts{position:absolute;top:2px;left:7px;z-index:2;border-radius:0 0 7px 7px;min-width:14px;
+    color:#fff;font:700 11px/16px system-ui;text-shadow:0 1px 2px #000;background:#041720cd}
+  .sk.ikon.cool::before{background:#06112670}
+  .sk.ikon.down,#shoot.ikon.down {filter:brightness(1.27);box-shadow:0 0 0 2px #fff,0 0 22px var(--rim)}
+  .sk.ikon .cdn {font-size:22px;text-shadow:0 2px 4px #000,0 0 8px #000}
+  body.membidik #stage canvas{cursor:crosshair}
+  #title>span{display:none}
+  #panduanPC{position:fixed;pointer-events:none;z-index:2;top:100px;left:12px;font-size:11px;line-height:1.65;
+    color:#eff7ed;text-shadow:0 1px 3px #000,0 1px 6px #000;opacity:.93}
+  #panduanPC b{color:#cbffe0}
+  #panduanPC .batal,body.membidik #panduanPC .biasa{display:none}
+  body.membidik #panduanPC .batal{display:block}
+  @media (pointer:coarse),(max-width:800px),(max-height:540px){#panduanPC{display:none}}
+  @media (pointer:fine) and (min-width:900px) and (min-height:600px) {
+    .sk.ikon{width:68px;height:68px}
+    .sk1.ikon{right:174px;bottom:22px}
+    .sk2.ikon{right:160px;bottom:104px}
+    .sk3.ikon{right:104px;bottom:168px}
+    .sk4.ikon{right:19px;bottom:191px;width:76px;height:76px}
+    #shoot.ikon{right:34px;bottom:33px;width:102px;height:102px}
+    #btnJump{right:262px}
+    .sk.ikon .tuts{left:10px;top:3px}
+    .sk.ikon .mpc{font-size:10px;bottom:6px}
+  }
 </style>
 </head>
 <body>
 <div id="stage"></div>
 <div id="loading" class="show">Memuat arena…</div>
-<div class="hud" id="title"><b><span id="arenaName">ARENA</span> · REAL-TIME</b><span>Kiri: geser untuk jalan · LARI makan 1 MP / 2 m · Kanan: putar kamera · SERANG & skill: ketuk, atau geser untuk membidik (geser ke BATAL untuk batal) · PC: WASD, Spasi, 1-4, J lompat, Shift lari</span></div>
+<div class="hud" id="title"><b><span id="arenaName">ARENA</span> · REAL-TIME</b></div>
+<div id="panduanPC"><div class="biasa"><b>WASD</b> Jalan　<b>Ketuk Ctrl</b> Lari　<b>Spasi</b> Lompat<br><b>Klik kiri</b> Serang　<b>Seret klik kanan</b> Kamera<br><b>Tahan 1–4</b> Bidik dengan mouse</div><div class="batal"><b>Lepas tombol</b> Gunakan skill<br><b>Esc / Klik kanan</b> Batalkan</div></div>
 <button id="btnExit" type="button">← Keluar</button>
 <div id="tools"><button id="btnArena" type="button">Arena ▾</button><button id="btnRig" type="button">Rig</button><button id="btnSlow" type="button">Lambat</button></div>
 <div id="arenaMenu"><button type="button" data-k="latih">Arena Pelatihan<small>halaman batu, lingkaran sihir</small></button><button type="button" data-k="tutor">Arena Tutorial<small>api unggun, boneka berzirah</small></button><button type="button" data-k="benteng">Benteng Arena<small>arena bundar bertribun</small></button></div>
