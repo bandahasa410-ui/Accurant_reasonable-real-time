@@ -95,6 +95,7 @@ function gunung(group){
 }
 let skyUniforms,hemat=false;
 const eye=new T.Vector3();
+export {eye,hemat};
 function detailDekat(o,x,z,limit){
   const update=o.update;
   const fine=o.group.children.filter(obj=>obj.userData.dekat);

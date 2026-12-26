@@ -1,7 +1,9 @@
 // Desa Arunika. Semua ukuran dalam meter, posisi relatif ke tengah sel.
 // Objek diam disatukan per bahan. Rumput, daun dan batu memakai instancing.
 import { tinggi } from "./medan.js";
-import { vegetasi,permukaanAir } from "./bentang.js";
+import { vegetasi,permukaanAir,eye,hemat } from "./bentang.js";
+import {balai} from "./balai.js";
+import {unggun} from "./unggun.js";
 import * as T from "three";
 import * as L from "../lib.js";
 
@@ -75,7 +77,8 @@ function bangun(w) {
     asal = lama.clone().multiply(M(x,y,z,0,ry));
     fn(); asal = lama;
   }
-  function bahanAktif(k) {
+  function bahanAktif(k,buat) {
+    if (buat&&!B.m.has(k)) B.mat(k,buat());
     if (!B.m.has(k)) {
       const b = bahan[k];
       if (!cache.has(k)) cache.set(k,typeof b === "function" ? b() : {color:b});
@@ -195,6 +198,18 @@ function bangun(w) {
     lokal(x,0,z,arah,()=>{
       const r=lebar/2, f=dalam/2;
       batas(0,0,lebar,dalam,h+2);
+      if(jenis==="guild"){
+        // Batas kaki serambi dan muatan di titik semula.
+        for(const s of [-1,1]) batas(s*2.1,f+1.75,.24,.24,2.8,false);
+        batas(-r+1.43,f+.61,1.82,.88,1.03,false);
+        balai({box,sil,lokal,nama,lampu,tong,bahanAktif,asal:()=>asal,group,gerak,eye,hemat});
+        const asap=L.mist(group,[[x+3.47,10,z-2.3],[x+4.1,10.9,z-2.3]],{opacity:.29,size:2.64});
+        gerak.push(t=>asap.update(t));
+        // Pertahankan urutan variasi genteng rumah lainnya.
+        const n=Math.ceil((Math.hypot(r,lebar*.41)+1.15)/.48)*Math.ceil((dalam+1.1)/.46);
+        for(let i=0;i<4*n+75;i++)weather();
+        return;
+      }
       box("batu",0,1.46,0,lebar,2.92,dalam);
       box(jenis==="lumbung"?"kayu":"plester",0,(h+2.9)/2,0,lebar+.16,h-2.9,dalam+.16);
       for(const y of [.26,2.91,h-.1]) box("rangka",0,y,0,lebar+.35,.24,dalam+.35);
@@ -234,13 +249,13 @@ function bangun(w) {
           box("rangka",s*1.82,2.51,f+1.75,.12,.87,.14,-s*.76);
         }
         if (jenis!=="lumbung") {
-          nama(({guild:"BALAI GUILD",hotel:"LENTERA",toko:"TOKO BEKAL"})[jenis],0,2.74,f+2.08,3.4);
-          const k=jenis==="guild"?"lumut":jenis==="hotel"?"biru":"kain";
+          nama(({hotel:"LENTERA",toko:"TOKO BEKAL"})[jenis],0,2.74,f+2.08,3.4);
+          const k=jenis==="hotel"?"biru":"kain";
           box(k,0,4.68,f+.35,1.55,2.34,.12);
           for(const s of [-1,1]) box("emas",s*.66,4.7,f+.43,.045,2.2,.04);
           box("emas",0,4.75,f+.44,.85,.85,.07,PI/4);
           box(k,0,4.75,f+.49,.57,.57,.06,PI/4);
-          box("putih",0,4.75,f+.53,.13,1.34,.05,jenis==="guild"?0:PI/2);
+          box("putih",0,4.75,f+.53,.13,1.34,.05,PI/2);
         }
       }
       tong(-r+.95,f+.68); box("peti",-r+1.93,.42,f+.62,.84,.84,.84);
@@ -774,8 +789,12 @@ function bangun(w) {
         for(const d of [-1,1])box("debu",x+d*1.27,y+1,-5,3.88,.15,5,-d*.84);
         batas(x,-5,5,5,y+2.6);
       }
-      for(let j=0;j<12;j++)seri(bulat,0x685e53,Math.cos(j*.524)*1.23,grond(0,6),6+Math.sin(j*.524)*1.23,.33,.38,.35);
-      for(let j=0;j<6;j++)seri(lancip,0xef993d,Math.cos(j)*.28,grond(0,6)+.46,6+Math.sin(j)*.28,.33,1.15,.37);
+      const stone=L.rng(4378);
+      for(let j=0;j<16;j++){
+        const a=j*PI/8,d=1.15+stone()*.13,x=Math.cos(a)*d,z=6+Math.sin(a)*d;
+        seri(bulat,j%3?0x685e53:0x514d44,x,grond(x,z)+.058,z,.21+stone()*.12,.15+stone()*.13,.24+stone()*.093,stone()-.5,a);
+      }
+      gerak.push(unggun(group,grond,eye,hemat));
     }
   }
 
