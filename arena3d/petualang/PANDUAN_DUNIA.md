@@ -7,7 +7,7 @@ Dunia luar memakai 8 × 8 sel, masing-masing 48 meter. Batas luar berada pada �
 | Arah dari alun-alun | Tujuan |
 |---|---|
 | Utara | Padang Goblin, Kemah Pemburu dan sarang tersegel |
-| Timur laut | Gerbang Raja dan tangga batu |
+| Timur laut | Tangga batu, Gerbang Raja, jembatan dan Akademi Kerajaan |
 | Timur | Danau Cermin, jembatan tiga lengkung dan air terjun |
 | Tenggara | Dusun Nelayan dan dermaga |
 | Selatan | Lembah Kincir, Mira, ladang dan ternak |
@@ -21,11 +21,19 @@ Model `arena3d/eric.glb` berasal dari berkas Eric - Leaf magic. Pembaca `eric.js
 
 Jalankan `node tests/arunika384.mjs` dari root dengan Node 24 untuk memeriksa rig, klip, bentuk medan dan akses peti pada kisi satu meter. Uji ini tidak mengukur FPS atau menggambar piksel WebGL.
 
+## Jalur Kerajaan
+
+Saat memulai petualangan, murid berdiri di (96, −163) menghadap selatan. Kerajaan berada di belakangnya. Kematian dan kembali ke titik aman masih memakai titik aman tersimpan. Gerbang di (96, −206) dan Akademi di belakangnya adalah bagian dari pemandangan luar.
+
+Jalur dari jembatan melewati Gerbang Raja dan tangga, lalu berbelok ke barat daya menuju alun-alun. `medan.js` menyediakan titik jalur untuk peta, permukaan tanah dan penunjuk misi. `jembatan.js` dan `lantai()` memakai profil ketinggian yang sama. Uji dengan `node tests/kerajaan.mjs`.
+
+Menara merah di kompas menunjukkan Kerajaan dan wajik emas menunjukkan tujuan misi berikutnya. Sudut dihitung dari arah kamera, dengan utara di sumbu Z negatif. `matahari.js` menggambar lambang untuk kompas dan panji.
+
 ## Desa Arunika
 
 Jalankan dari server HTTP dan buka `arena3d/index.html?arena=petualang&murid=eric` untuk uji langsung. Dari game utama, buka **Pergi → Berpetualang**. Gunakan tombol kontekstual di layar atau T untuk berinteraksi, M untuk peta, dan B untuk tas.
 
-Gerbang depan di utara tersambung ke Padang Goblin. Gerbang belakang di selatan mengarah ke Lembah Kincir. Peta di `peta.js` memakai koordinat dunia dan menandai pintu asal ketika pemain berada di dalam ruangan.
+Arunika terbuka. Jalan utara tersambung ke Padang Goblin dan jalan selatan ke Lembah Kincir. Peta di `peta.js` memakai koordinat dunia dan menandai pintu asal ketika pemain berada di dalam ruangan.
 
 | Tempat | Interaksi |
 |---|---|
@@ -114,9 +122,9 @@ Dipakai di `syarat` (wilayah, peti, pintu) dan `jika` (dialog). Semua isian haru
 
 ## Yang belum didukung
 
-- Medan naik turun. Tanah dianggap rata (tinggi 0), jadi bukit dan tangga yang bisa dipanjat butuh perubahan di `main.js`.
+- Beberapa lantai yang bisa dilalui tepat di atas satu sama lain. Setiap pasangan koordinat X dan Z mempunyai satu tinggi pijakan.
 - Monster mencari jalan memutari bangunan. Monster berjalan lurus dan tertahan tembok, jadi beri ruang terbuka di sekitarnya.
-- Model GLB. Perlu menambah `GLTFLoader` dari three.js dulu.
+- Model GLB umum. Pembaca yang ada khusus untuk Eric.
 
 
 ### LOD pepohonan dan panorama

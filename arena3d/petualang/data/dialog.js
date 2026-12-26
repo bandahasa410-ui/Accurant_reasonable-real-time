@@ -42,7 +42,7 @@ export const NPC = {
       },
       {
         jika: { misi: "ujian_guild" },
-        baris: ["Lewati gerbang depan di utara. Tiga Goblin dan dua Kurcaci, lalu segel sarangnya kubuka."],
+        baris: ["Lewati jalan ke utara. Tiga Goblin dan dua Kurcaci, lalu segel sarangnya kubuka."],
       },
       {
         baris: ["Kamu murid Akademi, ya? Guild baru menerima yang lulus ujian.", "Goblin dan Kurcaci menguasai padang di utara, dan ada Monster Pohon di sarang belakangnya."],

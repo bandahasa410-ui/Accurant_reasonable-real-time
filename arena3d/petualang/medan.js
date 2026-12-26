@@ -1,10 +1,14 @@
 // Koordinat absolut. Peta, medan, penempatan tanaman dan jalur memakai data yang sama.
+export const kerajaan={x:96,z:-206};
+export const awal={x:96,z:-163};
+export const jalurRaja=[[96,-202],[96,-150],[96,-138],[91,-122],[76,-106],[48,-86],[48,-48],[0,-48],[0,0]];
 export const jalan = [
+  jalurRaja,
   [[0,-206],[0,-72],[0,72],[0,120],[-7,142],[0,165]],
   [[-206,13],[-178,9],[-151,5],[-133,-5],[-108,-8],[-82,0],[163,0]],
   [[-144,1],[-130,-37],[-143,-78],[-152,-116],[-144,-144],[-120,-170],[-83,-157],[-48,-142],[0,-135]],
   [[-144,1],[-163,47],[-144,76],[-144,110],[-118,124],[-76,136],[-34,143],[-7,142],[48,144],[83,127],[96,96],[112,72],[154,53],[160,0]],
-  [[0,-95],[48,-103],[96,-99],[96,-144],[131,-166],[149,-199]],
+  [[0,-95],[48,-103],[96,-99],[91,-122]],
   [[48,0],[48,-48],[48,-103]], [[-48,0],[-48,-48],[-69,-103],[-48,-142]],
   [[-48,0],[-48,48],[-61,89],[-76,136]], [[48,0],[48,48],[46,107],[48,144]],
   [[78,0],[70,-42],[90,-61],[96,-99]],[[78,0],[70,43],[96,96]],
@@ -38,20 +42,37 @@ export function tinggi(x,z) {
   h*=ramp((Math.max(Math.abs(x+144),Math.abs(z-96))-20)/19);
   h*=ramp((Math.max(Math.abs(x-96),Math.abs(z+144))-20)/18);
   h+=ramp((-z-140)/6)*ramp((22-Math.abs(x-96))/9)*ramp((z+168)/8)*2;
+  // Pelataran di kedua ujung jembatan dan jurang di antaranya.
+  const k=ramp((45-Math.abs(x-96))/12)*ramp((-z-157)/7);
+  const tebing=ramp((-z-166)/6)*ramp((z+202)/6);
+  h+=(2+3*ramp((-z-180)/22)-13*tebing-h)*k;
   const d=danau(x,z);
   h*=ramp((d-1.1)/.42);
   h*=ramp((Math.max(Math.abs(x-96),Math.abs(z-96))-23)/17);
   h*=ramp((Math.max(Math.abs(x-48),Math.abs(z-144))-21)/16);
   return h-4*ramp((1.06-d)/.18)-6*ramp((1.2-jurang(x,z))/.51);
 }
+export const dekDanau=u=>.055+3.9*Math.max(0,1-(u/35)**2);
+export const dekKincir=u=>.045+.87*Math.max(0,1-(u/5)**2);
+export const dekRaja=u=>2.04+3*(u+18)/36+1.32*Math.max(0,1-(u/18)**2);
 export function lantai(x,z) {
-  if(x>75 && x<149 && Math.abs(z)<2.5) return .07;
+  if(Math.abs(x-96)<3.6 && Math.abs(z+184)<=18)return dekRaja(-184-z);
+  if(Math.abs(x)<2.47 && Math.abs(z-96)<=5)return dekKincir(z-96);
+  if(x>=77 && x<=147 && Math.abs(z)<2.5) return dekDanau(x-112);
   if(Math.abs(x-112)<1.9 && z>54 && z<72) return .1;
   if(Math.abs(x+144)<1.72 && Math.abs(z-102)<6.6) return .08;
   return tinggi(x,z);
 }
 // Proyeksi ke tepi terdekat termasuk sisi jembatan dan dermaga.
 export function tepi(p,r) {
+  if(p.z<-166 && Math.abs(p.x-96)<45){
+    const u=p.x-96,limit=3.34-r;
+    if(Math.abs(u)-limit<=Math.min(-166-p.z,45-Math.abs(u)))
+      p.x=96+Math.sign(u)*Math.min(Math.abs(u),limit);
+    else if(-166-p.z<45-Math.abs(u))p.z=-166;
+    else p.x=96+45*Math.sign(u);
+    p.z=Math.max(-202+r,p.z);
+  }
   const d=danau(p.x,p.z);
   if(d===0){ p.z=0; return; }
   if(d<1.054){

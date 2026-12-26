@@ -9,7 +9,7 @@ import * as THREE from "three";
 import * as L from "../lib.js";
 import { buildHero } from "../hero.js";
 import { cakrawala } from "./bentang.js";
-import { lantai } from "./medan.js";
+import { lantai, awal, jalurRaja } from "./medan.js";
 export { lantai };
 import { makeSky } from "../world.js";
 import { buatDunia, keDunia, wilayah, wilayahDi, kotak, PEMBANGUN } from "./dunia.js";
@@ -77,7 +77,7 @@ export function buatPetualang(env) {
         : t.jenis === "kumpulkan" ? Object.keys(t.target).map(k => ITEM[k].nama + " " + (s.tas[k] || 0) + "/" + t.target[k]).join(" · ") : "";
       ui.misi(MISI[id].nama, t.teks + (hitung ? " (" + hitung + ")" : ""));
     } else ui.misi(s.selesai.includes("ujian_guild") ? (s.selesai.includes("kiriman") ? "Penjelajahan bebas" : "Temui Mira") : "Cari Penjaga Guild",
-      s.selesai.includes("ujian_guild") ? (s.selesai.includes("kiriman") ? "" : "Lumbung di balik gerbang selatan") : "Masuki Balai Guild di barat laut desa");
+      s.selesai.includes("ujian_guild") ? (s.selesai.includes("kiriman") ? "" : "Lumbung di selatan desa") : "Masuki Balai Guild di barat laut desa");
     dunia.segarkan(); tujuan = cariTujuan();
     if (koinBaru) { env.kirim("accurant3d-koin", { koin: koinBaru }); koinBaru = 0; }
   }
@@ -166,8 +166,8 @@ export function buatPetualang(env) {
           });
       } else {
         ui.dialog("Papan pengumuman", [
-          "Ujian Masuk Guild • Daftar di balai sebelah papan ini. Lewati gerbang utara untuk mencapai Padang Goblin.",
-          "Kiriman di Seberang • Mira menunggu di dekat lumbung, di luar gerbang selatan.",
+          "Ujian Masuk Guild • Daftar di balai sebelah papan ini. Ikuti jalan utara untuk mencapai Padang Goblin.",
+          "Kiriman di Seberang • Mira menunggu di dekat lumbung, di selatan desa.",
           "Tukar taring dan bijih di Toko Bekal. Murid Akademi boleh menginap gratis di Hotel Lentera."
         ], null, ()=>{});
       }
@@ -237,14 +237,20 @@ export function buatPetualang(env) {
     if (sini.bangun==="ruang") return keDunia(sini,sini.pintu[0]);
     const desa = wilayah(DUNIA.mulai);
     const tujuan = q.w.bangun==="ruang" ? keDunia(desa,desa.pintu.find(p=>p.ke[0]===q.w.id)) : q;
+    if(hp.x>37 && hp.z<-75 && tujuan.z>-75){
+      for(const [x,z] of jalurRaja) if(z>hp.z+3) return {x,z};
+    }
+    if(hp.x>5 && hp.z>=-75 && hp.z<-38 && tujuan.z>-38) return hp.z<-51?{x:48,z:-48}:{x:0,z:-48};
+    if(q.w.bangun==="ruang" && hp.z<-6 && Math.abs(hp.x)<=6)return {x:0,z:-4};
     if (hp.x>78 && hp.x<150 && Math.abs(hp.z)<2.6) return {x:76,z:0};
     if (hp.x>144 && hp.z>-55 && hp.z<65) return Math.abs(hp.z)>1.8 ? {x:153,z:0} : {x:76,z:0};
     if (Math.abs(hp.x)>24 && Math.abs(hp.z)<21) return {x:Math.sign(hp.x)*20,z:0};
-    for (const z of (tujuan.z>hp.z ? [-22,22,96] : [96,22,-22])) {
+    for (const z of [96]) {
       if ((hp.z-z)*(tujuan.z-z)<0 && Math.abs(hp.z-z)>1.5) return {x:0,z:z+Math.sign(tujuan.z-hp.z)*2};
     }
     return tujuan;
   }
+  let bidik=null;
   function tunjuk(camYaw) {
     let b = null, bd = Infinity;
     for (const q of tujuan || []) {
@@ -254,6 +260,7 @@ export function buatPetualang(env) {
       ({x,z} = lintasan({...q,x,z}));
       const d = Math.hypot(x - hp.x, z - hp.z); if (d < bd) { bd = d; b = { x, z }; }
     }
+    bidik=bd>=2.3?b:null;
     if (!b || bd < 2.3) { ui.arah(null); return; }
     ui.arah(camYaw - Math.atan2(b.x - hp.x, b.z - hp.z) + Math.PI - Math.PI / 2, bd);     // panah ➤ menghadap kanan; atas layar = arah kamera
   }
@@ -296,12 +303,15 @@ export function buatPetualang(env) {
     if (kunci && pesanT <= 0) { pesanT = 5; ui.kabar(kunci.pesanKunci || "Wilayah ini masih terkunci."); }
     if ((tandaT -= dtNyata) <= 0) { tandaT = 0.1; tunjuk(camYaw); }
   }
+  const arahKamera=new THREE.Vector3();
   function papanNama() {      // setelah kamera bergerak
+    env.camera.getWorldDirection(arahKamera);
+    ui.kompas(Math.atan2(arahKamera.x,-arahKamera.z),hp,bidik);
     for (const m of monster) { const tg = tag.get(m); if (m.unit.ko) { tg.e.style.display = "none"; continue; } letak(tg, m.g.position.x, m.g.position.y + m.D.tinggi + 0.25, m.g.position.z, m.D.bos ? 30 : 16); tg.set(m.unit.hp / m.unit.maxHp); }
     for (const t of tamu) if (tag.has(t)) letak(tag.get(t), t.x, t.tinggi, t.z, t.jenis==="pintu" ? 9 : t.jenis==="layanan" ? 5 : 14);
   }
 
-  SK.initUnit(unit); segar(); SK.H.hp = SK.H.maxHp; SK.H.mp = SK.H.maxMp; keTitikAman();
+  SK.initUnit(unit); segar(); SK.H.hp = SK.H.maxHp; SK.H.mp = SK.H.maxMp; pergi(awal,0);
   return { update, kembali:keTitikAman, papanNama, aksi, pakaiItem, ui, dunia, monster, tamu, progres: P, tahan: dunia.tahan, luar: dunia.luar, jeda: () => ui.terbuka() || !!mati, get mati() { return mati > 0; } };
 }
 

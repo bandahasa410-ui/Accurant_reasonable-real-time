@@ -3,7 +3,9 @@ import {langitGLSL} from "../world.js";
 import {pepohonan} from "./panorama.js";
 import * as T from "three";
 import {rng,canvasTex,noise,M4,mist} from "../lib.js";
-import {tinggi,jarakJalan,danau,jurang} from "./medan.js";
+import {benteng} from "./kerajaan.js";
+import {jembatan} from "./jembatan.js";
+import {tinggi,dekDanau,jarakJalan,danau,jurang} from "./medan.js";
 const {sin,cos,PI}=Math, TAU=PI*2;
 const batu=new T.DodecahedronGeometry(1), kayu=new T.CylinderGeometry(.62,1,1,7),
       kotak=new T.BoxGeometry();
@@ -44,11 +46,13 @@ function permukaan(group) {
       const x=pos.getX(i)+48*a+24,z=pos.getZ(i)+48*b+24;
       const old=Math.abs(x)<=24 && z>=-168 && z<=120;
       const h=tinggi(x,z),d=jarakJalan(x,z)+.31*sin(x*2.8+z*1.7)+.18*cos(z*3.6-x);
-      pos.setY(i,h-(old ? .085:.022));
+      const dasar=Math.abs(x)<=24&&Math.abs(z-96)<4?.97*(1-Math.abs(z-96)/4):0;
+      pos.setY(i,h-(old ? .085:.022)-dasar);
       geo.attributes.uv.setXY(i,x/9,z/9);
       tint.set(z<-75 && x<-65?0x566240:z>76 && x<74 && x>-90?0x86804d:0x71754c);
       tint.lerp(tanah,Math.max(0,Math.min(1,(2.76-d)*.64)));
       if(danau(x,z)<1.08 || jurang(x,z)<1.22)tint.set(0x675d4b);
+      if(z<-164 && Math.abs(x-96)<44)tint.lerp(new T.Color(0x494952),Math.min(1,(-z-164)*.4));
       tint.multiplyScalar(.85+.17*sin(x*.19+sin(z*.1))+.12*cos(z*.43+x*.13)+.25*r());
       col.push(tint.r,tint.g,tint.b);
     }
@@ -105,9 +109,10 @@ function detailDekat(o,x,z,limit){
     for(const obj of fine)obj.visible=d<(hemat?limit*.56:limit);
   };
 }
-export function permukaanAir(){
+export function permukaanAir(lake=false,sungai=false){
   const m=new T.MeshPhongMaterial({color:0x445d56,specular:0x747e76,shininess:48,side:T.DoubleSide});
-  m.customProgramCacheKey=()=>hemat?"air2":"air5";
+  if(lake||sungai){m.transparent=true;m.depthWrite=false;m.side=T.FrontSide}
+  m.customProgramCacheKey=()=>"air"+hemat+lake+sungai;
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,skyUniforms);
     s.vertexShader="varying vec3 arWater;\n"+s.vertexShader.replace("#include <begin_vertex>",
@@ -115,34 +120,35 @@ export function permukaanAir(){
     s.fragmentShader=(hemat?langitGLSL.replace("i < 5","i < 2"):langitGLSL)+"\nvarying vec3 arWater;\n"+
       s.fragmentShader.replace("#include <opaque_fragment>",`
         vec2 p=arWater.xz;
-        p+=vec2(.48*sin(.56*p.y+uTime*.39),.76*cos(p.x*.65+uTime*.43));
-        float ripple=sin(dot(p,vec2(2.2,5.7))+uTime*1.9+.75*sin(p.x-uTime));
-        float wave=cos(dot(p,vec2(-4.4,1.5))-uTime*1.25+.72*ripple);
-        vec3 n=normalize(vec3(.032*wave,1.,.041*ripple+.021*sin(p.y*21.+uTime*3.)));
+        vec2 drift=vec2(uTime*.23,-uTime*.17);
+        vec2 swirl=vec2(noise(p*.44+drift),noise(p*.77-drift));
+        vec2 v=p*vec2(2.9,4.7)+swirl*1.37;
+        float a=noise(v+drift*2.)-.5;
+        float b=noise(v.yx*1.51-drift*3.+7.8)-.5;
+        vec3 n=normalize(vec3(a*.17+swirl.x*.025,1.,b*.168+a*.07));
         vec3 eye=normalize(cameraPosition-arWater);
         vec3 reflected=reflect(-eye,n);
         float fresnel=.23+.6*pow(1.-clamp(dot(eye,n),.0,1.),3.);
         outgoingLight=mix(outgoingLight,langitArah(reflected),fresnel);
         outgoingLight+=vec3(.49,.42,.31)*pow(max(0.,dot(reflected,normalize(vec3(-.45,.9,.54)))),92.);
+        ${lake||sungai?`
+        float bank=${sungai?"abs(p.y-96.)*.25":"length((p-vec2(112.,5.))/vec2(32.,62.))"};
+        float edge=smoothstep(.87,.965,bank+.009*a);
+        float froth=smoothstep(.926,.963,bank+.024*b+.022*(swirl.x-.5));
+        outgoingLight=mix(outgoingLight,vec3(.14,.20,.148),edge*.44);
+        outgoingLight+=vec3(.38,.43,.39)*froth*smoothstep(.30,.67,swirl.y+.52*a);
+        diffuseColor.a=mix(.93,.37,edge)+froth*.18;
+        `:""}
         #include <opaque_fragment>
       `);
   };
   return m;
 }
 function air(group) {
-  const m=new T.Mesh(new T.CircleGeometry(1,96),permukaanAir());
-  m.rotation.x=-PI/2;m.scale.set(32,62,1);m.position.set(112,-2.48,5);m.receiveShadow=true;group.add(m);
-  // Jembatan tiga lengkung, jalan melintas dari barat ke timur.
-  const {tambah:add,selesai}=kelompok(group), abu=0x777466;
-  add(kotak,abu,112,-.19,0,68,.51,5);
-  for(const s of [-1,1]){
-    for(let j=0;j<68;j++) add(kotak,j%3?abu:0x66645a,78.5+j,.36,s*2.48,.98,.77,.42);
-    for(let j=0;j<3;j++) for(let k=0;k<27;k++){
-      const a=PI*(k+.5)/27;
-      add(kotak,k%2?0x8d8672:abu,90+22*j+10.6*cos(a),-2.7+2.31*sin(a),s*2.36,1.42,.65,.64,-.23*cos(a));
-    }
-  }
-  for(let i=0;i<=3;i++) add(kotak,0x655f53,79+22*i,-1.9,0,2.7,3.72,5.55);
+  const m=new T.Mesh(new T.CircleGeometry(1,128),permukaanAir(true));
+  m.rotation.x=-PI/2;m.scale.set(33,64,1);m.renderOrder=1;m.position.set(112,-2.48,5);m.receiveShadow=true;group.add(m);
+  jembatan(group,112,0,0,70,5.2,3,dekDanau,-3.93);
+  const {tambah:add,selesai}=kelompok(group);
   for(let i=0;i<36;i++) add(kotak,i%3?0x796350:0x6a5745,112,0,54.25+i*.5,3.8,.2,.48);
   for(let i=0;i<5;i++) for(const s of [-1,1]) add(kayu,0x4e4235,112+s*1.81,-1.56,54.3+4*i,.17,4.5,.17);
   selesai();
@@ -154,10 +160,11 @@ export function cakrawala(quality,uniforms){
   permukaan(group);gunung(group);air(group);
   const tanah=new T.Mesh(new T.PlaneGeometry(1800,1800),new T.MeshLambertMaterial({color:0x55604b}));
   tanah.rotation.x=-PI/2;tanah.position.y=-7;group.add(tanah);
+  const istana=benteng(group,hemat);
   const trees=pepohonan(group,quality);
   const layers=mist(group,[[95,-1.75,24],[119,-1.4,-26],[128,-1.6,32],[12,.5,48],[-14,.75,48]],
     {size:33,opacity:.14});
-  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);layers.update(t);angin.value=t;trees(t,camera);};
+  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;istana(t,eye);layers.update(t);angin.value=t;trees(t,camera);};
   return group;
 }
 
@@ -250,7 +257,7 @@ export function vegetasi(w,o,pepohonan) {
     o.circles.push({x,z,r:(jenis==="birch" ? .26:jenis==="pinus" ? .43:.69)*s,h:h(x,z)+5*s});
   }
   function boleh(x,z,f){
-    return !o.boxes.some(v=>x>v.x0-f && x<v.x1+f && z>v.z0-f && z<v.z1+f)
+    return !(Z+z < -165 && Math.abs(X+x-96)<45) && !o.boxes.some(v=>x>v.x0-f && x<v.x1+f && z>v.z0-f && z<v.z1+f)
       && !o.circles.some(v=>Math.hypot(x-v.x,z-v.z)<v.r+f)
       && !(w.peti||[]).some(v=>Math.hypot(x-v.x,z-v.z)<f+1.6);
   }

@@ -309,6 +309,11 @@ function pushOut(p, r) {
 }
 // titik kamera boleh di sini? (di dalam batas arena, tidak di dalam tembok/menara)
 function camFree(p, m) {
+  // Jarak aman near-plane dari plafon, balok dan kusen interior.
+  if (ADV && p.x>200) {
+    const u=p.x-48*Math.round(p.x/48);
+    if(p.y>5.49||Math.abs(u)>6.74||Math.abs(p.z)>7.32)return false;
+  }
   if (p.y < ground(p.x,p.z)+0.3) return false;
   for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < m) return false;
   for (const b of level.boxes) if (b.cam && p.y < b.h + m && p.x > b.x0 - m && p.x < b.x1 + m && p.z > b.z0 - m && p.z < b.z1 + m) return false;
@@ -812,6 +817,11 @@ function step(dtReal) {
   }
   // kamera orang ketiga: mengikuti halus, tidak pernah masuk ke tembok/menara
   camTarget.lerp(tmp.copy(hp).setY(ground(hp.x,hp.z)+1.5), Math.min(1, dtReal * 9));
+  if (ADV && hp.x>200) {
+    const mid=Math.round(hp.x/48)*48;
+    camTarget.x=mid+THREE.MathUtils.clamp(camTarget.x-mid,-6.69,6.69);
+    camTarget.z=THREE.MathUtils.clamp(camTarget.z,-7.22,7.22);
+  }
   const cp = Math.cos(camPitch);
   off.set(Math.sin(camYaw) * cp, Math.sin(camPitch), Math.cos(camYaw) * cp);
   let allow = camDist;
@@ -827,7 +837,7 @@ function step(dtReal) {
   camCur = allow < camCur ? allow : camCur + (allow - camCur) * Math.min(1, dtReal * 5);
   camera.position.copy(camTarget).addScaledVector(off, camCur);
   hero.group.visible = camCur > 0.6;           // kamera terjepit tembok: murid disembunyikan, kamera tidak masuk ke tembok
-  camera.lookAt(camTarget);
+  if(ADV&&camCur<.01)camera.lookAt(probe.copy(camTarget).sub(off));else camera.lookAt(camTarget);
   camera.rotateX(0.12 * (1 - Math.min(1, Math.max(0, camPitch) / 0.9)));
   if (SK) SK.camShake(camera);
   if (bot) placeTag();

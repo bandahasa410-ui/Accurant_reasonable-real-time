@@ -64,3 +64,12 @@ assert.equal(peti,8);
 for(let x=76;x<=148;x++)assert.equal(mask[idx(x,0)],2);
 for(let z=95;z<=109;z++)assert.equal(mask[idx(-144,z)],2);
 console.log('Arunika • 64 sel, 3 interior, akses 8 peti baru dan kedua jembatan lulus');
+for(let z=-201;z<=-139;z++)assert.equal(mask[idx(96,z)],2,"Jalur Kerajaan "+z);
+const {jalurRaja}=await import('../arena3d/petualang/medan.js');
+for(let i=2;i<jalurRaja.length;i++){
+  const [x,z]=jalurRaja[i-1],[a,b]=jalurRaja[i];
+  for(let j=0;j<=100;j++){
+    const u=Math.round(x+(a-x)*j/100),v=Math.round(z+(b-z)*j/100);
+    assert.equal(mask[idx(u,v)],2,"Jalan ke desa "+u+","+v);
+  }
+}

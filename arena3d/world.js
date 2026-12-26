@@ -24,13 +24,14 @@ export const langitGLSL = `uniform float uTime; uniform vec3 uZen, uHor, uCl, uC
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
       float fbm(vec2 p){ float v = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-        for (int i = 0; i < 5; i++){ v += a * noise(p); p = m * p; a *= 0.5; } return v; }
+        for (int i = 0; i < 5; i++){ v += a * noise(p); p = m * p; a *= 0.53; } return v; }
       vec3 langitArah(vec3 vDir){
         vec3 d = normalize(vDir); float h = d.y;
         vec3 col = mix(uHor, uZen, smoothstep(0.0, 0.55, h));
         if (h > 0.0) {
-          vec2 uv = d.xz / (h + 0.18) * 0.9;
+          vec2 uv = d.xz/(h+.28)*1.38;
           vec2 wind = vec2(uTime * 0.010, uTime * 0.0035);
+          uv+=.51*vec2(noise(uv*.7+wind),noise(uv*.91-wind+91.));
           float n = fbm(uv * 1.4 + wind);
           float n2 = fbm(uv * 3.1 - wind * 1.8 + n * 0.8);
           float c = smoothstep(0.32, 0.8, n * 0.75 + n2 * 0.4);
@@ -51,8 +52,11 @@ export function makeSky() {
       uCl: { value: new THREE.Color(0x8b919e) }, uCd: { value: new THREE.Color(0x30353f) }, uGr: { value: new THREE.Color(0x3d4148) },
     },
     vertexShader: `varying vec3 vDir;
-      void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition;
-        gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z = gl_Position.w; }`,
+      void main(){
+        vec2 ndc=position.xy;
+        vDir=vec3(ndc.x/projectionMatrix[0][0],ndc.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);
+        gl_Position=vec4(ndc,1.,1.);
+      }`,
     fragmentShader: `${langitGLSL}
       varying vec3 vDir;
       void main(){
@@ -60,9 +64,9 @@ export function makeSky() {
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
-    side: THREE.BackSide, depthWrite: false,
+    depthWrite:false,depthTest:false,
   });
-  const m = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), mat);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2,2), mat);
   m.frustumCulled = false; m.renderOrder = -10; m.name = "langit";
   return m;
 }

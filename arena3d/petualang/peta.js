@@ -17,13 +17,13 @@ export function gambarPeta(canvas,{x,z,w}){
     g.fillStyle=j%2?"#687e53":"#586e51";g.beginPath();g.moveTo(u,v-7);g.lineTo(u+4,v+4);g.lineTo(u-4,v+4);g.fill();
   }
   g.fillStyle="#779b9e";g.beginPath();g.ellipse(X(112),Z(5),37,71,0,0,2*Math.PI);g.fill();
-  kotak(-24,92,48,8,"#779b9e");kotak(-163,97,38,10,"#655848");
+  kotak(54,-202,84,36,"#655848");kotak(-24,92,48,8,"#779b9e");kotak(-163,97,38,10,"#655848");
   for(const l of jalan){
     g.beginPath();for(const [x,z] of l)g.lineTo(X(x),Z(z));
     g.lineJoin="round";g.strokeStyle="#977957";g.lineWidth=5;g.stroke();
     g.strokeStyle="#efdab0";g.lineWidth=2.7;g.stroke();
   }
-  for(const [x,z,l,d] of [[78,-2,68,4],[-2,91,4,10],[-146,96,4,12],[110,54,4,18]])kotak(x,z,l,d,"#705031");
+  for(const [x,z,l,d] of [[92,-202,8,36],[78,-2,68,4],[-2,91,4,10],[-146,96,4,12],[110,54,4,18]])kotak(x,z,l,d,"#705031");
   g.strokeStyle="#73583a";g.lineWidth=2;g.strokeRect(20,27,444,444);
   g.textAlign="center";g.fillStyle="#483623";g.font="bold 15px Georgia";g.fillText("A R U N I K A    ·    384 m    ·    ▲  UTARA",242,20);
   function label(x,z,n,dx=0,dy=-10){
@@ -33,7 +33,7 @@ export function gambarPeta(canvas,{x,z,w}){
     g.strokeText(n,a+dx,b+dy);g.fillText(n,a+dx,b+dy);
   }
   label(-144,-144,"Kuil Lumut");label(-48,-144,"Kemah",-9,21);label(0,-148,"Sarang",0,-16);
-  label(96,-150,"Gerbang Raja");label(0,-96,"Padang Goblin");label(96,-62,"Air terjun");
+  label(96,-204,"Kerajaan",-8,16);label(96,-150,"Gerbang Raja");label(0,-96,"Padang Goblin");label(96,-62,"Air terjun");
   label(-142,-4,"Ek Tua");label(112,0,"Danau Cermin");label(0,0,"Arunika",0,-34);
   label(-8,-7,"Guild",-27,-6);label(9,-6,"Toko",25,-6);label(9,6,"Hotel",26,16);
   label(-144,96,"Tambang");label(0,96,"Mira & Kincir",0,-15);label(96,96,"Dusun Nelayan");

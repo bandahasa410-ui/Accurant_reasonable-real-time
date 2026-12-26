@@ -1,6 +1,8 @@
 // Desa Arunika. Semua ukuran dalam meter, posisi relatif ke tengah sel.
 // Objek diam disatukan per bahan. Rumput, daun dan batu memakai instancing.
-import { tinggi } from "./medan.js";
+import {jembatan} from "./jembatan.js";
+import {pancuran} from "./pancuran.js";
+import { tinggi,dekKincir } from "./medan.js";
 import { vegetasi,permukaanAir,eye,hemat } from "./bentang.js";
 import {balai} from "./balai.js";
 import {unggun} from "./unggun.js";
@@ -83,7 +85,7 @@ function bangun(w) {
       const b = bahan[k];
       if (!cache.has(k)) cache.set(k,typeof b === "function" ? b() : {color:b});
       const opt = cache.get(k);
-      const mat = k==="air"?permukaanAir():L.lam({ ...opt, side:T.DoubleSide }); mat.userData.keepMap=true;
+      const mat = k==="air"?permukaanAir(false,w.bangun==="lembah"):L.lam({ ...opt, side:T.DoubleSide }); mat.userData.keepMap=true;
       B.mat(k, mat, !["jalan","tanah","debu","air","kaca"].includes(k));
     }
     return B.b(k);
@@ -284,34 +286,6 @@ function bangun(w) {
     lokal(x,0,z,PI/4,()=>sil("sabak",0,8,0,2.95,2.35,.09,4));
     sil("emas",x,9.24,z,.14,.38,0);
   }
-  function gerbang(z) {
-    for(const s of [-1,1]){
-      pos(s*4.35,z);
-      box("batu",s*2.69,1.65,z,1.02,3.3,1.23);
-      batas(s*2.69,z,1.02,1.23,4.5);
-      for(const sisi of [-1,1]) lampu(s*2.69,2.67,z+sisi*.81);
-      lokal(s*2.27,0,z+(z<0?1:-1),s*.15,()=>{
-        box("kayu",0,1.7,0,.2,3.4,2.2);
-        for(const y of [.5,2.9]) box("besi",0,y,0,.27,.16,2.2);
-        batas(0,0,.5,2.2,3.4);
-      });
-      for(let i=0;i<43;i++){
-        const x=s*(6+i*.396),h=2.85+acak()*.42;
-        seri(batang,i%3?0x71513a:0x644630,x,h/2,z,.27,h,.27);
-        seri(lancip,0x886644,x,h+.24,z,.21,.49,.21);
-      }
-      box("rangka",s*14.3,2.26,z,17.3,.19,.54);
-      batas(s*14.3,z,17.3,.58,3.6);
-    }
-    lokal(0,0,z,z>0 ? PI : 0,()=>{
-      box("rangka",0,4.54,0,4.9,.14,.18);
-      nama(z>0 ? "LEMBAH KINCIR" : "PADANG GOBLIN",0,4.19,.13,3.68);
-    });
-    for(let i=0;i<15;i++) {
-      const a=PI*(i+.5)/15;
-      box(i===7?"plester":"batu",2.67*Math.cos(a),3.19+2.67*Math.sin(a),z,i===7?1.37:1.04,.57,1.36,a);
-    }
-  }
   function papan(x,z) {
     box("rangka",x,1.72,z,2.5,1.49,.19);
     box("kayu",x,1.72,z+.1,2.25,1.24,.04);
@@ -343,13 +317,6 @@ function bangun(w) {
     box("jalan",0,-.083,0,6,.19,48);
     box("jalan",0,-.072,1,25,.19,18);
     for(const s of [-1,1]) {
-      for(const t of [-1,1]){
-        box("batu",s*22.7,1.4,t*12.7,.55,2.8,19.6);
-        batas(s*22.7,t*12.7,.55,19.6);
-        lampu(s*22.7,2.4,t*2.75);
-      }
-      box("rangka",s*22.7,3,0,.85,.44,7.1);
-      gerbang(22*s);
       rumah(s*10.1,16,7.4,6,PI,null,s>0?"genteng":"sabak",4.75);
       rumah(s*18,-14,6.5,6,-s*PI/2,null,"sabak",4.6);
       for(const z of [-16,14]) {
@@ -368,16 +335,13 @@ function bangun(w) {
     lapak(-11.7,5);
     // Mata air di sisi timur jalur utama.
     lokal(3.8,0,0,0,()=>{
-      sil("batu",0,.3,0,1.82,.6,1.82,20);
-      sil("air",0,.62,0,1.62,.06,1.62,24);
-      sil("batu",0,1.08,0,.42,1.22,.25);
-      sil("batu",0,1.73,0,.46,.4,.97);
-      sil("air",0,1.94,0,.87,.04);
-      sil("emas",0,2.28,0,.21,.65,0,6);
-      for(let i=0;i<8;i++) {
-        const a=i*PI/4;
-        sil("air",Math.cos(a)*.96,1.27,Math.sin(a)*.96,.053,1.28,.038,5);
-      }
+      for(const [y,r,h] of [[.13,1.82,.26],[.31,1.7,.22],[.50,1.8,.23],[.73,.51,.38],[1.12,.32,.54],[1.39,.52,.19],[1.57,.82,.15],[1.86,.25,.52],[2.13,.35,.13],[2.35,.15,.42]])
+        sil("batu",0,y,0,r,h,r,24);
+      for(let j=0;j<28;j++)lokal(1.71*Math.sin(j*PI/14),.635,1.71*Math.cos(j*PI/14),j*PI/14,()=>box("batu",0,0,0,.377,.18,.245));
+      sil("air",0,.596,0,1.66,.066,1.66,32);
+      sil("air",0,1.65,0,.774,.042,.774,24);
+      sil("emas",0,2.55,0,.22,.12,.22,16);
+      pancuran(group,gerak,hemat,eye);
       circles.push({x:3.8,z:0,r:1.83,h:1.9});
     });
     for (const [x,z,s] of [[-8,9,1.25],[-17,-6,.98],[17,-3,1.25],[19,13,1.1],[-18,19,1],[9,-18,.88],[-10,-19,.78]]) pohon(x,z,s);
@@ -430,21 +394,10 @@ function bangun(w) {
         seri(bulat,i%2?0x706752:0x777761,x,.01,s*(4+acak()),r,r*.7,r*.91,i,i);
       }
     }
-    // Permukaan jembatan setinggi tanah. Sungai hanya bisa dilintasi lewat jembatan.
     box("air",0,-.08,0,48,.12,8.1);
-    box("jalan",0,-.2,0,5.3,.43,8.7);
-    for(const s of [-1,1]){
-      box("batu",s*2.55,.39,0,.33,.79,8.8);
-      batas(s*2.55,0,.33,8.8,.82,false);
-      for(const z of [-4,0,4]) box("batu",s*2.55,.5,z,.62,1,.61);
-    }
-    const alir = new T.InstancedMesh(balok.clone(), new T.MeshBasicMaterial({color:0xc2d1ba}),90);
-    const riak=Array.from({length:90},()=>[acak()*48,acak()*7.8-3.9,.16+acak()*.75]);
-    group.add(alir);alir.frustumCulled=false;
-    gerak.push(t=>{
-      riak.forEach(([x,z,l],i)=>alir.setMatrixAt(i,M((x+t*.79)%48-24,-.01,z,0,0,0,l,.009,.045)));
-      alir.instanceMatrix.needsUpdate=true;
-    });
+    jembatan(group,0,0,-PI/2,10,5.13,1,dekKincir,-1.3);
+    for(const s of [-1,1])batas(s*2.55,0,.33,8.8,1.72,false);
+    for(let i=0;i<270;i++)acak(); // tata letak kebun lama
     rumah(-12,-15,9,7,0,"lumbung","sabak",4.15);
     kincir(12,15);
     pos(-14,16);pagar(-12,11,9,0);
@@ -505,7 +458,7 @@ function bangun(w) {
       }
       for (const z of [-7.3,-3,1,5,7.3]) {
         box("rangka",7*s,3.1,z,.43,6.2,.38);
-        box("rangka",s*6,5.14,z,.33,3,.35,-s*.82);
+        box("rangka",s*6.07,5.16,z,.33,2.89,.35,s*.82);
         if(s>0) box("rangka",0,6.18,z,14.7,.39,.4);
       }
       for(const z of [-5.1,-1.1,3.1]) lokal(s*7.13,2.93,z,-s*PI/2,()=>jendela(0,0,0,1.72));
@@ -525,10 +478,10 @@ function bangun(w) {
       box("batu",0,3,0,3.12,6,1.43); batas(0,0,3.22,1.67,6);
       box("arang",0,.85,.74,2.05,1.66,.12);
       box("rangka",0,2,.81,3.34,.25,.53);
-      for(let i=0;i<9;i++) seri(lancip,i%2?0xe67a24:0xffc950,(i-4)*.18,.48,.97,.18,.58+acak()*.75,.18,i*.15);
+      for(let i=0;i<9;i++)acak();
+      box("batu",0,.087,1.13,2.44,.174,1.08);
     });
-    const api=new T.PointLight(0xff9138,18,8);api.position.set(4.43,1,-5.6);group.add(api);
-    gerak.push(t=>api.intensity=19+Math.sin(t*8)*1.3+Math.sin(t*13));
+    gerak.push(unggun(group,()=>.176,eye,hemat,{x:4.43,z:-5.79,scale:.84}));
     const hangat=new T.PointLight(0xffda94,48,14); hangat.position.set(0,4,.6);group.add(hangat);
     function meja(x,z,l,h=.88) {
       box("kayu",x,h,z,l,.14,1.23); batas(x,z,l,1.18,h+.1,false);
@@ -577,7 +530,7 @@ function bangun(w) {
         nama("BALAI GUILD",0,3.26,-7.12,3.67);
         // Balok silang dan rangka atap di atas meja penerima tamu.
         for(const s of [-1,1]) {
-          box("rangka",s*2.91,4.84,-6.9,.24,6.22,.21,s*1.18);
+          box("rangka",s*2.75,4.84,-7.27,.24,6.06,.21,s*1.14);
           for (const x of [3.5,4.16,4.82,5.48]) box("kayu",s*x,.99,1.34,.45,.055,.34,0,0,-.18);
         }
         for(const x of [-4.5,4.5]) {
@@ -637,7 +590,7 @@ function bangun(w) {
         nama(a<0?"PANDAI BESI":"HERBALIS",8,3.18,-9,3.2);
         if(a<0) {
           box("batu",14,.65,-12,4,1.3,2.8);batas(14,-12,4,2.8);
-          for(let i=0;i<11;i++) sil("kaca",13+acak()*2,1.5,-12+acak(),.21,.66,0);
+          gerak.push(unggun(group,()=>1.31,eye,hemat,{x:14,z:-12,scale:1.09}));
           box("besi",13,1,-8,1.42,.44,.65);box("besi",13,.43,-8,.63,.86,.58);
         } else for(let i=0;i<12;i++){
           const x=11+i%4*1.6,z=-15+Math.floor(i/4)*2;
@@ -689,7 +642,13 @@ function bangun(w) {
   }
   function alam(){
     const [a,b]=w.sel, grond=(x,z)=>tinggi(x+a*48,z+b*48);
-    if(w.id==="gerbang_lama"){
+    if(a===2 && b===-4){
+      batas(0,-17,86,12,32);
+      for(const s of [-1,1]){
+        batas(s*7.6,-13,7.7,8,28);
+        for(const z of [-9,24]) batas(s*3.63,z,1.17,1.17,9);
+      }
+    }else if(w.id==="gerbang_lama"){
       for(let j=0;j<15;j++){
         const z=4-j*.44;
         box("batu",0,grond(0,z)-.24,z,10,.57,.48);
@@ -697,10 +656,16 @@ function bangun(w) {
       for(const s of [-1,1]){
         patung(s*5.5,0,5,1.56);patung(s*5.5,2,-3,1.3);
         for(let j=0;j<3;j++)lengkung(s*(7+j*4.1),2,-6,1.85,3.3+acak()*2);
-        for(let j=0;j<22;j++){
-          const x=s*(4+acak()*15);
-          const y=2+acak()*3;
-          seri(bulat,0x50603a,x,y,-5.56,.82,1.3,.64,.2*j);
+        // Rambatan mengikuti pilar. Tengah lengkungan tetap kosong.
+        const daun=bahanAktif("rambat",()=>L.lam({color:0x526437,side:T.DoubleSide}));
+        for(let j=0;j<6;j++){
+          const x=s*(7+Math.floor(j/2)*4.1+(j%2?1.85:-1.85));
+          for(const sisi of [-1,1])for(let i=0;i<22;i++){
+            const y=2.14+.139*i,u=x+.16*Math.sin(i*.48+j),z=-6+sisi*.435;
+            const a=i%2?1:-1;
+            daun.quad(V(u,y,z),V(u+a*.19,y+.064,z+.05*sisi),
+              V(u+a*.31,y-.18,z+.087*sisi),V(u+.056*a,y-.15,z+.04*sisi));
+          }
         }
         for(let j=0;j<9;j++){
           const z=-7+j*2;

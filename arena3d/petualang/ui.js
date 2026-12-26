@@ -1,8 +1,24 @@
 /* TAMPILAN mode petualangan: misi, penunjuk arah, tombol aksi, dialog, tas, layar tumbang. */
+import {buatKompas} from "./kompas.js";
 import { gambarPeta } from "./peta.js";
 import { ITEM } from "./data/item.js";
 
 const CSS = `
+#pKompas { position:fixed; top:max(4px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+ width:min(40vw,580px); height:auto; z-index:2; pointer-events:none; filter:drop-shadow(0 2px 3px #100802a6) }
+body.portrait #pKompas, body.pJeda #pKompas { display:none }
+@media(max-width:1080px){
+ #title { display:none }
+ body.embed #mStat { width:min(210px,calc(30vw - 118px));top:max(7px,env(safe-area-inset-top)) }
+ body.embed #pLv { top:calc(max(7px,env(safe-area-inset-top)) + 55px) }
+ #mStat { width:27vw; top:max(7px,env(safe-area-inset-top)) }
+}
+@media(max-width:765px){
+ body.embed #mStat {left:max(10px,env(safe-area-inset-left));top:48px;width:27vw}
+ body.embed #pLv {left:max(10px,env(safe-area-inset-left));top:102px}
+ #tools #btnRig, #tools #btnSlow {display:none}
+}
+
 .pTag.tempat { font: bold 13px Georgia, serif; color: #ffeac1; background: #271d15de; border: 1px solid #ad8c54; border-radius: 4px; padding: 3px 7px; }
 #pPeta { top:50%; left:50%; transform: translate(-50%,-50%); padding:9px; max-height:96vh; box-sizing:border-box; }
 #pPeta header { display:flex; align-items:center; justify-content:space-between; font:bold 14px Georgia; color:#ffe3ad; gap:12px; padding-bottom:6px; }
@@ -122,6 +138,7 @@ export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun }) {
   function jeda() { document.body.classList.toggle("pJeda", terbuka()); }
 
   return {
+    kompas:buatKompas(buat("canvas","pKompas")),
     terbuka, dialog, bukaTas, bukaPeta, tumbang() { tutupPeta(); if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
     /** Esc / tombol back: tutup panel teratas. true kalau ada yang ditutup. */
     kembali() { if (peta.classList.contains("on")) { tutupPeta(); return true; } if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },

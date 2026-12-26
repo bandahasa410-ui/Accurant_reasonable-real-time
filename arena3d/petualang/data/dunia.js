@@ -98,7 +98,7 @@ const lokasi = {
   "-3,-3":["kuil_lumut","Kuil Lumut",5,-4],
   "-3,0":["ek_tua","Bukit Ek Tua",-4,3],
   "-3,2":["galian","Tambang Kabut",6,-8],
-  "2,-3":["gerbang_lama","Gerbang Raja",0,-13],
+  "2,-3":["gerbang_lama","Gerbang Raja",5,-13],
   "2,2":["nelayan","Dusun Nelayan",-9,-4],
   "-1,-3":["perkemahan","Kemah Pemburu",7,5],
   "1,3":["gandum","Kincir Selatan",-7,4],
@@ -110,7 +110,7 @@ for(let z=-4;z<=3;z++) for(let x=-4;x<=3;x++){
     : z > 1 ? (x < -1 ? "tambang" : x>1 ? "dusun":"selatan")
     : x < -1 ? "barat" : x>1 ? "timur" : "kota";
   const t=lokasi[[x,z]];
-  const w={id:t?.[0] || "luar_"+(x+4)+"_"+(z+4),nama:t?.[1] || nama[bioma],
+  const w={id:t?.[0] || "luar_"+(x+4)+"_"+(z+4),nama:x===2&&z===-4?"Kerajaan Accurant":t?.[1] || nama[bioma],
     sel:[x,z,1,1],aman:true,bioma,bangun:bioma==="kota"?"pinggir":"alam"};
   if(t) w.peti=[{id:"peti_"+t[0],x:t[2],z:t[3],isi:{perban:1, inti_mana:1}}];
   WILAYAH.push(w);

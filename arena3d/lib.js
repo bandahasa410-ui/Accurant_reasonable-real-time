@@ -1,3 +1,4 @@
+import {obor} from "./nyala.js";
 // Bahan bersama untuk semua arena 3D Accurant: tekstur kanvas, penggabung geometri,
 // api, kain panji (simulasi angin + menempel di tembok), lingkaran sihir berdenyut, kabut, properti, boneka.
 import * as THREE from "three";
@@ -339,41 +340,15 @@ export function frameWithArch(W2, H2, w, spring, depth) {
 }
 
 /* ================= api (sprite + cahaya) ================= */
-let FM = null;
-function fireMats() {
-  if (FM) return FM;
-  const flame = canvasTex(128, 256, (g, w, h) => {
-    const gr = g.createRadialGradient(w / 2, h * 0.72, 4, w / 2, h * 0.62, h * 0.55);
-    gr.addColorStop(0, "rgba(255,250,220,1)"); gr.addColorStop(0.25, "rgba(255,200,90,0.95)"); gr.addColorStop(0.55, "rgba(255,110,30,0.55)"); gr.addColorStop(1, "rgba(255,60,10,0)");
-    g.fillStyle = gr; g.beginPath(); g.moveTo(w / 2, 0);
-    g.bezierCurveTo(w * 0.85, h * 0.35, w * 0.95, h * 0.7, w / 2, h * 0.98);
-    g.bezierCurveTo(w * 0.05, h * 0.7, w * 0.15, h * 0.35, w / 2, 0); g.fill();
-  });
-  const glow = canvasTex(128, 128, (g, w, h) => blob(g, w / 2, h / 2, w / 2, "rgba(255,140,60,A)", 0.9));
-  for (const t of [flame, glow]) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  FM = {
-    fire: new THREE.SpriteMaterial({ map: flame, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
-    glow: new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.5 }),
-  };
-  FM.fire.userData.keep = FM.glow.userData.keep = true;
-  return FM;
-}
 export function makeFire(parent, pos, size, power = 0, dist = 11) {
-  const m = fireMats();
-  const f = { pos: pos.clone(), size, sprites: [], ph: rnd() * 10, power };
-  for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(m.fire); s.center.set(0.5, 0.05); s.position.copy(pos); parent.add(s); f.sprites.push(s); }
-  f.glow = new THREE.Sprite(m.glow); f.glow.position.copy(pos).add(V3(0, size * 0.4, 0)); f.glow.scale.setScalar(size * 4); parent.add(f.glow);
+  const f={power,ph:rnd()*10,waktu:obor(parent,pos,size)};
   if (power > 0) { f.light = new THREE.PointLight(0xff8a3c, power, dist, 1.6); f.light.position.copy(pos).add(V3(0, size * 0.6, 0)); parent.add(f.light); }
   return f;
 }
 export function updateFire(f, t) {
   const k = 0.85 + Math.sin(t * 11 + f.ph) * 0.07 + Math.sin(t * 23.7 + f.ph * 2) * 0.05;
   if (f.light) f.light.intensity = f.power * k;
-  f.sprites.forEach((s, i) => {
-    const w = f.size * (0.75 - i * 0.12) * (0.9 + Math.sin(t * (9 + i * 3) + f.ph + i) * 0.12);
-    s.scale.set(w, w * 1.6 * (0.92 + Math.sin(t * (13 + i * 2) + i) * 0.1), 1);
-    s.position.set(f.pos.x + Math.sin(t * 7 + i * 2 + f.ph) * f.size * 0.06, f.pos.y, f.pos.z + Math.cos(t * 6 + i) * f.size * 0.05);
-  });
+  f.waktu.value=t+f.ph;
 }
 // obor dinding: penyangga besi + kayu + api. parent = grup yang +Z-nya menghadap keluar dari tembok
 // B (opsional) = Builder level: besi & kayu digabung ke batch "iron"/"wood" (lebih sedikit draw call)
