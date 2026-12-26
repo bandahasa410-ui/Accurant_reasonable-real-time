@@ -66,10 +66,27 @@ sun.shadow.mapSize.set(2048, 2048);
 { const c = sun.shadow.camera; c.left = -24; c.right = 24; c.top = 24; c.bottom = -24; c.near = 1; c.far = 95; }
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-if (ADV) { hemi.color.set(0xd2d7d6); hemi.groundColor.set(0xa59480); hemi.intensity = 2.05; sun.color.set(0xffecc8); sun.intensity = 2.06; scene.fog.color.set(0xb9c2b8); scene.fog.density = .019; }   // alam terbuka: lebih terang dari halaman bertembok
+if (ADV) {
+  hemi.color.set(0xd4dada); hemi.groundColor.set(0x928771); hemi.intensity=1.86;
+  sun.color.set(0xffe4b3); sun.intensity=1.94; sun.shadow.radius=2.2;
+  scene.fog.color.set(0xa6b8c5); scene.fog.density=.0072;
+  // Tambahkan kabut rendah di dasar lembah dan tepian air. Batasi campuran
+  // warna agar siluet di ujung peta tetap terbaca.
+  const chunks=THREE.ShaderChunk;
+  for(const k of ["fog_pars_vertex","fog_pars_fragment"])
+    chunks[k]+="\n#ifdef USE_FOG\nvarying float arLow;\n#endif\n";
+  chunks.fog_vertex+=`
+    #ifdef USE_FOG
+      vec3 arPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);
+      float arLake=1.-smoothstep(.88,1.32,length((arPoint.xz-vec2(112.,5.))/vec2(32.,62.)));
+      arLow=(1.-smoothstep(-3.,5.,arPoint.y))*(.16+arLake*.23)+.09*(1.-smoothstep(1.,10.,arPoint.y));
+    #endif`;
+  chunks.fog_fragment=chunks.fog_fragment.replace("fogColor, fogFactor", 
+    "fogColor, min(.78,fogFactor+arLow*smoothstep(8.,85.,vFogDepth)*(1.-fogFactor))");
+}
 
 /* ---------- dunia terbuka (dibangun sekali, dipindah sesuai arena) ---------- */
-const world = ADV ? ADVM.buatLangit() : buildWorld();
+const world = ADV ? ADVM.buatLangit(GAMBAR || (low ? "hemat" : "")) : buildWorld();
 scene.add(world.group);
 scene.add(world.sky);
 

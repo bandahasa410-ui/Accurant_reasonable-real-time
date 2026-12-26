@@ -7,6 +7,7 @@
    Nanti bisa diganti model GLB: cukup buat isian baru di MODEL dengan bentuk balasan yang sama.
    ============================================ */
 import * as THREE from "three";
+import {monsterLeaves} from "./kanopi.js";
 import * as L from "../lib.js";
 
 const bola = (r, a = 12, b = 9) => new THREE.SphereGeometry(r, a, b);
@@ -96,7 +97,7 @@ function kurcaci() {
 
 function pohon() {
   const a = alat(), { badan } = a;
-  const kulit = a.warna(0x4a3a2c, { flatShading: true }), tua = a.warna(0x33281f, { flatShading: true }), daun = a.warna(0x3d4a26, { flatShading: true }), lumut = a.warna(0x55652f, { flatShading: true });
+  const kulit = a.warna(0x4a3a2c, { flatShading: true }), tua = a.warna(0x33281f, { flatShading: true }), daun = a.warna(0xffffff);
   const roh = new THREE.MeshBasicMaterial({ color: 0x9fe08a }), lubang = new THREE.MeshBasicMaterial({ color: 0x0d0b08 });
   L.setSeed(913);
   a.taruh(badan, tabung(0.42, 0.68, 1.3, 9), kulit, 0, 0.75, 0);
@@ -111,13 +112,19 @@ function pohon() {
   a.taruh(badan, bola(0.2, 10, 7), lubang, 0, 1.38, 0.36, 1.1, 0.5, 0.5);
   for (let i = -2; i <= 2; i++) a.taruh(badan, new THREE.ConeGeometry(0.03, 0.12, 4), tua, i * 0.075, 1.42, 0.46, 1, 1, 1, Math.PI);
   a.taruh(badan, new THREE.ConeGeometry(0.07, 0.3, 5), kulit, 0, 1.62, 0.43, 1, 1, 1, 1.75);
-  // dahan & gumpalan daun
+  const ujung=[];
   for (let i = 0; i < 6; i++) {
-    const r = i / 6 * Math.PI * 2 + 0.3, m = 0.5 + L.rnd() * 0.3;
-    a.taruh(badan, tabung(0.04, 0.1, 0.9, 5), kulit, Math.sin(r) * 0.32, 2.55, Math.cos(r) * 0.32, 1, 1, 1, Math.cos(r) * 0.65, 0, -Math.sin(r) * 0.65);
-    a.taruh(badan, new THREE.IcosahedronGeometry(0.42 * (0.8 + m * 0.4), 0), i % 2 ? daun : lumut, Math.sin(r) * 0.62, 2.85 + L.rnd() * 0.25, Math.cos(r) * 0.62, 1, 0.75, 1, L.rnd(), L.rnd() * 3, 0);
+    const r=i/6*Math.PI*2+.3, d=.55+.18*L.rnd();
+    const tip=L.V3(Math.sin(r)*d,2.85+L.rnd()*.25,Math.cos(r)*d);
+    const start=L.V3(.08*L.rnd(),2.17,.08*L.rnd()), delta=tip.clone().sub(start);
+    const center=start.lerp(tip,.5);
+    const stem=a.taruh(badan,tabung(.038,.11,delta.length(),6),kulit,...center.toArray());
+    stem.quaternion.setFromUnitVectors(L.V3(0,1,0),delta.normalize());
+    ujung.push(tip);
   }
-  a.taruh(badan, new THREE.IcosahedronGeometry(0.55, 0), daun, 0, 3.1, 0, 1, 0.75, 1);
+  a.taruh(badan,tabung(.04,.14,.99,7),kulit,0,2.61,0);
+  ujung.push(L.V3(0,3.1,0));
+  monsterLeaves(badan,ujung,daun);
   const tangan = (s) => {
     const k = a.sendi(badan, s * 0.4, 1.95, 0.05);
     a.taruh(k, tabung(0.1, 0.15, 0.85, 6), kulit, s * 0.2, -0.35, 0.05, 1, 1, 1, 0, 0, s * 0.45);

@@ -18,23 +18,14 @@ function toLocal(site, x, z) {
   return [dx * Math.cos(a) + dz * Math.sin(a), -dx * Math.sin(a) + dz * Math.cos(a)];
 }
 
-export function makeSky() {
-  const mat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uZen: { value: new THREE.Color(0x262b37) }, uHor: { value: new THREE.Color(0x5d6473) },
-      uCl: { value: new THREE.Color(0x8b919e) }, uCd: { value: new THREE.Color(0x30353f) }, uGr: { value: new THREE.Color(0x3d4148) },
-    },
-    vertexShader: `varying vec3 vDir;
-      void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition;
-        gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z = gl_Position.w; }`,
-    fragmentShader: `uniform float uTime; uniform vec3 uZen, uHor, uCl, uCd, uGr; varying vec3 vDir;
+// Fungsi arah yang sama dipakai air Arunika dan langit, tanpa render scene kedua.
+export const langitGLSL = `uniform float uTime; uniform vec3 uZen, uHor, uCl, uCd, uGr;
       float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
       float fbm(vec2 p){ float v = 0.0, a = 0.5; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
         for (int i = 0; i < 5; i++){ v += a * noise(p); p = m * p; a *= 0.5; } return v; }
-      void main(){
+      vec3 langitArah(vec3 vDir){
         vec3 d = normalize(vDir); float h = d.y;
         vec3 col = mix(uHor, uZen, smoothstep(0.0, 0.55, h));
         if (h > 0.0) {
@@ -47,8 +38,25 @@ export function makeSky() {
           col = mix(col, cc, c * 0.92);
           col = mix(uHor, col, smoothstep(0.0, 0.2, h));
         } else {
-          col = mix(uHor, uGr, smoothstep(0.0, -0.15, h));
+          col = mix(uHor, uGr, 1.0-smoothstep(-0.15,0.0,h));
         }
+        return col;
+      }`;
+
+export function makeSky() {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uZen: { value: new THREE.Color(0x262b37) }, uHor: { value: new THREE.Color(0x5d6473) },
+      uCl: { value: new THREE.Color(0x8b919e) }, uCd: { value: new THREE.Color(0x30353f) }, uGr: { value: new THREE.Color(0x3d4148) },
+    },
+    vertexShader: `varying vec3 vDir;
+      void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vDir = wp.xyz - cameraPosition;
+        gl_Position = projectionMatrix * viewMatrix * wp; gl_Position.z = gl_Position.w; }`,
+    fragmentShader: `${langitGLSL}
+      varying vec3 vDir;
+      void main(){
+        vec3 col=langitArah(vDir);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,

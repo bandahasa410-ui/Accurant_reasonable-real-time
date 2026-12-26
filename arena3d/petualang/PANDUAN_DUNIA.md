@@ -118,3 +118,9 @@ Dipakai di `syarat` (wilayah, peti, pintu) dan `jika` (dialog). Semua isian haru
 - Monster mencari jalan memutari bangunan. Monster berjalan lurus dan tertahan tembok, jadi beri ruang terbuka di sekitarnya.
 - Model GLB. Perlu menambah `GLTFLoader` dari three.js dulu.
 
+
+### LOD pepohonan dan panorama
+
+`kanopi.js` membuat model bersama per spesies. Helai dan kartu menggunakan titik tumbuh yang sama. Empat proyeksi per jenis dibentuk dari rangka dan geometri daun. Transisi memakai pola piksel yang saling melengkapi. Pohon tetap terdaftar saat sel dilepas. Di mode Hemat daun beralih ke kartu pada 5–9 m dan ke siluet pada 15–25 m. Di mode Tajam jaraknya 10–14 m dan 31–41 m. Ek tua memakai jarak 1,4 kali lebih panjang. Mode Hemat tetap mengikuti pengaturan game yang menonaktifkan peta bayangan dinamis.
+
+`data/panorama.js` adalah indeks visual dari posisi lokal yang dibulatkan ke milimeter. Tabrakan tetap dihitung dengan presisi asli oleh pembangun wilayah. Setelah memindahkan pohon, rumah, pos, menara atau kincir, jalankan `node tests/panorama.mjs --tulis` dari root, lalu `node tests/panorama.mjs` dan `node tests/kanopi.mjs` untuk memeriksa indeks, geometri, dan interval transisi.

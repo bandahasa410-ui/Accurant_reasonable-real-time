@@ -28,12 +28,12 @@ const DEKAT = 2.3;                 // jarak untuk bicara / membuka (meter)
 const D2R = Math.PI / 180;
 
 /** Pengganti kota (world.js): langit saja. Kotanya tidak dimuat supaya ringan. */
-export function buatLangit() {
-  const group = cakrawala(), sky = makeSky();
+export function buatLangit(quality) {
+  const sky = makeSky(), group = cakrawala(quality,sky.material.uniforms);
   const u = sky.material.uniforms;
-  u.uZen.value.set(0x647987); u.uHor.value.set(0xb9c2b8);
+  u.uZen.value.set(0x798999); u.uHor.value.set(0xb7c3ca);
   u.uCd.value.set(0x78858a); u.uCl.value.set(0xe2dfcf);
-  return { group, sky, place() { }, update(t, camera) { group.userData.waktu(t); sky.material.uniforms.uTime.value = t; sky.position.copy(camera.position); } };
+  return { group, sky, place() { }, update(t, camera) { group.userData.waktu(t,camera); sky.material.uniforms.uTime.value = t; sky.position.copy(camera.position); } };
 }
 
 /** Arena kosong untuk loadLevel di main.js. Tembok diisi pemuat dunia. */

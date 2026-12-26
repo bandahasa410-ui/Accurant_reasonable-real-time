@@ -7,7 +7,7 @@
    - NAIKKAN CACHE_VERSION setiap rilis supaya cache lama dibersihkan.
    - Nama cache "accurant-stage-...": Accurant Arena ada di alamat github.io yang
      sama, jadi masing-masing hanya membersihkan cache miliknya sendiri. */
-const CACHE_VERSION = "2.8.0-arunika.384.4";
+const CACHE_VERSION = "2.8.0-arunika.384.5";
 const CACHE_PREFIX = "accurant-stage-";
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -172,6 +172,9 @@ const CORE_FILES = [
   "arena3d/sihir.webp",
   "arena3d/eric.glb",
   "arena3d/petualang/bentang.js",
+  "arena3d/petualang/kanopi.js",
+  "arena3d/petualang/panorama.js",
+  "arena3d/petualang/data/panorama.js",
   "arena3d/petualang/medan.js",
   "arena3d/world.js",
   "arena3d/latih.js",
