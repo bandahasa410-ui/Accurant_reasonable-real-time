@@ -4,7 +4,7 @@ import {rng} from "../lib.js";
 import {danau,jurang,tinggi,jalan} from "./medan.js";
 
 const {abs,min,max,floor,sqrt}=Math;
-const halus=t=>(t=max(0,min(t,1)),t*t*(3-2*t));
+export const halus=t=>(t=max(0,min(t,1)),t*t*(3-2*t));
 const campur=(a,b,t)=>a+(b-a)*t;
 const acak=rng(2931),nilai=Float32Array.from({length:65536},()=>acak()-.5);
 function kisi(x,z){return nilai[(x&255)+((z&255)<<8)]}
@@ -16,7 +16,15 @@ export function variasi(x,z){
 // Jarak bertanda ke bahu jalan. Plaza dan keempat jalan berbagi batas dengan batu.
 export function batasBata(x,z){
   const u=abs(x),v=abs(z);
-  return min(max(u-12.5,abs(z-1)-9),max(u-3,v-48),max(v-2,u-48));
+  const a=u-10.8,b=abs(z-1)-7.3;
+  // Lengkung sudut alun-alun dan mulut jalan, termasuk sisi yang bertemu.
+  const plaza=min(0,max(a,b))+Math.hypot(max(a,0),max(b,0))-1.7;
+  const jalan=min(max(u-3,v-48),max(v-2,u-48));
+  return min(plaza,jalan)-.5*max(0,1-abs(plaza-jalan)/2)**2;
+}
+export function bahuBata(x,z){
+  const tepi=batasBata(max(-45,min(45,x)),max(-45,min(45,z)));
+  return tepi+.92*variasi(x*.37,z*.37)+.36*variasi(x*1.32,z*1.32);
 }
 export function batasJalur(x,z,d){
   const a=abs(x),b=abs(z);
@@ -61,8 +69,16 @@ export function bobotTanah(x,z,d){
 function splatMap(n){
   const grid=jarak(n),data=new Uint8Array(n*n*4);
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-    const h=j*n+i,w=bobotTanah((i+.5)*384/n-216,(j+.5)*384/n-216,sqrt(grid[h]));
-    for(let k=0;k<4;k++)data[h*4+k]=Math.round(w[k]*255);
+    const x=(i+.5)*384/n-216,z=(j+.5)*384/n-216,h=j*n+i;
+    const w=bobotTanah(x,z,sqrt(grid[h])),d=max(abs(x),abs(z));
+    // Simpan oklusi di jumlah empat kanal. Bahu dan ujung mengikuti pasangan
+    // batu yang sama, tanpa batas persegi atau pembacaan tekstur tambahan.
+    let cahaya=1;
+    if(d<54){
+      const rapat=halus((.55-bahuBata(x,z))/1.83)*(1-halus((d-46)/7));
+      cahaya-=(.44-.32*variasi(x*.81,z*.73))*rapat;
+    }
+    for(let k=0;k<4;k++)data[h*4+k]=Math.round(w[k]*cahaya*255);
   }
   const tex=new T.DataTexture(data,n,n);
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
@@ -115,11 +131,7 @@ function bahan(hemat){
       vec4 k=w*(.98+1.64*(grain-.49)+.63*(lebar-.46));
       vec3 base=k.r*vec3(.147,.166,.066)+k.g*vec3(.299,.207,.123)
                +k.b*vec3(.195,.131,.075)+k.a*vec3(.192,.169,.132);
-      // Oklusi lembut di sela pasangan batu, mengikuti tepi dan kepadatan batu.
-      vec2 q=abs(uv);
-      float bahu=min(min(q.x-3.,q.y-2.),max(q.x-12.5,abs(uv.y-1.)-9.));
-      float sela=(1.-smoothstep(-.68,.22,bahu))*(1.-smoothstep(47.,52.7,max(q.x,q.y)));
-      diffuseColor.rgb*=base*mix(1.,.28,sela);
+      diffuseColor.rgb*=base;
     `);
   };
   return mat;
