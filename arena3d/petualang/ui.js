@@ -1,4 +1,5 @@
 /* TAMPILAN mode petualangan: misi, penunjuk arah, tombol aksi, dialog, tas, layar tumbang. */
+import {buatPengaturan} from "./pengaturan.js";
 import {buatKompas} from "./kompas.js";
 import { gambarPeta } from "./peta.js";
 import { ITEM } from "./data/item.js";
@@ -7,18 +8,6 @@ const CSS = `
 #pKompas { position:fixed; top:max(4px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
  width:min(40vw,580px); height:auto; z-index:2; pointer-events:none; filter:drop-shadow(0 2px 3px #100802a6) }
 body.portrait #pKompas, body.pJeda #pKompas { display:none }
-@media(max-width:1080px){
- #title { display:none }
- body.embed #mStat { width:min(210px,calc(30vw - 118px));top:max(7px,env(safe-area-inset-top)) }
- body.embed #pLv { top:calc(max(7px,env(safe-area-inset-top)) + 55px) }
- #mStat { width:27vw; top:max(7px,env(safe-area-inset-top)) }
-}
-@media(max-width:765px){
- body.embed #mStat {left:max(10px,env(safe-area-inset-left));top:48px;width:27vw}
- body.embed #pLv {left:max(10px,env(safe-area-inset-left));top:102px}
- #tools #btnRig, #tools #btnSlow {display:none}
-}
-
 .pTag.tempat { font: bold 13px Georgia, serif; color: #ffeac1; background: #271d15de; border: 1px solid #ad8c54; border-radius: 4px; padding: 3px 7px; }
 #pPeta { top:50%; left:50%; transform: translate(-50%,-50%); padding:9px; max-height:96vh; box-sizing:border-box; }
 #pPeta header { display:flex; align-items:center; justify-content:space-between; font:bold 14px Georgia; color:#ffe3ad; gap:12px; padding-bottom:6px; }
@@ -66,10 +55,105 @@ body.embed #pKabar { left: calc(max(10px, env(safe-area-inset-left)) + 96px); }
 .pTag.bos span { width: 110px; height: 7px; }
 .pTag i { display: block; height: 100%; background: linear-gradient(180deg, #ff8a74, #b9342a); }
 body.pJeda .sk, body.pJeda .mv, body.pJeda #shoot, body.pJeda #pAksi, body.pJeda #pObat, body.pJeda #joyHint { visibility: hidden; }
-body.portrait #pMisi { top: calc(max(8px, env(safe-area-inset-top)) + 128px); }
+body.petualangan {
+ --kiri:max(10px,env(safe-area-inset-left));--kanan:max(10px,env(safe-area-inset-right));
+ --atas:max(7px,env(safe-area-inset-top));--bawah:env(safe-area-inset-bottom,0px);
+ --alat:clamp(40px,5.8vw,56px);--jarak:clamp(3px,.6vw,9px);
+}
+.petualangan #title,.petualangan #tools :is(#btnArena,#btnRig,#btnSlow){display:none}
+body.petualangan #mStat {
+ left:var(--kiri);top:var(--atas);width:min(238px,calc(30vw - var(--kiri) - 7px));
+ padding:5px 7px 6px;box-sizing:border-box;
+ background:linear-gradient(108deg,#181819bd,#231c1775 75%,transparent);
+ border-radius:8px;text-shadow:0 1px 3px #100c08;
+}
+#mStat .ms-top {overflow:hidden}
+#mStat .el {text-overflow:ellipsis;overflow:hidden}
+#mStat #pLv {position:static;margin-top:4px;font-size:clamp(10px,1.35vw,12px);overflow:hidden;text-overflow:ellipsis}
+#mStat .sh:empty {display:none}
+body.petualangan #pKabar {top:calc(var(--atas) + 96px);left:var(--kiri);max-width:30vw}
+#pKabar div{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+#pBesar {top:max(18vh, calc(var(--atas) + min(6.6vw,96px) + 7px));max-width:39vw;text-align:center}
+#pBesar div {white-space:normal;font-size:clamp(15px,2.15vw,25px)}
+#panduanPC {top:calc(var(--atas) + 190px)}
+#tools {top:var(--atas);right:var(--kanan);gap:var(--jarak);align-items:center}
+#tools :is(#btnTas,#btnPeta,#btnSettings){
+ width:var(--alat);height:var(--alat);padding:0;border:none;
+ filter:drop-shadow(0 2px 2px #120a05a6);cursor:pointer;
+}
+#tools :is(#btnPeta,#btnSettings){background:none}
+#tools canvas {display:block;width:100%;height:100%;pointer-events:none}
+#tools button:active {transform:scale(.94)}
+#pMisi{top:calc(var(--atas) + var(--alat) + 6px);right:var(--kanan);max-width:min(245px,28vw)}
+#pPulang{display:none;position:fixed;z-index:4;bottom:max(calc(var(--bawah) + 26px),13vh);
+ left:50%;transform:translateX(-50%);border-radius:8px;border:1px solid #ffdc94;min-height:44px;
+ color:#fff0c4;background:linear-gradient(#603d24,#341d14 58%,#4b2c18);padding:8px 30px;
+ font:bold 17px Georgia,serif;box-shadow:inset 0 0 0 3px #362115,inset 0 0 0 4px #b3814e,0 3px 9px #130a08aa;cursor:pointer}
+#pPulang::before,#pPulang::after{content:"◆";font-size:10px;color:#ffd887;position:absolute;left:12px;top:15px}
+#pPulang::after{left:auto;right:12px}
+#pPulang.on{display:block}
+body.petualangan #tools {max-width:calc(30vw - var(--kanan) - 4px)}
+#tools :is(#btnTas,#btnPeta,#btnSettings){min-width:0;aspect-ratio:1;flex:1 1 var(--alat)}
+#tools canvas {object-fit:contain}
+body.pKonfirmasi #doorAsk.open {z-index:9}
+body.pKonfirmasi #doorAsk.open::before {content:"";position:absolute;inset:-100vmax;z-index:-1}
+body.pKonfirmasi #doorAsk button {cursor:pointer}
+body.pJeda #pPulang,body.pKonfirmasi :is(#pPulang,#pAksi,#pObat,#tools,.sk,.mv,#shoot,#joyHint){visibility:hidden}
+body.pKonfirmasi #doorAsk {background:linear-gradient(#39291f,#181518);border-color:#d6ad6d;box-shadow:0 0 0 120vmax #09080ba8,0 12px 36px #0009}
+body.pKonfirmasi #doorAskTitle{font-size:19px}
+body.pKonfirmasi #doorAsk #doorExit,#pTutupOpsi {background:linear-gradient(#f3d28d,#bc8344);border:1px solid #ffe6ac;color:#311b0c}
+#pSetelan {display:none;position:fixed;inset:0;z-index:9;box-sizing:border-box;
+ padding:var(--atas) var(--kanan) max(7px,var(--bawah)) var(--kiri);background:#08090caa;place-items:center}
+#pSetelan.on {display:grid;grid-template-rows:minmax(0,1fr)}
+#pOpsi {position:relative;width:min(392px,100%);max-height:100%;box-sizing:border-box;
+ overflow:auto;overscroll-behavior:contain;padding:18px 26px 22px;touch-action:pan-y;
+ color:#f9ecd2;font:600 14px system-ui,sans-serif;
+ background:radial-gradient(ellipse at 50% -25%,#62442d,transparent 66%),linear-gradient(160deg,#302121,#141216);
+ border-radius:16px;border:2px solid #dcb376;
+ box-shadow:0 12px 44px #000b,inset 0 0 0 3px #2a1711,inset 0 0 0 4px #906440}
+#pOpsi h2 {display:flex;align-items:center;justify-content:center;gap:10px;color:#ffe4ad;
+ font:bold 22px Georgia,serif;margin:0 0 12px;border-bottom:1px solid #b9905688;padding:0 0 12px}
+#pOpsi h2 canvas {width:31px;height:31px}
+#pPesanOpsi:empty {display:none}
+.pVolume {display:grid;grid-template-columns:1fr auto;align-items:center}
+.pVolume output {color:#f8cf86;font-variant-numeric:tabular-nums;font-size:13px}
+.pVolume input {grid-area:2/1/3/3;display:block;width:100%;margin:0;cursor:pointer;touch-action:none;
+ height:40px;appearance:none;-webkit-appearance:none;accent-color:#f4bf74;
+ background:linear-gradient(to right,#deaa59,#ffe09e var(--nilai),#0b0b0d var(--nilai)) center/100% 6px no-repeat}
+.pVolume input::-webkit-slider-thumb {appearance:none;-webkit-appearance:none;width:19px;height:19px;border-radius:50%;
+ background:radial-gradient(circle at 38% 25%,#a8f4b6,#219068 45%,#104737);border:3px solid #ffe1a0;box-shadow:0 2px 4px #000b}
+.pVolume input::-moz-range-thumb {width:14px;height:14px;border-radius:50%;background:#278456;border:3px solid #ffe1a0}
+.pGrafis {display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:8px;margin:4px 0 17px}
+#pOpsi button {min-height:42px;cursor:pointer;border-radius:8px;font:bold 14px system-ui}
+.pGrafis button {border:1px solid #926c48;color:#efddbc;background:#191515}
+.pGrafis button[aria-pressed=true]{border-color:#ebc17d;background:linear-gradient(#30604d,#15362d);color:#fff0c7}
+.pGrafis button[aria-pressed=true]::before{content:"✓ ";color:#a9edb4}
+#pTutupOpsi{width:100%}
+@media(max-height:380px) {
+ #pOpsi{padding:10px 20px 13px} #pOpsi h2{margin-bottom:6px;padding-bottom:6px;font-size:19px}
+ .pVolume input{height:32px}.pGrafis{margin:1px 0 9px}
+ #pMisi b,#pMisi span{font-size:11px;line-height:1.15}
+}
+@media(max-height:390px),(max-width:700px) {
+ body.petualangan{--alat:39px;--jarak:3px}
+ #mStat .el{display:none}
+ body.petualangan #mStat{padding:3px 4px}
+ body.petualangan #pKabar{top:calc(var(--atas) + 74px)}
+ #pPulang{bottom:calc(var(--bawah) + 100px);padding:6px 21px;font-size:15px}
+}
+@media(max-height:375px) {
+ #pMisi {max-width:26vw;top:calc(var(--atas) + var(--alat) + 1px)}
+ #pMisi span:not(.arah){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ body.petualangan.btn-besar{--u:1}
+}
+@media(max-height:336px) {
+ #pMisi {right:calc(var(--kanan) + 82px);max-width:22vw}
+ body.petualangan #pKabar{max-height:32px;overflow:hidden}
+}
+
 `;
 
-export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun }) {
+export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun, opsi,audio,grafis,reset,pulang }) {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   const buat = (tag, id, cls, induk = document.body) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (tag === "button") e.type = "button"; induk.appendChild(e); return e; };
   const tekan = (el, fn) => el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); fn(); });
@@ -77,9 +161,12 @@ export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun }) {
   const misi = buat("div", "pMisi"), judul = buat("b", "", "", misi), isi = buat("span", "", "", misi), arah = buat("span", "", "arah", misi), panah = buat("i", "", "", arah), meter = document.createTextNode("");
   panah.textContent = "➤"; arah.appendChild(meter); arah.style.display = "none";
   const lv = buat("div", "pLv"), btnAksi = buat("button", "pAksi"), btnObat = buat("button", "pObat"), kabar = buat("div", "pKabar"), besarEl = buat("div", "pBesar");
+  document.getElementById("mStat").appendChild(lv);
+  const rumah=buat("button","pPulang");
+  rumah.textContent="Pulang";rumah.addEventListener("click",pulang);
   kabar.setAttribute("aria-live", "polite"); besarEl.setAttribute("aria-live", "polite");
   tekan(btnAksi, aksi); tekan(btnObat, obat);
-  const btnTas = buat("button", "btnTas", "", document.getElementById("tools")); btnTas.textContent = "Tas";
+  const btnTas = buat("button", "btnTas", "", document.getElementById("tools")); btnTas.textContent = "Tas";btnTas.title="Tas";
   btnTas.addEventListener("click", () => (tas.classList.contains("on") ? tutupTas() : bukaTas()));
 
   const peta = buat("div","pPeta","pPanel"), ph=buat("header","","",peta);
@@ -134,14 +221,17 @@ export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun }) {
   const tb = buat("div", "pTumbang", "pPanel"); buat("b", "", "", tb).textContent = "Kamu tumbang"; buat("p", "", "", tb).textContent = "Misi dan isi tasmu tetap aman."; const tbB = buat("button", "", "utama", tb); tbB.textContent = "Bangun di titik aman";
   tbB.addEventListener("click", () => { tb.classList.remove("on"); jeda(); bangun(); });
 
-  const terbuka = () => peta.classList.contains("on") || dlg.classList.contains("on") || tas.classList.contains("on") || tb.classList.contains("on");
+  const pengaturan=buatPengaturan({buat,btnPeta,opsi,audio,grafis,reset,terbuka:()=>terbuka(),jeda});
+  const terbuka = () => pengaturan.aktif() || peta.classList.contains("on") || dlg.classList.contains("on") || tas.classList.contains("on") || tb.classList.contains("on");
   function jeda() { document.body.classList.toggle("pJeda", terbuka()); }
 
   return {
+    mengatur:pengaturan.aktif,
+    pulang(on){rumah.classList.toggle("on",on)},
     kompas:buatKompas(buat("canvas","pKompas")),
     terbuka, dialog, bukaTas, bukaPeta, tumbang() { tutupPeta(); if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
     /** Esc / tombol back: tutup panel teratas. true kalau ada yang ditutup. */
-    kembali() { if (peta.classList.contains("on")) { tutupPeta(); return true; } if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },
+    kembali() { if(pengaturan.aktif()){pengaturan.selesai();return true} if (peta.classList.contains("on")) { tutupPeta(); return true; } if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },
     misi(nama, teks) { judul.textContent = nama; isi.textContent = teks; },
     arah(sudut, jarak) { arah.style.display = sudut === null ? "none" : ""; if (sudut === null) return; panah.style.transform = `rotate(${sudut.toFixed(2)}rad)`; const s = Math.round(jarak) + " m"; if (meter.data !== s) meter.data = s; },
     level(l, exp, perlu) { lv.textContent = `Lv. ${l} · EXP ${exp}/${perlu}`; },

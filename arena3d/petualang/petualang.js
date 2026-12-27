@@ -11,6 +11,10 @@ import { buildHero } from "../hero.js";
 import { cakrawala } from "./bentang.js";
 import { lantai, awal, jalurRaja } from "./medan.js";
 export { lantai };
+export {bacaOpsi,buatAudio} from "./pengaturan.js";
+// Ujung jalur di muka daun pintu. Pusat bangunan berada 4 m di belakangnya.
+const [pintuX,pintuZ]=jalurRaja[0];
+export const dekatGerbang=p=>(p.x-pintuX)**2+(p.z-pintuZ)**2<=25;
 import { makeSky } from "../world.js";
 import { buatDunia, keDunia, wilayah, wilayahDi, kotak, PEMBANGUN } from "./dunia.js";
 import { buatMonster } from "./monster.js";
@@ -49,7 +53,9 @@ export function buatPetualang(env) {
   for (const s of cekData(PEMBANGUN, MODEL)) console.error("[petualang] " + s);
 
   let koinBaru = 0;
-  const ui = buatUI({ lokasi: () => ({ x: hp.x, z: hp.z, w: wilayahDi(hp.x,hp.z) }), aksi, obat: () => pakaiItem("perban"), pakaiItem, bangun });
+  const ui = buatUI({ opsi:env.opsi,audio:env.audio,grafis:env.grafis,reset:env.reset,
+    pulang:()=>{if(!mati && !env.sibuk() && !ui.terbuka() && dekatGerbang(hp))env.pulang()},
+    lokasi: () => ({ x: hp.x, z: hp.z, w: wilayahDi(hp.x,hp.z) }), aksi, obat: () => pakaiItem("perban"), pakaiItem, bangun });
   const P = buatProgres(env.simpanan, kabar);
   const dasar = { hp: SK.murid.hp, mp: SK.murid.mp };
   const monster = [], tamu = [];         // tamu: NPC, peti, pintu yang sedang dimuat
@@ -297,7 +303,9 @@ export function buatPetualang(env) {
       if (t.jenis === "peti") { const buka = P.petiDibuka(t.o.id); if (buka && t.k < 1) { t.k = Math.min(1, t.k + dt * 2.2); t.m.buka(t.k); } if (buka) continue; }
       const d = Math.hypot(t.x - hp.x, t.z - hp.z); if (d < bd) { bd = d; dekat = t; }
     }
-    ui.aksi(dekat && !jeda && !mati ? (dekat.jenis === "npc" ? "Bicara" : dekat.jenis === "peti" ? "Buka peti" : dekat.jenis === "layanan" ? dekat.o.aksi : dekat.w.bangun==="ruang" ? "Keluar" : "Masuk") : "");
+    const pulang=!jeda && !mati && dekatGerbang(hp);
+    ui.pulang(pulang);
+    ui.aksi(!pulang && dekat && !jeda && !mati ? (dekat.jenis === "npc" ? "Bicara" : dekat.jenis === "peti" ? "Buka peti" : dekat.jenis === "layanan" ? dekat.o.aksi : dekat.w.bangun==="ruang" ? "Keluar" : "Masuk") : "");
     if (perluSegar) segar();
     const kunci = dunia.terkunciDekat(hp, 1.2); pesanT -= dtNyata;
     if (kunci && pesanT <= 0) { pesanT = 5; ui.kabar(kunci.pesanKunci || "Wilayah ini masih terkunci."); }

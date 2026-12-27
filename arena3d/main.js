@@ -16,8 +16,9 @@ const low = isTouch || Q.has("low");
 // ?embed: dibuka dari dalam game (iframe). Tombol Keluar / Esc kembali ke layar game.
 const EMBED = Q.has("embed") && window.parent !== window;
 if (EMBED) document.body.classList.add("embed");
+if (Q.get("arena")==="petualang") document.getElementById("btnExit").remove();
 // setelan pemain dari game (js/setelan.js): gambar=hemat|tajam, kamera=0 (tidak ikut), geser=0.5..2, tombol=kecil|besar, fps=1
-const GAMBAR = Q.get("gambar") || "", CAM_FOLLOW = Q.get("kamera") !== "0", CAM_SENS = Math.min(2, Math.max(0.5, Number(Q.get("geser")) || 1));
+const CAM_FOLLOW = Q.get("kamera") !== "0", CAM_SENS = Math.min(2, Math.max(0.5, Number(Q.get("geser")) || 1));
 if (Q.get("tombol")) document.body.classList.add(Q.get("tombol") === "besar" ? "btn-besar" : "btn-kecil");
 if (Q.has("fps")) document.body.classList.add("fps-on");
 function tellGame(type, extra) { if (EMBED) { try { window.parent.postMessage(Object.assign({ type }, extra), "*"); } catch (_) { } } }
@@ -28,6 +29,9 @@ const DUEL = !!LAWAN && (window.ACCURANT_MURID || []).some(m => m.id === LAWAN) 
 // ?arena=petualang: mode petualangan (folder petualang/, isi dunianya di petualang/data/). Dimuat hanya kalau dipakai.
 const ADV = Q.get("arena") === "petualang";
 const ADVM = ADV ? await import("./petualang/petualang.js") : null;
+const opsi=ADV?ADVM.bacaOpsi(Q.get("gambar") || (low?"hemat":"tajam")):null;
+const audio=ADV?ADVM.buatAudio(opsi):null;
+const GAMBAR=opsi?.gambar || Q.get("gambar") || "";
 let adv = null;
 const ground = (x,z) => ADV ? ADVM.lantai(x,z) : 0;
 
@@ -43,10 +47,15 @@ if (ADV) LEVELS.petualang = { name: "Petualangan", build: ADVM.bangunLevel };
 
 /* ---------- renderer & scene ---------- */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: Q.has("shot") });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, GAMBAR === "hemat" ? 1 : GAMBAR === "tajam" ? 2.5 : low ? 1.5 : 2));
+function aturGrafis(k){
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, k==="hemat"?1:k==="tajam"?2.5:low?1.5:2));
+  renderer.shadowMap.enabled=k!=="hemat";
+  renderer.shadowMap.needsUpdate=true;
+}
+aturGrafis(GAMBAR);
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = GAMBAR !== "hemat";
+
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById("stage").appendChild(renderer.domElement);
 
@@ -337,8 +346,8 @@ const stageEl = renderer.domElement;
 stageEl.addEventListener("contextmenu",e=>e.preventDefault());
 let mouseFire=null;
 stageEl.addEventListener("pointerdown", e => {
+  if(askFrom || adv?.jeda() || exiting)return;
   if(e.pointerType==="mouse"){
-    if(askFrom || adv?.jeda() || exiting)return;
     if(SK.keyboardAim()){if(e.button===2)SK.cancelAim();return;}
     if(e.button===0){
       e.preventDefault();
@@ -383,6 +392,7 @@ function movementPaused() {
 addEventListener("keydown", e => {
   if(e.code==="Escape" && SK?.keyboardAim()){e.preventDefault();SK.cancelAim();return;}
   if (e.key === "Escape") { if (!(adv && adv.ui.kembali())) toggleAsk(); return; }
+  if (adv && (adv.ui.mengatur() || askFrom || exiting)) return;
   if (adv && !e.repeat) { if (e.code === "KeyT") adv.aksi(); if (e.code === "KeyM") adv.ui.bukaPeta(); if (e.code === "KeyB" && !adv.ui.kembali()) adv.ui.bukaTas(); if (e.code === "KeyH") adv.pakaiItem("perban"); }
   if (moveCodes.has(e.code)) {
     if (e.metaKey || e.altKey) return;
@@ -464,15 +474,28 @@ let askFrom = null;                    // "door" | "menu" | null
 let doorArmed = true;                  // pintu baru bertanya lagi setelah murid menjauh
 let exiting = null;                    // { kind, t }
 function openAsk(from) {
-  if (exiting) return;
+  if (exiting || adv?.ui.terbuka()) return;
+  if(adv){
+    resetInput();
+    document.body.classList.add("pKonfirmasi");
+    document.querySelector("#doorAsk p").textContent=EMBED?"Progres akan disimpan sebelum kembali ke pemilihan murid.":"Progres akan disimpan sebelum kembali ke titik aman.";
+  }
   askFrom = from;
   askTitle.textContent = from === "door" ? "Pintu ke Ruang Pelatihan" : askMenuTitle;
   askEl.classList.add("open");
+  if(adv)document.getElementById("doorStay").focus?.({preventScroll:true});
 }
-function closeAsk() { askEl.classList.remove("open"); askFrom = null; }
+function closeAsk() {
+  askEl.classList.remove("open");askFrom=null;
+  if(adv){ document.body.classList.remove("pKonfirmasi");resetInput(); }
+}
 function toggleAsk() { if (askFrom) closeAsk(); else openAsk("menu"); }
 function startExit() {
   if (exiting || !askFrom) return;
+  if(adv && !adv.progres.simpan()){
+    document.querySelector("#doorAsk p").textContent="Progres gagal disimpan. Periksa penyimpanan browser lalu coba lagi.";
+    return;
+  }
   const kind = askFrom === "door" && level.exit ? "door" : "menu";
   closeAsk();
   exiting = { kind, t: 0 };
@@ -490,7 +513,7 @@ function finishExit() {
   camTarget.set(sp.x, 1.5, sp.z); speed = 0;
   fadeEl.style.opacity = "0";
 }
-document.getElementById("btnExit").addEventListener("click", () => openAsk("menu"));
+if(!ADV)document.getElementById("btnExit").addEventListener("click", () => openAsk("menu"));
 document.getElementById("doorStay").addEventListener("click", closeAsk);
 document.getElementById("doorExit").addEventListener("click", startExit);
 addEventListener("message", e => {
@@ -624,6 +647,7 @@ function exitMove(dtReal) {
 }
 
 function step(dtReal) {
+  if(adv && (adv.ui.mengatur() || askFrom))return;
   const dt = Math.min(dtReal, 0.05) * slow;
   time += dt;
   const paused = !exiting && movementPaused();
@@ -986,13 +1010,17 @@ if (DUEL) startKey = "benteng";
 loadLevel(LEVELS[startKey] ? startKey : "latih");
 if (DUEL) { document.body.classList.add("duel"); setupDuel(); }
 if (ADV) {
-  if (!EMBED) document.getElementById("btnExit").textContent="Ke desa";
-  document.body.classList.add("duel");      // menu pilih arena disembunyikan
-  document.querySelector("#doorAsk p").textContent = "Progres petualanganmu sudah tersimpan.";
-  document.getElementById("doorStay").textContent = "Lanjut main"; askMenuTitle = EMBED ? "Keluar dari petualangan?" : "Kembali ke alun-alun?";
+  document.body.classList.add("duel","petualangan");
+  document.getElementById("doorStay").textContent="Batal";
+  document.getElementById("doorExit").textContent="Pulang";
+  askMenuTitle="Pulang dari petualangan?";
+  document.addEventListener("click",e=>{
+    if(e.target.closest?.("button"))audio.ketuk();
+  },true);
   let simpanan = null; try { simpanan = window.localStorage; } catch (_) { }
   adv = ADVM.buatPetualang({
     scene, camera, SK, hero, unit: playerUnit, dummies, simpanan,
+    opsi,audio,grafis:aturGrafis,reset:resetInput,pulang:()=>openAsk("menu"),
     optimize: Q.has("full") ? null : optimizeHero,
     pushOut: (p, r) => pushOut(p, r), terhalang: (p) => boltBlocked(p), kirim: tellGame, sibuk: () => !!(exiting || askFrom),
     tumbang: (on) => { playerKO = on; if (on) { atk = null; input.atkHeld = false; setSprint(false); } else hero.bones.root.rotation.x = 0; },
@@ -1007,10 +1035,10 @@ if (ADV) {
 const fpsEl = document.getElementById("fps");
 let fc = 0, ft = 0;
 if (!Q.has("shot")) renderer.setAnimationLoop(() => {
-  const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const now = performance.now(), elapsed = (now - last) / 1000, dt = Math.min(0.1, elapsed); last = now;
   step(dt);
   renderer.render(scene, camera);
-  fc++; ft += dt; if (ft > 1) { fpsEl.textContent = Math.round(fc / ft) + " fps"; fc = 0; ft = 0; }
+  fc++; ft += elapsed; if (ft > 1) { fpsEl.textContent = Math.round(fc / ft) + " fps"; fc = 0; ft = 0; }
 });
 loadingEl.classList.remove("show");
 requestAnimationFrame(() => tellGame("accurant3d-ready"));
@@ -1018,6 +1046,7 @@ if (EMBED) addEventListener("load", () => { try { window.focus(); } catch (_) { 
 
 // dipanggil game sebelum iframe ditutup: hentikan loop & lepaskan WebGL
 window.__rtDispose = () => {
+  audio?.tutup();
   renderer.setAnimationLoop(null);
   try { renderer.dispose(); renderer.forceContextLoss(); } catch (_) { }
 };
