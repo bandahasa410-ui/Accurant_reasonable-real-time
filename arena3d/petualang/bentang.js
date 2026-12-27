@@ -2,7 +2,9 @@
 import {langitGLSL} from "../world.js";
 import {pepohonan} from "./panorama.js";
 import * as T from "three";
-import {rng,canvasTex,noise,M4,mist} from "../lib.js";
+import {rng,canvasTex,M4,mist} from "../lib.js";
+import {permukaan,batasJalur,batasBata,variasi} from "./tanah.js";
+import {pasangBata,tumbuhDiSela} from "./bata.js";
 import {benteng} from "./kerajaan.js";
 import {jembatan} from "./jembatan.js";
 import {tinggi,dekDanau,jarakJalan,danau,jurang} from "./medan.js";
@@ -27,40 +29,6 @@ function kelompok(group) {
   return {tambah,selesai};
 }
 
-function permukaan(group) {
-  // Kisi dua meter. Sel lama memakai lapisan lantai sendiri.
-  const r=rng(7721), tint=new T.Color(), tanah=new T.Color(0x9e8565);
-  const map=canvasTex(512,512,(c,w,h)=>{
-    c.fillStyle="#e4e4e4";c.fillRect(0,0,w,h);
-    noise(c,w,h,36000,.2,false);noise(c,w,h,27000,.3);
-    for(let i=0;i<23000;i++){
-      const x=r()*w,y=r()*h;c.strokeStyle=i%3?"#352f1b28":"#fffdea55";
-      c.beginPath();c.moveTo(x,y);c.lineTo(x+2+r()*3,y-2-r()*8);c.stroke();
-    }
-  });
-  const mat=new T.MeshLambertMaterial({map,vertexColors:true});
-  for(let a=-4;a<=3;a+=2)for(let b=-4;b<=3;b+=2){
-    const n=hemat?48:72, geo=new T.PlaneGeometry(96,96,n,n).rotateX(-PI/2);
-    const pos=geo.attributes.position,col=[];
-    for(let i=0;i<pos.count;i++){
-      const x=pos.getX(i)+48*a+24,z=pos.getZ(i)+48*b+24;
-      const old=Math.abs(x)<=24 && z>=-168 && z<=120;
-      const h=tinggi(x,z),d=jarakJalan(x,z)+.31*sin(x*2.8+z*1.7)+.18*cos(z*3.6-x);
-      const dasar=Math.abs(x)<=24&&Math.abs(z-96)<4?.97*(1-Math.abs(z-96)/4):0;
-      pos.setY(i,h-(old ? .085:.022)-dasar);
-      geo.attributes.uv.setXY(i,x/9,z/9);
-      tint.set(z<-75 && x<-65?0x566240:z>76 && x<74 && x>-90?0x86804d:0x71754c);
-      tint.lerp(tanah,Math.max(0,Math.min(1,(2.76-d)*.64)));
-      if(danau(x,z)<1.08 || jurang(x,z)<1.22)tint.set(0x675d4b);
-      if(z<-164 && Math.abs(x-96)<44)tint.lerp(new T.Color(0x494952),Math.min(1,(-z-164)*.4));
-      tint.multiplyScalar(.85+.17*sin(x*.19+sin(z*.1))+.12*cos(z*.43+x*.13)+.25*r());
-      col.push(tint.r,tint.g,tint.b);
-    }
-    geo.setAttribute("color",new T.Float32BufferAttribute(col,3));geo.computeVertexNormals();
-    const m=new T.Mesh(geo,mat);m.receiveShadow=true;
-    m.position.set(48*a+24,0,48*b+24); group.add(m);
-  }
-}
 function gunung(group){
   // Sambungkan pinggir lereng ke kaki pegunungan di luar batas.
   for(const s of [-1,1])for(const swap of [true,false]){
@@ -157,14 +125,16 @@ function air(group) {
 export function cakrawala(quality,uniforms){
   skyUniforms=uniforms;hemat=quality==="hemat";
   const group=new T.Group();
-  permukaan(group);gunung(group);air(group);
+  permukaan(group,hemat);
+  const jalanBata=pasangBata(group,hemat);
+  gunung(group);air(group);
   const tanah=new T.Mesh(new T.PlaneGeometry(1800,1800),new T.MeshLambertMaterial({color:0x55604b}));
   tanah.rotation.x=-PI/2;tanah.position.y=-7;group.add(tanah);
   const istana=benteng(group,hemat);
   const trees=pepohonan(group,quality);
   const layers=mist(group,[[95,-1.75,24],[119,-1.4,-26],[128,-1.6,32],[12,.5,48],[-14,.75,48]],
     {size:33,opacity:.14});
-  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;istana(t,eye);layers.update(t);angin.value=t;trees(t,camera);};
+  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;jalanBata(eye);istana(t,eye);layers.update(t);angin.value=t;trees(t,camera);};
   return group;
 }
 
@@ -190,6 +160,14 @@ function herba(){
       const u=k*204+102;
       for(let i=0;i<65;i++){
         const x=u+90*(r()-.5),d=(r()-.4)*76,y=253-r()*(k===3?201:149)-18;
+        if(k===0){
+          // Daun pendek merunduk ke luar rumpun, helai di tengah lebih tinggi.
+          const l=(x-u)/45,tip=x+32*l+d*.46,top=y+45*l*l;
+          g.fillStyle=["#677039","#94a159","#b9ae69","#868b45"][i%4];
+          g.beginPath();g.moveTo(x-5,256);g.quadraticCurveTo(x,top-26,tip,top);
+          g.quadraticCurveTo(x+7,top-8,x+4,256);g.fill();
+          continue;
+        }
         g.fillStyle=k===3?["#b19150","#d3b877","#927539"][i%3]:["#586034","#737b42","#a39e61","#86884e"][i%4];
         g.beginPath();g.moveTo(x-4,256);g.quadraticCurveTo(x,y+23,x+d,y);
         g.quadraticCurveTo(x+6,y+24,x+4,256);g.fill();
@@ -213,7 +191,7 @@ function herba(){
       }
     }
   });
-  const m=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.34});
+  const m=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.34,vertexColors:true});
   m.userData.keep=true;
   m.onBeforeCompile=s=>{
     s.uniforms.musim=angin;
@@ -223,11 +201,14 @@ function herba(){
   return m;
 }
 function rumpun(group,r,items){
-  const pos=[],uv=[],idx=[];
+  const pos=[],uv=[],idx=[],tint=[];
   for(const [x,y,z,h,k] of items){
-    const a=r()*PI;
+    const a=r()*PI,lebar=k===0 ? .7+.34*r():.58;
+    const v=k===0 ? .82+r()*.49:1;
+    const hangat=k===0 ? .85+.26*r():1;
     for(const b of [a,a+PI/2]){
-      const dx=.58*h*cos(b),dz=.58*h*sin(b),l=pos.length/3;
+      const dx=lebar*h*cos(b),dz=lebar*h*sin(b),l=pos.length/3;
+      for(const f of [.68,.68,1.2,1.2])tint.push(v*f*hangat,v*f,v*f);
       pos.push(x-dx,y-.09,z-dz,x+dx,y-.09,z+dz,x+dx,y+h,z+dz,x-dx,y+h,z-dz);
       const u=k/6;
       uv.push(u+.002,.002,u+.164,.002,u+.164,.999,u+.002,.999);
@@ -239,6 +220,7 @@ function rumpun(group,r,items){
   g.setAttribute("position",new T.Float32BufferAttribute(pos,3));
   g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   g.setIndex(idx);g.computeVertexNormals();
+  g.setAttribute("color",new T.Float32BufferAttribute(tint,3));
   const mesh=new T.Mesh(g,semak??=herba());mesh.receiveShadow=true;group.add(mesh);
 }
 
@@ -273,10 +255,15 @@ export function vegetasi(w,o,pepohonan) {
       : w.bioma==="tambang"?"pinus":i%6===0?"mati":i%3?"ek":"beech";
     tree(x,z,.75+r()*.76,jenis);
   }
-  for(let i=0;i<(lawas?470:hemat?1190:1650);i++){
-    const x=r()*47.9-23.95,z=r()*47.9-23.95,u=X+x,v=Z+z,d=danau(u,v);
-    if(d<.976 || jurang(u,v)<1.19 || jarakJalan(u,v)<1.7+r()*.7 || !boleh(x,z,.22))continue;
-    if(w.bangun==="lembah" && Math.abs(z)<5 || w.bangun==="desa" && Math.abs(x)<14 && Math.abs(z)<11)continue;
+  tumbuhDiSela(X,Z,herbs);
+  // Kelompok rumput memakai derau dunia agar kerapatan tidak berubah di batas sel.
+  for(let i=0;i<(hemat?1120:1700);i++){
+    const x=r()*48-24,z=r()*48-24,u=X+x,v=Z+z,d=danau(u,v);
+    if(d<.976 || jurang(u,v)<1.19 || batasBata(u,v)<.31 ||
+       batasJalur(u,v,jarakJalan(u,v))<r()*.51-.13 || !boleh(x,z,.22))continue;
+    if(w.bangun==="lembah" && Math.abs(z)<5)continue;
+    const rumpunLiar=variasi(u*.27,v*.27);
+    if(r()>.73+1.34*rumpunLiar && d>1.05)continue;
     const y=h(x,z);
     if(i%33===0 && !lawas && d>1.06){
       const f=.23+r()*.71;
@@ -284,7 +271,12 @@ export function vegetasi(w,o,pepohonan) {
       if(i%2)herbs.push([x,y,z,.63+f,5]);
     }else{
       const k=d<1.043?4:ladang && Math.abs(x)>6 && Math.abs(z)<16?3:hutan && r()<.3?2:r()<.12?1:0;
-      herbs.push([x,y,z,(k===3?1.22:k===4?1.64:k===2 ? .88:.42)*(.74+.63*r()),k]);
+      herbs.push([x,y,z,(k===3?1.22:k===4?1.64:k===2 ? .88:.36)*(.57+.94*r()),k]);
+      if(k<2 && rumpunLiar>.08)for(let j=0;j<2;j++){
+        const a=TAU*r(),l=.19+.51*r(),xx=x+l*cos(a),zz=z+l*sin(a);
+        if(batasJalur(xx+X,zz+Z,jarakJalan(xx+X,zz+Z))>.32 && boleh(xx,zz,.1))
+          herbs.push([xx,h(xx,zz),zz,.17+.21*r(),0]);
+      }
     }
   }
   rumpun(o.group,r,herbs);selesai();
@@ -322,13 +314,13 @@ function detailTanah(group,herbs,trees,h,r,X,Z){
   g.setAttribute("position",new T.Float32BufferAttribute(pts,3));
   g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
   g.setIndex(idx);g.computeVertexNormals();
-  const blades=new T.InstancedMesh(g,grassMat,hemat?Math.min(375,herbs.length):herbs.length);
+  const blades=new T.InstancedMesh(g,grassMat,hemat?Math.min(530,herbs.length):herbs.length);
   let n=0;
   for(const [x,y,z,size,k] of herbs){
-    if(k>2||hemat&&n>=375)continue;
+    if(k>2||hemat&&n>=530)continue;
     const f=size*(.45+r()*.55);
     blades.setMatrixAt(n,M4(x,y-.04,z,0,r()*TAU,0,f,f,f));
-    blades.setColorAt(n++,new T.Color(k===2?0x637340:r()<.27?0xb1a468:0x79804a));
+    blades.setColorAt(n++,new T.Color(k===2?0x637340:r()<.21?0xab9d61:0x79804a).multiplyScalar(.71+.57*r()));
   }
   blades.count=n;blades.receiveShadow=true;blades.userData.dekat=true;
   group.add(blades);

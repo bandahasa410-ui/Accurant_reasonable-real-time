@@ -1,0 +1,59 @@
+// Node 24. Kedua kualitas harus memakai koordinat dan isi jalan yang sama.
+import {registerHooks} from "node:module";
+import assert from "node:assert/strict";
+registerHooks({resolve(s,c,next){return s==="three"?{url:new URL("../arena3d/three.module.js",import.meta.url).href,shortCircuit:true}:next(s,c)}});
+const T=await import("three");
+const {bobotTanah,permukaan}=await import("../arena3d/petualang/tanah.js");
+const {jarakJalan}=await import("../arena3d/petualang/medan.js");
+const {polaBata,pasangBata}=await import("../arena3d/petualang/bata.js");
+
+for(let x=-216;x<168;x+=2.7)for(let z=-216;z<168;z+=2.7){
+  const w=bobotTanah(x,z,jarakJalan(x,z));
+  assert(w.every(v=>v>=-1e-7&&v<=1));
+  assert(Math.abs(w.reduce((a,b)=>a+b)-1)<1e-6);
+}
+
+const jalur=Array.from({length:4},()=>[0,0,0,0]);
+const titik=new Set();
+polaBata((x,z,w,h,k,kecil)=>{
+  assert(!titik.has(x+","+z));titik.add(x+","+z);
+  if(kecil)return;
+  const a=Math.abs(x),b=Math.abs(z),d=Math.max(a,b);
+  assert(d<53.36);
+  if(d<46.4)return;
+  const grup=jalur[a>b?(x>0?0:1):(z>0?2:3)];
+  grup[d<48?0:d<49.6?1:d<51.2?2:3]++;
+},()=>{});
+for(const [a,b,c,d] of jalur){
+  assert(a>=39 && b>.72*a && b>c && c>d && d>0,JSON.stringify([a,b,c,d]));
+}
+console.log("Kepadatan tiap ujung jalan",jalur);
+for(const hemat of [true,false]){
+  const g=new T.Group(),tepi=new Map();
+  permukaan(g,hemat);
+  let sama=0;
+  for(const m of g.children){
+    assert.equal(m.material,g.children[0].material);
+    const {position:p,color,normal,uv}=m.geometry.attributes;
+    for(let i=0;i<p.count;i++){
+      if(Math.max(Math.abs(p.getX(i)),Math.abs(p.getZ(i)))<47.99)continue;
+      const x=p.getX(i)+m.position.x,z=p.getZ(i)+m.position.z;
+      assert(Math.abs(uv.getX(i)-x)<.00002 && Math.abs(uv.getY(i)-z)<.00002);
+      const id=x.toFixed(4)+","+z.toFixed(4);
+      const data=[p.getY(i),...new T.Vector3().fromBufferAttribute(normal,i),...new T.Vector3().fromBufferAttribute(color,i)];
+      if(tepi.has(id)){
+        assert(tepi.get(id).every((v,k)=>Math.abs(data[k]-v)<1e-6),id);
+        sama++;
+      }else tepi.set(id,data);
+    }
+  }
+  assert.equal(sama,24*((hemat?48:72)+1)-9);
+  const jalan=new T.Group(),ubah=pasangBata(jalan,hemat);
+  assert.equal(jalan.children.reduce((a,m)=>a+m.count,0),titik.size);
+  assert(jalan.children.every(m=>m.isInstancedMesh&&m.instanceMatrix.array.every(Number.isFinite)));
+  ubah(new T.Vector3(0,2,0));
+  assert(jalan.children.some(m=>m.geometry.index.count>6));
+  ubah(new T.Vector3(140,2,90));
+  assert(jalan.children.every(m=>m.geometry.index.count===6));
+  console.log(hemat?"hemat":"tajam",sama,"titik tepi identik,",titik.size,"batu dan kerikil");
+}

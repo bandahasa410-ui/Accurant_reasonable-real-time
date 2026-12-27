@@ -32,14 +32,8 @@ const bahan = {
   batu: () => ({ map: L.texBlocks({ size: 512, rows: 8, cols: 4, base: [139,131,114], moss:.59, stains:.55, cracks:12 }) }),
   kayu: () => ({ map: L.texPlanks({ base: [120,83,52] }) }),
   peti: () => ({ map: L.texPlanks({ base: [147,108,68], frame: true }) }),
-  jalan: () => ({ map: L.texCobble({ size: 512, rows: 16, base: [142,135,118] }) }),
   genteng: () => ({ map: L.texRoof({ base: [112,60,48] }) }),
   sabak: () => ({ map: L.texRoof({ base: [61,68,69] }) }),
-  tanah: () => ({ map: L.canvasTex(256,256,(g,w,h) => {
-    g.fillStyle = "#737847"; g.fillRect(0,0,w,h);
-    for (let i=0;i<85;i++) L.blob(g,L.rnd()*w,L.rnd()*h, 8+42*L.rnd(),i%2?"rgba(173,150,75,A)":"rgba(58,74,43,A)",.48);
-    L.noise(g,w,h,8000,.18,false); L.noise(g,w,h,5000,.15);
-  }) }),
   plester: ()=>lapuk("#c4b79b",false), rangka: ()=>({map:L.texPlanks({base:[87,65,48],n:3})}), besi: 0x312c28, lumut: 0x485d50,
   emas: 0xd4a453, kain: 0x814338, air: 0x608583, putih: 0xf4dfb8,
   debu: ()=>lapuk("#9b8265",false), kerak: ()=>lapuk("#696c41",true), biru: 0x384555, kertas: 0xe0c495, arang: 0x242322,
@@ -86,13 +80,13 @@ function bangun(w) {
       if (!cache.has(k)) cache.set(k,typeof b === "function" ? b() : {color:b});
       const opt = cache.get(k);
       const mat = k==="air"?permukaanAir(false,w.bangun==="lembah"):L.lam({ ...opt, side:T.DoubleSide }); mat.userData.keepMap=true;
-      B.mat(k, mat, !["jalan","tanah","debu","air","kaca"].includes(k));
+      B.mat(k, mat, !["debu","air","kaca"].includes(k));
     }
     return B.b(k);
   }
   function bentuk(k,g,m,skala=2.7) { bahanAktif(k).geo(g, asal.clone().multiply(m),skala,k==="peti"); }
   function box(k,x,y,z,a,b,c,rz=0,rx=0,ry=0) {
-    bentuk(k,balok,M(x,y,z,rx,ry,rz,a,b,c), k==="jalan"?5.3:k==="tanah"?7:2.6);
+    bentuk(k,balok,M(x,y,z,rx,ry,rz,a,b,c), 2.6);
   }
   function sil(k,x,y,z,r,h,rt=r,n=12) {
     const id = n + "/" + rt/r;
@@ -131,15 +125,6 @@ function bangun(w) {
   const pepohonan=[];
   function pohon(x,z,s=1,pinus=false) {
     pepohonan.push([x,z,s,pinus?"pinus":"beech"]);
-  }
-  function rumput(n,lewati) {
-    for(let i=0;i<n;i++){
-      const x=acak()*47-23.5,z=acak()*47-23.5;
-      if(lewati(x,z)) continue;
-      const s=.12+acak()*.32;
-      for(let j=-1;j<=1;j++) seri(lancip,[0x90954a,0x697630,0xb4a65d][i%3],x+j*.07,s*.36,z,.046,s,.05,j*.48,i);
-      if(i%14===0) seri(bulat,i%4?0xecc74b:0xffedcb,x,s*.8,z,.08,.05,.08);
-    }
   }
   function nama(teks,x,y,z,lebar) {
     const k="papan_"+teks;
@@ -313,9 +298,6 @@ function bangun(w) {
     });
   }
   function desa() {
-    box("tanah",0,-.13,0,48,.26,48);
-    box("jalan",0,-.083,0,6,.19,48);
-    box("jalan",0,-.072,1,25,.19,18);
     for(const s of [-1,1]) {
       rumah(s*10.1,16,7.4,6,PI,null,s>0?"genteng":"sabak",4.75);
       rumah(s*18,-14,6.5,6,-s*PI/2,null,"sabak",4.6);
@@ -345,8 +327,6 @@ function bangun(w) {
       circles.push({x:3.8,z:0,r:1.83,h:1.9});
     });
     for (const [x,z,s] of [[-8,9,1.25],[-17,-6,.98],[17,-3,1.25],[19,13,1.1],[-18,19,1],[9,-18,.88],[-10,-19,.78]]) pohon(x,z,s);
-    box("jalan",0,-.07,0,48,.153,4);
-    rumput(540,(x,z)=>Math.abs(x)<3.4 || Math.abs(x)<13&&z<10.5&&z>-8.5);
   }
 
   function kincir(x,z) {
@@ -372,16 +352,8 @@ function bangun(w) {
     L.mergeStatic(rotor);
     rotor.position.set(x,7.32,z-3.13);group.add(rotor);gerak.push(t=>rotor.rotation.z=t*.36);
   }
-  function setapak(z0,z1,half){
-    const path=bahanAktif("debu");
-    const edge=(i,side)=>V(side*(half+.12*Math.sin(i*1.2+side)+.065*Math.cos(i*2.8+side)),.012,z0+i);
-    for(let i=0;i<z1-z0;i++)path.quad(edge(i,-1),edge(i+1,-1),edge(i+1,1),edge(i,1),
-      [0,i*.32],[0,(i+1)*.32],[1,(i+1)*.32],[1,i*.32]);
-  }
   function lembah() {
     for(const s of [-1,1]) {
-      box("tanah",0,-.21,s*14,48,.42,20);
-      setapak(s<0?-24:4,s<0?-4:24,2);
       if(s>0) batas(13.27,0,21.46,8,0,false);
       else {
         batas(-16.45,0,15.1,8,0,false); batas(-3.82,0,2.56,8,0,false);
@@ -402,7 +374,6 @@ function bangun(w) {
     kincir(12,15);
     pos(-14,16);pagar(-12,11,9,0);
     // Dermaga kecil dengan penambat dan jalan tanah ke lumbung.
-    box("debu",-5,-.068,-10,7,.16,2.26);
     box("kayu",-7,.047,-3.78,3.75,.12,2.57);
     for(const x of [-8.75,-5.25]) sil("rangka",x,.24,-2.7,.15,1.16);
     for(let i=0;i<44;i++) {
@@ -425,11 +396,8 @@ function bangun(w) {
     }
     batas(-17.3,-10,4,.95,1,false);
     for (const [x,z,s] of [[-14,-6,.79],[20,9,1],[19,19,1.2],[-10,19,1.42],[-19,7,.87],[7,21,.91]]) pohon(x,z,s);
-    rumput(780,(x,z)=>Math.abs(x)<2.2||Math.abs(z)<4.3);
   }
   function rimba() {
-    box("tanah",0,-.13,0,48,.26,48);
-    setapak(-24,24,1.5);
     for(const s of [-1,1]) for(let i=0;i<10;i++)
       pohon(s*(19+acak()*4),-21+4.6*i,.79+acak()*.65,i%4!==0);
     if(w.id==="sarang_pohon"){
@@ -443,7 +411,6 @@ function bangun(w) {
         circles.push({x,z,r:.86,h});
       }
     }
-    rumput(560,(x,z)=>Math.abs(x)<1.6);
   }
   function ruang() {
     const hotel=w.id==="kamar", guild=w.id==="balai";
