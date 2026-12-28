@@ -2,7 +2,7 @@ import * as T from "three";
 import {Batch, M4, V3, rng, texBlocks, texCobble} from "../lib.js";
 
 // Kurva yang sama dipakai telapak kaki, lantai, pagar dan ujung lengkung batu.
-export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana=false){
+export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana=false,ubin){
   const root=new T.Group();root.name="Jembatan batu";
   root.position.set(x,0,z);root.rotation.y=arah;group.add(root);
   const r=rng(831),a=panjang/2,w=lebar/2,span=panjang/jumlah;
@@ -52,7 +52,7 @@ export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana
   const batu=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),list.length);
   list.forEach(([m,c],i)=>{batu.setMatrixAt(i,m);batu.setColorAt(i,c)});
   const mesh=(g,map)=>new T.Mesh(g.build(),new T.MeshLambertMaterial({map,side:T.DoubleSide}));
-  for(const o of [batu,mesh(badan,texBlocks({size:256,base:[119,113,100],moss:.62})),mesh(dek,texCobble({size:256,rows:11}))]){
+  for(const o of [batu,mesh(badan,texBlocks({size:256,base:[119,113,100],moss:.62})),mesh(dek,ubin??texCobble({size:256,rows:11}))]){
     o.receiveShadow=o.castShadow=true;root.add(o);
   }
   return root;

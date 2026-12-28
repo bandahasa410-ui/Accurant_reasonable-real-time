@@ -2,7 +2,7 @@
 import {langitGLSL} from "../world.js";
 import {pepohonan} from "./panorama.js";
 import * as T from "three";
-import {rng,canvasTex,M4,mist} from "../lib.js";
+import {rng,canvasTex,texCobble,M4,mist} from "../lib.js";
 import {permukaan,batasJalur,batasBata,variasi} from "./tanah.js";
 import {pasangBata,tumbuhDiSela} from "./bata.js";
 import {benteng} from "./kerajaan.js";
@@ -125,12 +125,13 @@ function air(group) {
 export function cakrawala(quality,uniforms){
   skyUniforms=uniforms;hemat=quality==="hemat";
   const group=new T.Group();
-  permukaan(group,hemat);
+  const ubin=texCobble({size:256,rows:11});
+  permukaan(group,hemat,ubin);
   const jalanBata=pasangBata(group,hemat);
   gunung(group);air(group);
   const tanah=new T.Mesh(new T.PlaneGeometry(1800,1800),new T.MeshLambertMaterial({color:0x55604b}));
   tanah.rotation.x=-PI/2;tanah.position.y=-7;group.add(tanah);
-  const istana=benteng(group,hemat);
+  const istana=benteng(group,hemat,ubin);
   const trees=pepohonan(group,quality);
   const layers=mist(group,[[95,-1.75,24],[119,-1.4,-26],[128,-1.6,32],[12,.5,48],[-14,.75,48]],
     {size:33,opacity:.14});

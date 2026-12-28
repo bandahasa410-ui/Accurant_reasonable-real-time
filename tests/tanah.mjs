@@ -3,7 +3,7 @@ import {registerHooks} from "node:module";
 import assert from "node:assert/strict";
 registerHooks({resolve(s,c,next){return s==="three"?{url:new URL("../arena3d/three.module.js",import.meta.url).href,shortCircuit:true}:next(s,c)}});
 const T=await import("three");
-const {bobotTanah,permukaan}=await import("../arena3d/petualang/tanah.js");
+const {bobotTanah,bobotSemen,permukaan}=await import("../arena3d/petualang/tanah.js");
 const {jarakJalan}=await import("../arena3d/petualang/medan.js");
 const {polaBata,pasangBata}=await import("../arena3d/petualang/bata.js");
 
@@ -30,7 +30,7 @@ for(const [a,b,c,d] of jalur){
 console.log("Kepadatan tiap ujung jalan",jalur);
 for(const hemat of [true,false]){
   const g=new T.Group(),tepi=new Map();
-  permukaan(g,hemat);
+  permukaan(g,hemat,new T.Texture());
   let sama=0;
   for(const m of g.children){
     assert.equal(m.material,g.children[0].material);
@@ -56,4 +56,21 @@ for(const hemat of [true,false]){
   ubah(new T.Vector3(140,2,90));
   assert(jalan.children.every(m=>m.geometry.index.count===6));
   console.log(hemat?"hemat":"tajam",sama,"titik tepi identik,",titik.size,"batu dan kerikil");
+}
+const w=(x,z)=>bobotSemen(x,z,jarakJalan(x,z));
+for(const p of [[96,-166],[96,-138],[91,-122],[0,0],[0,24]])assert(w(...p)>.97);
+for(const p of [[76,-106],[96,-99],[0,40],[48,0]])assert.equal(w(...p),0);
+for(const p of [[86,-116.67],[92.5,-115.1],[0,31]])assert(w(...p)>0&&w(...p)<1);
+
+const {pancuran}=await import("../arena3d/petualang/pancuran.js");
+for(const hemat of [true,false]){
+  const group=new T.Group(),gerak=[],eye=new T.Vector3();
+  pancuran(group,gerak,hemat,eye,{x:0,z:0});
+  const air=group.children[0];
+  assert.equal(air.position.length(),0);
+  gerak[0](2);
+  assert(air.children[1].visible);
+  eye.x=hemat?19:37;
+  gerak[0](3);
+  assert(!air.children[1].visible);
 }

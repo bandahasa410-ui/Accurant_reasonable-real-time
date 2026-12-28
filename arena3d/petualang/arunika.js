@@ -339,16 +339,17 @@ function bangun(w) {
     rumah(-17.5,13,7,6,PI/2,null,"sabak",4.6);
     papan(-4.4,-5.9);
     lapak(-11.7,5);
-    // Mata air di sisi timur jalur utama.
-    lokal(3.8,0,0,0,()=>{
+    // Pusat pertemuan empat jalan alun-alun.
+    const pusat={x:0,z:0};
+    lokal(pusat.x,0,pusat.z,0,()=>{
       for(const [y,r,h] of [[.13,1.82,.26],[.31,1.7,.22],[.50,1.8,.23],[.73,.51,.38],[1.12,.32,.54],[1.39,.52,.19],[1.57,.82,.15],[1.86,.25,.52],[2.13,.35,.13],[2.35,.15,.42]])
         sil("batu",0,y,0,r,h,r,24);
       for(let j=0;j<28;j++)lokal(1.71*Math.sin(j*PI/14),.635,1.71*Math.cos(j*PI/14),j*PI/14,()=>box("batu",0,0,0,.377,.18,.245));
       sil("air",0,.596,0,1.66,.066,1.66,32);
       sil("air",0,1.65,0,.774,.042,.774,24);
       sil("emas",0,2.55,0,.22,.12,.22,16);
-      pancuran(group,gerak,hemat,eye);
-      circles.push({x:3.8,z:0,r:1.83,h:1.9});
+      pancuran(group,gerak,hemat,eye,pusat);
+      circles.push({...pusat,r:1.83,h:1.9});
     });
     for (const [x,z,s] of [[-8,9,1.25],[-17,-6,.98],[17,-3,1.25],[19,13,1.1],[-18,19,1],[9,-18,.88],[-10,-19,.78]]) pohon(x,z,s);
   }

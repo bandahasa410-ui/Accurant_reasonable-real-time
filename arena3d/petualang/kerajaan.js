@@ -6,7 +6,7 @@ import {matahari} from "./matahari.js";
 const {PI,sin,cos}=Math;
 
 // Posisi lokal dari ambang gerbang. Siluet dan detail dibatch terpisah.
-export function benteng(group,hemat){
+export function benteng(group,hemat,ubin){
   const root=new T.Group(),dekat=new T.Group();
   root.position.set(kerajaan.x,0,kerajaan.z);root.name="Kerajaan Accurant";
   group.add(root);root.add(dekat);
@@ -126,7 +126,7 @@ export function benteng(group,hemat){
   for(const r of [.72,2.55])b.add("besi",new T.TorusGeometry(r,.16,5,22),L.M4(ax,29,az+1.18));
   for(let i=0;i<8;i++)box("besi",ax,29,az+1.23,.13,5.06,.1,0,i*PI/8);
 
-  const bridge=jembatan(root,0,22,PI/2,36,7.2,3,dekRaja,-8,true);
+  const bridge=jembatan(root,0,22,PI/2,36,7.2,3,dekRaja,-8,true,ubin);
   const pos=new T.Vector3(),flags=[],fires=[];
   const panji=L.canvasTex(192,384,g=>{
     g.fillStyle="#931b28";g.fillRect(0,0,192,384);

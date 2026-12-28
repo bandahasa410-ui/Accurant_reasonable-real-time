@@ -2,7 +2,7 @@
 // Batu dan kerikil memakai satu atlas dan satu material di kedua LOD.
 import * as T from "three";
 import {M4,rng} from "../lib.js";
-import {bahuBata,halus,variasi} from "./tanah.js";
+import {bahuBata,halus,variasi,bobotSemen} from "./tanah.js";
 const {abs,max,min,floor}=Math;
 const warna=[0x948d79,0x8e887d,0x9b9283,0x827e71,0x918775,0xa39b87,0x847d73];
 const skala=(x,z)=>max(0,(max(abs(x),abs(z))-48)/5.35);
@@ -121,7 +121,8 @@ export function pasangBata(group,hemat){
       miring*acak(),putar,miring*acak(),w,kecil ? .48:1,h);
     const c=new T.Color(warna[floor(r()*warna.length)]).multiplyScalar(.97+.16*acak()+.21*variasi(x*.59,z*.59));
     // Debu makin tebal di bahu dan di ujung yang terbenam.
-    c.lerp(tanah,.12+.58*k+.21*variasi(x*.8,z*.8));
+    const semen=bobotSemen(x,z,0);
+    c.lerp(tanah,(1-semen)*(.12+.58*k+.21*variasi(x*.8,z*.8)));
     petak.get(id).push([m,c]);
   },()=>{});
   for(const isi of petak.values()){

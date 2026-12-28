@@ -1,7 +1,7 @@
 // Satu permukaan untuk seluruh peta 384 m. Semua sampel memakai koordinat dunia.
 import * as T from "three";
 import {rng} from "../lib.js";
-import {danau,jurang,tinggi,jalan} from "./medan.js";
+import {danau,jurang,tinggi,jalan,jalurRaja} from "./medan.js";
 
 const {abs,min,max,floor,sqrt}=Math;
 export const halus=t=>(t=max(0,min(t,1)),t*t*(3-2*t));
@@ -66,11 +66,35 @@ export function bobotTanah(x,z,d){
   return [rumput*(1-kerikil),padat*(1-kerikil),(1-rumput-padat)*(1-kerikil),kerikil];
 }
 
+// Lanjutkan dek sampai simpang Y. Kedua cabang memudar di atas tanah asli.
+const simpang=jalurRaja[3];
+const cabang=jalan.flatMap(l=>l.slice(1).flatMap(([a,b],i)=>{
+  let [x,z]=l[i];
+  if(a===simpang[0] && b===simpang[1]) [a,b,x,z]=[x,z,a,b];
+  if(b<=z || x!==simpang[0] || z!==simpang[1])return [];
+  const panjang=Math.hypot(a-x,b-z);
+  return [[(a-x)/panjang,(b-z)/panjang]];
+}));
+export function bobotSemen(x,z,d){
+  if(z< -100 ? d>5 || z< -167 || z> -108 || x<71 || x>103 : max(abs(x),abs(z))>38)return 0;
+  const tepi=variasi(x*.8,z*.8)+.45*variasi(x*2,z*2);
+  if(z>= -100){
+    const jarak=max(abs(x),abs(z));
+    return halus((.46-bahuBata(x,z))/1.04)*(1-halus((jarak-24+tepi*3)/12));
+  }
+  const u=x-simpang[0],v=z-simpang[1];
+  const maju=max(0,...cabang.map(([a,b])=>a*u+b*v));
+  const lebar=campur(3.6,1.86,halus((z+166)/24));
+  return halus((lebar+.48-d+tepi*.44)/.96)*(1-halus((maju+tepi*2)/13));
+}
+
 function splatMap(n){
-  const grid=jarak(n),data=new Uint8Array(n*n*4);
+  const semen=new Uint8Array(n*n),grid=jarak(n),data=new Uint8Array(n*n*4);
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const x=(i+.5)*384/n-216,z=(j+.5)*384/n-216,h=j*n+i;
-    const w=bobotTanah(x,z,sqrt(grid[h])),d=max(abs(x),abs(z));
+    const jarakRuas=sqrt(grid[h]);
+    semen[h]=Math.round(255*bobotSemen(x,z,jarakRuas));
+    const w=bobotTanah(x,z,jarakRuas),d=max(abs(x),abs(z));
     // Simpan oklusi di jumlah empat kanal. Bahu dan ujung mengikuti pasangan
     // batu yang sama, tanpa batas persegi atau pembacaan tekstur tambahan.
     let cahaya=1;
@@ -82,7 +106,9 @@ function splatMap(n){
   }
   const tex=new T.DataTexture(data,n,n);
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
-  return tex;
+  const mask=new T.DataTexture(semen,n,n,T.RedFormat);
+  mask.magFilter=mask.minFilter=T.LinearFilter;mask.needsUpdate=true;
+  return {splat:tex,mask};
 }
 
 // Empat tekstur intensitas dalam satu RGBA. Motif melintasi tepi tekstur.
@@ -114,14 +140,15 @@ function butir(){
   tex.needsUpdate=true;return tex;
 }
 
-function bahan(hemat){
+function bahan(hemat,ubin){
   const mat=new T.MeshLambertMaterial({map:butir(),vertexColors:true});
-  const splat=splatMap(hemat?512:768);
+  const {splat,mask}=splatMap(hemat?512:768);
   mat.userData.splat=splat;
-  mat.addEventListener("dispose",()=>splat.dispose());
+  mat.addEventListener("dispose",()=>{splat.dispose();mask.dispose()});
   mat.onBeforeCompile=s=>{
     s.uniforms.splat={value:splat};
-    s.fragmentShader="uniform sampler2D splat;\n"+s.fragmentShader.replace("#include <map_fragment>",`
+    s.uniforms.semen={value:mask};s.uniforms.ubin={value:ubin};
+    s.fragmentShader="uniform sampler2D splat, semen, ubin;\n"+s.fragmentShader.replace("#include <map_fragment>",`
       vec2 meter=vMapUv;
       vec4 lebar=texture2D(map,meter*.038);
       vec2 uv=meter+(lebar.rb-.5)*.94;
@@ -131,7 +158,14 @@ function bahan(hemat){
       vec4 k=w*(.98+1.64*(grain-.49)+.63*(lebar-.46));
       vec3 base=k.r*vec3(.147,.166,.066)+k.g*vec3(.299,.207,.123)
                +k.b*vec3(.195,.131,.075)+k.a*vec3(.192,.169,.132);
-      diffuseColor.rgb*=base;
+      float bobot=texture2D(semen,(uv+216.)/384.).r;
+      // UV dek setelah rotasi 90 derajat, satu pengulangan tiap 5 meter.
+      vec2 dek=vec2(-184.-meter.y,99.6-meter.x)/5.;
+      vec3 batu=texture2D(ubin,dek).rgb;
+      bobot=clamp(bobot+2.4*bobot*(1.-bobot)*(grain.g-.5),0.,1.);
+      // Di desa sudah ada batu 3D, cukup isi sela dengan adukan semen.
+      if(meter.y> -100.) batu=vec3(.108,.103,.093)*(.8+.4*grain.b);
+      diffuseColor.rgb*=mix(base,batu,bobot);
     `);
   };
   return mat;
@@ -142,8 +176,8 @@ export function elevasi(x,z){
   const dasar=halus((4.2-abs(z-96))/3.3)*halus((24-abs(x))/2);
   return tinggi(x,z)-.008-.96*dasar;
 }
-export function permukaan(group,hemat){
-  const mat=bahan(hemat),n=hemat?48:72,N=new T.Vector3();
+export function permukaan(group,hemat,ubin){
+  const mat=bahan(hemat,ubin),n=hemat?48:72,N=new T.Vector3();
   for(let a=-4;a<=3;a+=2)for(let b=-4;b<=3;b+=2){
     const geo=new T.PlaneGeometry(96,96,n,n).rotateX(-Math.PI/2);
     const {position:p,uv,normal}=geo.attributes,col=[];

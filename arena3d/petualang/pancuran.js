@@ -2,8 +2,8 @@ import * as T from "three";
 import {M4,V3} from "../lib.js";
 
 // Kurva balistik tetap, butiran dan riak berjalan di atasnya.
-export function pancuran(group,gerak,hemat,eye){
-  const root=new T.Group();root.position.set(3.8,0,0);group.add(root);
+export function pancuran(group,gerak,hemat,eye,{x,z}){
+  const root=new T.Group();root.position.set(x,0,z);group.add(root);
   const paths=[],streams=[],mats=new T.MeshPhongMaterial({color:0x94c9d3,emissive:0x254653,shininess:90});
   for(let i=0;i<12;i++){
     const a=i*Math.PI/3+(i>=6?.49:0),hi=i<6;
@@ -23,7 +23,7 @@ export function pancuran(group,gerak,hemat,eye){
   const ripple=new T.InstancedMesh(new T.TorusGeometry(1,.035,4,20),mats,12);
   for(const o of [drops,ripple]){o.boundingSphere=new T.Sphere(V3(0,1.42,0),2.6);root.add(o)}
   gerak.push(t=>{
-    drops.visible=ripple.visible=Math.hypot(eye.x-3.8,eye.z)<(hemat?18:36);
+    drops.visible=ripple.visible=Math.hypot(eye.x-x,eye.z-z)<(hemat?18:36);
     if(!drops.visible)return;
     paths.forEach((p,i)=>{
       const k=(t*1.61+i*.27)%1,q=p(1);
