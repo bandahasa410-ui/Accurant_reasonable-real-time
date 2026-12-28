@@ -7,7 +7,7 @@ Dunia luar memakai 8 × 8 sel, masing-masing 48 meter. Batas luar berada pada �
 | Arah dari alun-alun | Tujuan |
 |---|---|
 | Utara | Padang Goblin, Kemah Pemburu dan sarang tersegel |
-| Timur laut | Tangga batu, Gerbang Raja, jembatan dan Akademi Kerajaan |
+| Timur laut | Jalan perbukitan, Gerbang Raja, jembatan dan Akademi Kerajaan |
 | Timur | Danau Cermin, jembatan tiga lengkung dan air terjun |
 | Tenggara | Dusun Nelayan dan dermaga |
 | Selatan | Lembah Kincir, Mira, ladang dan ternak |
@@ -25,7 +25,7 @@ Jalankan `node tests/arunika384.mjs` dari root dengan Node 24 untuk memeriksa ri
 
 Saat memulai petualangan, murid berdiri di (96, −163) menghadap selatan. Kerajaan berada di belakangnya. Kematian dan kembali ke titik aman masih memakai titik aman tersimpan. Gerbang di (96, −206) dan Akademi di belakangnya adalah bagian dari pemandangan luar.
 
-Jalur dari jembatan melewati Gerbang Raja dan tangga, lalu berbelok ke barat daya menuju alun-alun. `medan.js` menyediakan titik jalur untuk peta, permukaan tanah dan penunjuk misi. `jembatan.js` dan `lantai()` memakai profil ketinggian yang sama. Uji dengan `node tests/kerajaan.mjs`.
+Jalur dari jembatan menuruni perbukitan, lalu berbelok ke barat daya menuju alun-alun. `medan.js` menyediakan titik jalur untuk peta, permukaan tanah dan penunjuk misi. `jembatan.js` dan `lantai()` memakai profil ketinggian yang sama. Uji dengan `node tests/kerajaan.mjs`.
 
 Menara merah di kompas menunjukkan Kerajaan dan wajik emas menunjukkan tujuan misi berikutnya. Sudut dihitung dari arah kamera, dengan utara di sumbu Z negatif. `matahari.js` menggambar lambang untuk kompas dan panji.
 
@@ -40,10 +40,12 @@ Arunika terbuka. Jalan utara tersambung ke Padang Goblin dan jalan selatan ke Le
 | Balai Guild | Daftar dan serahkan hasil ujian kepada Penjaga Guild di balik meja |
 | Papan pengumuman | Baca petunjuk misi dan layanan |
 | Toko Bekal | Tukar satu taring untuk satu perban atau satu bijih untuk satu ramuan mana |
-| Hotel Lentera | Pulihkan HP dan MP di ranjang Kamar 01 |
+| Hotel Sumbing | Pesan kamar di kasir, naik tangga, tidur di kamar yang dipesan dan kembalikan kunci |
 | Lembah Kincir | Temui Mira di lumbung, periksa peti di seberang jembatan, lalu kembali |
 
-ID `lapangan_uji` dipakai untuk menjaga kompatibilitas simpanan. Ruang ditempatkan di sel terpisah sehingga pemuat wilayah bisa membersihkan dunia luar saat masuk. Fasad dengan `terpasang: true` sudah memiliki pintu. Koordinat `ke` dan `yaw` menentukan titik kedatangan dan arah pandang setelah melewatinya. Tambahkan geometri dan tabrakan di `arunika.js` ketika menambah bangunan.
+ID `lapangan_uji` dipakai untuk menjaga kompatibilitas simpanan. Ruang ditempatkan di sel terpisah sehingga pemuat wilayah bisa membersihkan dunia luar saat masuk. Fasad dengan `terpasang: true` sudah memiliki pintu. Koordinat `ke` dan `yaw` menentukan titik kedatangan dan arah pandang setelah melewatinya. Fasad dan batas luar dikelola di `arunika.js`. Interior memakai `ruang.js`. Profil tangga dan batas lantainya memakai `tingkat.js`. Parameter `lapis` pada kotak membedakan lantai dasar (0) dan atas (1). Nomor kamar tersimpan dalam properti opsional `kamar` pada simpanan versi 1. Ketiadaan properti berarti belum memesan.
+
+Jalankan `node tests/interior.mjs` untuk menguji gerak, kamar dan layanan ketiga bangunan tanpa GPU.
 
 Uji perubahan dengan `node arena3d/petualang/cek.js` dan `node tests/arunika.mjs` dari root proyek menggunakan Node 24.
 

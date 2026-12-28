@@ -33,9 +33,9 @@ export function gambarPeta(canvas,{x,z,w}){
     g.strokeText(n,a+dx,b+dy);g.fillText(n,a+dx,b+dy);
   }
   label(-144,-144,"Kuil Lumut");label(-48,-144,"Kemah",-9,21);label(0,-148,"Sarang",0,-16);
-  label(96,-204,"Kerajaan",-8,16);label(96,-150,"Gerbang Raja");label(0,-96,"Padang Goblin");label(96,-62,"Air terjun");
+  label(96,-202,"Gerbang Raja",-8,17);label(0,-96,"Padang Goblin");label(96,-62,"Air terjun");
   label(-142,-4,"Ek Tua");label(112,0,"Danau Cermin");label(0,0,"Arunika",0,-34);
-  label(-8,-7,"Guild",-27,-6);label(9,-6,"Toko",25,-6);label(9,6,"Hotel",26,16);
+  label(-8,-7,"Guild",-27,-6);label(9,-6,"Toko",25,-6);label(9,6,"Hotel Sumbing",58,19);
   label(-144,96,"Tambang");label(0,96,"Mira & Kincir",0,-15);label(96,96,"Dusun Nelayan");
   label(48,144,"Ladang",-28,9);
   g.beginPath();g.arc(X(pintu?.x??x),Z(pintu?.z??z),6,0,2*Math.PI);

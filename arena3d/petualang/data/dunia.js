@@ -28,7 +28,7 @@ export const WILAYAH = [
     pintu: [
       { id: "guild", nama: "Balai Guild", x: -8, z: -7.2, ke: ["balai", 0, 4], terpasang: true },
       { id: "toko", nama: "Toko Bekal", x: 9, z: -5.7, ke: ["kedai", 0, 4], terpasang: true },
-      { id: "hotel", nama: "Hotel Lentera", x: 8.7, z: 6, ke: ["kamar", 0, 4], terpasang: true },
+      { id: "hotel", nama: "Hotel Sumbing", x: 8.7, z: 6, ke: ["kamar", 0, 5.95], terpasang: true },
     ],
     layanan: [
       { id: "papan", nama: "Papan pengumuman", aksi: "Baca", x: -4.4, z: -5.9 },
@@ -36,17 +36,17 @@ export const WILAYAH = [
   },
   {
     id: "balai", nama: "Balai Guild", sel: [5, 0, 1, 1], bangun: "ruang", aman: true,
-    npc: [{ id: "penjaga_guild", x: 0, z: -3.5 }],
+    npc: [{ id: "penjaga_guild", x: -5.48, z: 2.7, hadap: 90 }],
     pintu: [{ id: "keluar_guild", nama: "Ke alun-alun", x: 0, z: 7.6, ke: ["lapangan_uji", -8, -4.6], yaw: 0, terpasang: true }],
   },
   {
     id: "kedai", nama: "Toko Bekal", sel: [8, 0, 1, 1], bangun: "ruang", aman: true,
-    npc: [{ id: "saudagar", x: 0, z: -3.5 }],
+    npc: [{ id: "saudagar", x: 4.12, z: 1.07, hadap:270 }],
     pintu: [{ id: "keluar_toko", nama: "Ke alun-alun", x: 0, z: 7.6, ke: ["lapangan_uji", 9, -3], yaw: 0, terpasang: true }],
   },
   {
-    id: "kamar", nama: "Hotel Lentera · Kamar 01", sel: [11, 0, 1, 1], bangun: "ruang", aman: true,
-    layanan: [{ id: "tidur", nama: "Tempat tidur", aksi: "Istirahat", x: -3.3, z: -3.5 }],
+    id: "kamar", nama: "Hotel Sumbing", sel: [11, 0, 1, 1], bangun: "ruang", aman: true,
+    npc: [{id:"penjaga_hotel", x:4.69, z:5.92, hadap:270}],
     pintu: [{ id: "keluar_hotel", nama: "Ke alun-alun", x: 0, z: 7.6, ke: ["lapangan_uji", 6, 6], yaw: 270, terpasang: true }],
   },
   {
@@ -91,7 +91,7 @@ export const WILAYAH = [
 // Dunia luar 8 × 8. Interior berada di luar kisi ini.
 const nama = {
   kota:"Pinggiran Arunika", barat:"Padang Angin", kuil:"Hutan Purba",
-  utara:"Rimba Utara", timur:"Danau Cermin", puing:"Kerajaan yang Hilang",
+  utara:"Rimba Utara", timur:"Danau Cermin", puing:"Perbukitan Raja",
   selatan:"Ladang Selatan", dusun:"Dusun Nelayan", tambang:"Tambang Kabut"
 };
 const lokasi = {

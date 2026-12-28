@@ -10,6 +10,7 @@ import * as L from "../lib.js";
 import { buildHero } from "../hero.js";
 import { cakrawala } from "./bentang.js";
 import { lantai, awal, jalurRaja } from "./medan.js";
+import {buatTingkat,kamar} from "./tingkat.js";
 export { lantai };
 export {bacaOpsi,buatAudio} from "./pengaturan.js";
 // Ujung jalur di muka daun pintu. Pusat bangunan berada 4 m di belakangnya.
@@ -57,6 +58,7 @@ export function buatPetualang(env) {
     pulang:()=>{if(!mati && !env.sibuk() && !ui.terbuka() && dekatGerbang(hp))env.pulang()},
     lokasi: () => ({ x: hp.x, z: hp.z, w: wilayahDi(hp.x,hp.z) }), aksi, obat: () => pakaiItem("perban"), pakaiItem, bangun });
   const P = buatProgres(env.simpanan, kabar);
+  const tingkat=buatTingkat();
   const dasar = { hp: SK.murid.hp, mp: SK.murid.mp };
   const monster = [], tamu = [];         // tamu: NPC, peti, pintu yang sedang dimuat
   const tag = new Map();
@@ -132,7 +134,7 @@ export function buatPetualang(env) {
     isi(w, slot) {
       slot.tunggu = []; slot.tamu = [];
       const taruh = (jenis, o, m, tinggi) => { const p = keDunia(w, o); m.g.position.set(p.x, lantai(p.x,p.z), p.z); m.g.rotation.y = (o.hadap || 0) * D2R; scene.add(m.g); const t = { jenis, o, w, m, x: p.x, z: p.z, tinggi }; slot.tamu.push(t); tamu.push(t); return t; };
-      const kotakan = (t, lx, lz, h) => slot.boxes.push({ x0: t.x - lx, x1: t.x + lx, z0: t.z - lz, z1: t.z + lz, h:h+t.m.g.position.y, cam: false });
+      const kotakan = (t, lx, lz, h) => slot.boxes.push({ x0: t.x - lx, x1: t.x + lx, z0: t.z - lz, z1: t.z + lz, h:h+t.m.g.position.y, cam: false, lapis:t.w.bangun==="ruang"?0:undefined });
       for (const n of w.npc || []) { const t = taruh("npc", n, buatNpc(n), 1.95); kotakan(t, 0.3, 0.3, 1.7); tag.set(t, ui.tag(NPC[n.id].nama, "npc")); }
       for (const p of w.peti || []) { const t = taruh("peti", p, modelPeti(), 0.9); t.k = P.petiDibuka(p.id) ? 1 : 0; t.m.buka(t.k); kotakan(t, 0.45, 0.3, 0.6); }
       // Pintu yang sudah tergambar pada fasad hanya memerlukan titik interaksi.
@@ -148,6 +150,12 @@ export function buatPetualang(env) {
         const t = taruh("layanan",p,{g:new THREE.Group()},p.id==="tidur" ? 1.64 : 2.92);
         tag.set(t,ui.tag(p.nama,"tempat"));
       }
+      if(w.id==="kamar")kamar.forEach((x,i)=>{
+        for(const tidur of [false,true]){
+          const o={kamar:i+1,tidur,x:x+(tidur?.56:0),z:tidur?2.86:.1,aksi:tidur?"Tidur":"Periksa pintu"};
+          taruh("layanan",o,{g:new THREE.Group()},0);
+        }
+      });
       for (const s of w.monster || []) munculkan(slot, s);
     },
     kosongkan(slot) {
@@ -163,21 +171,31 @@ export function buatPetualang(env) {
     if (!dekat || ui.terbuka() || mati || env.sibuk()) return;
     const t = dekat, o = t.o;
     if (t.jenis === "layanan") {
-      if (o.id === "tidur") {
-        ui.dialog("Hotel Lentera", ["Kamar ini disediakan untuk para murid. Beristirahat dan pulihkan seluruh HP serta MP?"],
-          [{teks:"Istirahat", pulih:true},{teks:"Batal"}], jawaban => {
-            if (!jawaban?.pulih) return;
-            const H = SK.H; H.hp = H.maxHp; H.mp = H.maxMp;
-            ui.kabar("HP dan MP pulih sepenuhnya",true);
+      if(o.kamar){
+        if(o.kamar!==P.data.kamar)ui.kabar("Kamar terkunci. Pesan di meja penjaga hotel.");
+        else if(o.tidur)ui.dialog("Kamar 0"+o.kamar,["Tidur untuk memulihkan seluruh HP dan MP?"],
+          [{teks:"Tidur",ya:true},{teks:"Batal"}],p=>{
+            if(p?.ya){env.reset();ui.istirahat(()=>{const h=SK.H;h.hp=h.maxHp;h.mp=h.maxMp;ui.kabar("HP dan MP pulih sepenuhnya",true)})}
           });
       } else {
         ui.dialog("Papan pengumuman", [
           "Ujian Masuk Guild • Daftar di balai sebelah papan ini. Ikuti jalan utara untuk mencapai Padang Goblin.",
           "Kiriman di Seberang • Mira menunggu di dekat lumbung, di selatan desa.",
-          "Tukar taring dan bijih di Toko Bekal. Murid Akademi boleh menginap gratis di Hotel Lentera."
+          "Tukar taring dan bijih di Toko Bekal. Murid Akademi boleh menginap gratis di Hotel Sumbing."
         ], null, ()=>{});
       }
     } else if (t.jenis === "npc") {
+      if(o.id==="penjaga_hotel"){
+        const no=P.data.kamar;
+        ui.dialog(NPC[o.id].nama, no?["Kembalikan kunci Kamar 0"+no+" dan akhiri masa menginap?"]:NPC[o.id].dialog[0].baris,
+          [...(no?[{teks:"Kembalikan kunci",no:0}]:[{teks:"01 · Hijau",no:1},{teks:"02 · Merah",no:2}]),{teks:"Batal"}],
+          p=>{
+            if(p?.no==null)return;
+            if(!P.kunci(p.no)){ui.kabar("Pesanan gagal disimpan.");return}
+            ui.kabar(p.no?"Kunci Kamar 0"+p.no+" diterima. Naik ke galeri.":"Kunci dikembalikan.",true);
+          });
+        return;
+      }
       const n = NPC[o.id], d = n.dialog.find(x => P.cekSyarat(x.jika)); if (!d) return;
       const baris = o.id === "saudagar" ? [d.baris[0] + " Taring ×" + (P.data.tas.taring_goblin||0) + " · Bijih ×" + (P.data.tas.bijih_besi||0)] : d.baris;
       ui.dialog(n.nama, baris, d.pilihan, (p) => {
@@ -212,7 +230,7 @@ export function buatPetualang(env) {
   }
 
   /* ---------- pindah, tumbang, bangun ---------- */
-  function pergi(p, yaw) { env.pindah(p.x, p.z, yaw); dunia.update(hp, waktu, 0, true); }
+  function pergi(p, yaw) { tingkat.batas(p,.32); env.pindah(p.x, p.z, yaw); dunia.update(hp, waktu, 0, true); }
   function keTitikAman() { const w = wilayah(P.data.wilayah), a = w.titikAman && P.cekSyarat(w.syarat) ? w : wilayah(DUNIA.mulai); pergi(keDunia(a, a.titikAman), (a.titikAman.yaw || 0) * D2R); }
   function tumbang() { if (mati) return; mati = 0.001; SK.H.hp = 0; unit.ko = 1e9; env.tumbang(true); }
   function bangun() {
@@ -293,6 +311,7 @@ export function buatPetualang(env) {
       }
     }
     dunia.update(hp, waktu, dt);
+    for(const a of dunia.aktif.values())a.bangunan.pandang?.(hp,tingkat,P.data.kamar);
     const w = wilayahDi(hp.x, hp.z);
     if (w && w !== wilKini) { if(wilKini?.nama!==w.nama) ui.kabar(w.nama, true); wilKini = w; if (w.titikAman) P.titik(w.id); P.datangi(w.id); }
     if (w && w.aman && !mati && SK.H.hp < SK.H.maxHp) SK.H.hp = Math.min(SK.H.maxHp, SK.H.hp + SK.H.maxHp * 0.06 * dt);
@@ -301,6 +320,14 @@ export function buatPetualang(env) {
     for (const t of tamu) {
       if (t.m.update && !jeda) t.m.update(dt);
       if (t.jenis === "peti") { const buka = P.petiDibuka(t.o.id); if (buka && t.k < 1) { t.k = Math.min(1, t.k + dt * 2.2); t.m.buka(t.k); } if (buka) continue; }
+      if(t.w.bangun==="ruang"){
+        if(tingkat.tangga||!!t.o.kamar!==tingkat.atas)continue;
+        const o=t.o;
+        if(o.kamar){
+          if(o.tidur?(hp.z<.24||P.data.kamar!==o.kamar):(P.data.kamar===o.kamar||hp.z>.18))continue;
+          if(Math.abs(hp.x-t.x)>(o.tidur?1.67:1.1))continue;
+        }
+      }
       const d = Math.hypot(t.x - hp.x, t.z - hp.z); if (d < bd) { bd = d; dekat = t; }
     }
     const pulang=!jeda && !mati && dekatGerbang(hp);
@@ -316,10 +343,17 @@ export function buatPetualang(env) {
     env.camera.getWorldDirection(arahKamera);
     ui.kompas(Math.atan2(arahKamera.x,-arahKamera.z),hp,bidik);
     for (const m of monster) { const tg = tag.get(m); if (m.unit.ko) { tg.e.style.display = "none"; continue; } letak(tg, m.g.position.x, m.g.position.y + m.D.tinggi + 0.25, m.g.position.z, m.D.bos ? 30 : 16); tg.set(m.unit.hp / m.unit.maxHp); }
-    for (const t of tamu) if (tag.has(t)) letak(tag.get(t), t.x, t.tinggi, t.z, t.jenis==="pintu" ? 9 : t.jenis==="layanan" ? 5 : 14);
+    for (const t of tamu) if(tag.has(t)){
+      const tg=tag.get(t),hotel=t.o.id==="hotel";
+      // Di depan serambi nama sudah terbaca di papan gantung.
+      if(tingkat.atas || tingkat.tangga || (hotel && Math.hypot(t.x-hp.x,t.z-hp.z)<7)){
+        tg.e.style.display="none";continue;
+      }
+      letak(tg,t.x,hotel?5.95:t.tinggi,t.z,hotel?16:t.jenis==="pintu"?9:t.jenis==="layanan"?5:14);
+    }
   }
 
   SK.initUnit(unit); segar(); SK.H.hp = SK.H.maxHp; SK.H.mp = SK.H.maxMp; pergi(awal,0);
-  return { update, kembali:keTitikAman, papanNama, aksi, pakaiItem, ui, dunia, monster, tamu, progres: P, tahan: dunia.tahan, luar: dunia.luar, jeda: () => ui.terbuka() || !!mati, get mati() { return mati > 0; } };
+  return { tingkat, update, kembali:keTitikAman, papanNama, aksi, pakaiItem, ui, dunia, monster, tamu, progres: P, tahan: dunia.tahan, luar: dunia.luar, jeda: () => ui.terbuka() || !!mati, get mati() { return mati > 0; } };
 }
 

@@ -33,7 +33,7 @@ const opsi=ADV?ADVM.bacaOpsi(Q.get("gambar") || (low?"hemat":"tajam")):null;
 const audio=ADV?ADVM.buatAudio(opsi):null;
 const GAMBAR=opsi?.gambar || Q.get("gambar") || "";
 let adv = null;
-const ground = (x,z) => ADV ? ADVM.lantai(x,z) : 0;
+const ground = (x,z) => ADV ? (x>200 ? adv?.tingkat.tinggi(x,z)??0 : ADVM.lantai(x,z)) : 0;
 
 // kabut eksponensial biasa (bukan kuadrat): katedral & kota memudar pelan, tebing dan gunung tetap samar terlihat
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )", "exp( - fogDensity * vFogDepth )");
@@ -289,12 +289,13 @@ function pushWalls(p, r) {
     const d = (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz;
     if (d < r) { p.x += e.nx * (r - d); p.z += e.nz * (r - d); }
   }
-  if (adv) adv.tahan(p, r);            // petualangan: tetap di wilayah yang terbuka
+  if (adv) {adv.tahan(p, r);if(p===hero.group.position)adv.tingkat.batas(p,r);}            // petualangan: tetap di wilayah yang terbuka
 }
 function pushOut(p, r) {
   for (let it = 0; it < 3; it++) {
     pushWalls(p, r);
     for (const b of level.boxes) {
+      if(adv&&adv.tingkat.lewati(b,adv.progres.data.kamar))continue;
       const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1));
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
       if (d >= r) continue;
@@ -321,18 +322,25 @@ function camFree(p, m) {
   // Jarak aman near-plane dari plafon, balok dan kusen interior.
   if (ADV && p.x>200) {
     const u=p.x-48*Math.round(p.x/48);
-    if(p.y>5.49||Math.abs(u)>6.74||Math.abs(p.z)>7.32)return false;
+    const hotel=p.x>500,kedai=p.x>350&&!hotel;
+    if(hotel){
+      if(Math.abs(u)>5.56||p.z< -1.74||p.z>7.25||p.y>5.48)return false;
+      if(adv?.tingkat.tangga){
+        if(u<2.88||p.z<.24||p.z>4.27)return false;
+      }else if(adv?.tingkat.atas?p.y<3.28:p.y>2.42)return false;
+    }else if(!kedai&&p.z<-4.78&&p.y>2.45&&p.y<3.28)return false;
+    else if(p.y>(kedai?3.16:5.49)||Math.abs(u)>6.74||Math.abs(p.z)>7.32)return false;
   }
   if (p.y < ground(p.x,p.z)+0.3) return false;
   for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < m) return false;
-  for (const b of level.boxes) if (b.cam && p.y < b.h + m && p.x > b.x0 - m && p.x < b.x1 + m && p.z > b.z0 - m && p.z < b.z1 + m) return false;
+  for (const b of level.boxes) if (b.cam && !adv?.tingkat.lewati(b,adv.progres.data.kamar) && p.y < b.h + m && p.x > b.x0 - m && p.x < b.x1 + m && p.z > b.z0 - m && p.z < b.z1 + m) return false;
   return true;
 }
 // peluru menabrak sesuatu?
 function boltBlocked(p) {
   if (adv && adv.luar(p)) return true;
   for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < 0.06) return true;
-  for (const b of level.boxes) if (p.y < b.h && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return true;
+  for (const b of level.boxes) if ((b.lapis!==1 || p.y>=3) && p.y < b.h && !(b.kunci && b.kunci===adv?.progres.data.kamar) && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return true;
   for (const c of level.circles) if (p.y < (c.h ?? 2) && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
   return false;
 }
@@ -717,9 +725,10 @@ function step(dtReal) {
   }
   // lompat
   const floorY=ground(hp.x,hp.z);
-  if (vy !== 0 || hp.y > ground(px,pz)+.001) {
+  if (vy !== 0 || ((!adv || hp.x<=200) && hp.y > ground(px,pz)+.001)) {
     vy -= GRAV * dt;
     hp.y = Math.max(floorY,hp.y+vy*dt);
+    if(adv&&hp.x>500&&hp.y>floorY+.68){hp.y=floorY+.68;vy=Math.min(0,vy)}
     if(hp.y<=floorY){
       if(vy < -3) sprite(sparkTex,tmp.copy(hp).setY(floorY+.05),.5,.25,null,.5,3);
       vy=0;
@@ -843,6 +852,13 @@ function step(dtReal) {
   camTarget.lerp(tmp.copy(hp).setY(ground(hp.x,hp.z)+1.5), Math.min(1, dtReal * 9));
   if (ADV && hp.x>200) {
     const mid=Math.round(hp.x/48)*48;
+    if(mid===528){
+      camTarget.x=THREE.MathUtils.clamp(camTarget.x,mid-5.55,mid+5.55);
+      camTarget.z=THREE.MathUtils.clamp(camTarget.z,-1.73,7.2);
+    }
+    if(mid===240&&adv?.tingkat.tangga){
+      camTarget.z=Math.max(-5.15,camTarget.z);
+    }
     camTarget.x=mid+THREE.MathUtils.clamp(camTarget.x-mid,-6.69,6.69);
     camTarget.z=THREE.MathUtils.clamp(camTarget.z,-7.22,7.22);
   }

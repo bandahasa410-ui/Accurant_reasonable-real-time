@@ -5,6 +5,7 @@
    pilihan : [{ teks, aksi: { mulaiMisi: <id> }, balas: [kalimat] }] di akhir baris (boleh kosong).
    ============================================ */
 export const NPC = {
+  penjaga_hotel:{nama:"Penjaga Hotel",dialog:[{baris:["Selamat datang di Hotel Sumbing. Murid Akademi menginap gratis."]}]},
   saudagar: {
     nama: "Ranu · Perbekalan",
     dialog: [{ baris: ["Aku menerima bahan dari Padang Goblin. Mau tukar apa hari ini?"],

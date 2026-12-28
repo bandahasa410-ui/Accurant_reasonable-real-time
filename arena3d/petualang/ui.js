@@ -222,16 +222,24 @@ export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun, opsi,audio,grafi
   tbB.addEventListener("click", () => { tb.classList.remove("on"); jeda(); bangun(); });
 
   const pengaturan=buatPengaturan({buat,btnPeta,opsi,audio,grafis,reset,terbuka:()=>terbuka(),jeda});
-  const terbuka = () => pengaturan.aktif() || peta.classList.contains("on") || dlg.classList.contains("on") || tas.classList.contains("on") || tb.classList.contains("on");
+  const gelap=buat("div","pTidur");
+  gelap.style.cssText="position:fixed;inset:0;background:#0a0706;opacity:0;pointer-events:none;transition:opacity .42s;z-index:15";
+  let tidur=false;
+  function istirahat(pulih){
+    tidur=true;jeda();gelap.style.pointerEvents="auto";gelap.style.opacity="1";
+    setTimeout(()=>{pulih();gelap.style.opacity="0"},650);
+    setTimeout(()=>{tidur=false;gelap.style.pointerEvents="none";jeda()},1100);
+  }
+  const terbuka = () => tidur || pengaturan.aktif() || peta.classList.contains("on") || dlg.classList.contains("on") || tas.classList.contains("on") || tb.classList.contains("on");
   function jeda() { document.body.classList.toggle("pJeda", terbuka()); }
 
   return {
     mengatur:pengaturan.aktif,
     pulang(on){rumah.classList.toggle("on",on)},
     kompas:buatKompas(buat("canvas","pKompas")),
-    terbuka, dialog, bukaTas, bukaPeta, tumbang() { tutupPeta(); if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
+    terbuka, dialog, istirahat, bukaTas, bukaPeta, tumbang() { tutupPeta(); if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
     /** Esc / tombol back: tutup panel teratas. true kalau ada yang ditutup. */
-    kembali() { if(pengaturan.aktif()){pengaturan.selesai();return true} if (peta.classList.contains("on")) { tutupPeta(); return true; } if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },
+    kembali() { if(tidur)return true; if(pengaturan.aktif()){pengaturan.selesai();return true} if (peta.classList.contains("on")) { tutupPeta(); return true; } if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },
     misi(nama, teks) { judul.textContent = nama; isi.textContent = teks; },
     arah(sudut, jarak) { arah.style.display = sudut === null ? "none" : ""; if (sudut === null) return; panah.style.transform = `rotate(${sudut.toFixed(2)}rad)`; const s = Math.round(jarak) + " m"; if (meter.data !== s) meter.data = s; },
     level(l, exp, perlu) { lv.textContent = `Lv. ${l} · EXP ${exp}/${perlu}`; },

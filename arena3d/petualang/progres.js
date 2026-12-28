@@ -21,6 +21,7 @@ const punya = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 export function rapikan(d) {
   const s = kosong();
   if (!d || typeof d !== "object" || d.v !== VERSI) return s;
+  if(d.kamar===1||d.kamar===2)s.kamar=d.kamar;
   s.level = bulat(d.level, 1, 999, 1);
   s.exp = bulat(d.exp, 0, expNaik(s.level) - 1, 0);
   const daftar = (a) => [...new Set((Array.isArray(a) ? a : []).filter(x => typeof x === "string"))];
@@ -152,7 +153,15 @@ export function buatProgres(simpanan, kabar = () => { }) {
   }
 
   return {
-    get data() { return s; }, simpan, tukar, cekSyarat, mulaiMisi, kalahkan, bukaPeti, pakai, sudahMati, tahapKini,
+    get data() { return s; },
+    kunci(no) {
+      if(![0,1,2].includes(no)||(no&&s.kamar))return false;
+      const lama=s.kamar;
+      if(no)s.kamar=no;else delete s.kamar;
+      if(simpan())return true;
+      if(lama)s.kamar=lama;else delete s.kamar;
+      return false;
+    }, simpan, tukar, cekSyarat, mulaiMisi, kalahkan, bukaPeti, pakai, sudahMati, tahapKini,
     bicara: (npc) => tandai("bicara", npc),
     datangi: (w) => tandai("datangi", w),
     titik: (w) => { if (s.wilayah !== w) { s.wilayah = w; simpan(); } },

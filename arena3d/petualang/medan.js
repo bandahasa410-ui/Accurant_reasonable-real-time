@@ -38,10 +38,11 @@ export function tinggi(x,z) {
   const barat=ramp((-x-68)/59);
   const utara=ramp((-z-92)/70);
   let h=bukit*(1.3+barat*5+utara*4)*(1+.39*Math.sin(x*.081+z*.04)+.34*Math.cos(z*.127-x*.022)+.22*Math.sin(x*.17+z*.088));
-  // Teras batu di bawah reruntuhan dan bibir tambang.
+  // Bibir tambang dan lereng panjang menuju pangkal jembatan.
   h*=ramp((Math.max(Math.abs(x+144),Math.abs(z-96))-20)/19);
   h*=ramp((Math.max(Math.abs(x-96),Math.abs(z+144))-20)/18);
-  h+=ramp((-z-140)/6)*ramp((22-Math.abs(x-96))/9)*ramp((z+168)/8)*2;
+  // Turun dua meter secara bertahap, tanpa anak tangga atau bibir teras.
+  h+=2*ramp((-z-121)/33)*ramp((22-Math.abs(x-96))/9);
   // Pelataran di kedua ujung jembatan dan jurang di antaranya.
   const k=ramp((45-Math.abs(x-96))/12)*ramp((-z-157)/7);
   const tebing=ramp((-z-166)/6)*ramp((z+202)/6);
