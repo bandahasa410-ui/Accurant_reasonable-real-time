@@ -237,7 +237,7 @@ export function buatUI({ lokasi, aksi, obat, pakaiItem, bangun, opsi,audio,grafi
     mengatur:pengaturan.aktif,
     pulang(on){rumah.classList.toggle("on",on)},
     kompas:buatKompas(buat("canvas","pKompas")),
-    terbuka, dialog, istirahat, bukaTas, bukaPeta, tumbang() { tutupPeta(); if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
+    terbuka, dialog, istirahat, bukaTas, bukaPeta, tumbang(teks="Bangun di titik aman") { tbB.textContent=teks; tutupPeta(); if (tutupDlg) tutupDlg(); tutupTas(); tb.classList.add("on"); jeda(); },
     /** Esc / tombol back: tutup panel teratas. true kalau ada yang ditutup. */
     kembali() { if(tidur)return true; if(pengaturan.aktif()){pengaturan.selesai();return true} if (peta.classList.contains("on")) { tutupPeta(); return true; } if (tb.classList.contains("on")) return true; if (tas.classList.contains("on")) { tutupTas(); return true; } if (tutupDlg) { tutupDlg(); return true; } return false; },
     misi(nama, teks) { judul.textContent = nama; isi.textContent = teks; },

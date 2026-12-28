@@ -115,8 +115,8 @@ export function buatDunia(env) {
 
   const boleh = (x, z) => { const w = wilayahDi(x, z); return !!w && env.terbuka(w); };
   /** Dorong p kembali ke wilayah yang terbuka. */
-  function tahan(p, r) {
-    tepi(p,r);
+  function tahan(p, r, eric=false) {
+    tepi(p,r,eric);
     let w = wilayahDi(p.x, p.z);
     if (!w || !env.terbuka(w)) {
       let dekat = Infinity; w = null;

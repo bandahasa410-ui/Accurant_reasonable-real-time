@@ -115,6 +115,7 @@ const AccurantRealtime = (function () {
       if (koin > 0 && koin <= 100000) { addAccountRewards(koin, 0); updateAccountBar(); } // account.js
     } else if (e.data.type === "accurant3d-exit") {
       close();
+      if(e.data.to==="beranda"){goToHomeScreen();return}
       if (document.body.dataset.screen === "petualang-screen") goToPetualang(); // petualang.js: tampilkan progres terbaru
       if (e.data.to === "pelatihan" && typeof goToPelatihan === "function") goToPelatihan(); // lewat pintu: tiba di Ruang Pelatihan (v20.js)
     }

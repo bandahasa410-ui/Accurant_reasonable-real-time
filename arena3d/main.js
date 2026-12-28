@@ -33,7 +33,7 @@ const opsi=ADV?ADVM.bacaOpsi(Q.get("gambar") || (low?"hemat":"tajam")):null;
 const audio=ADV?ADVM.buatAudio(opsi):null;
 const GAMBAR=opsi?.gambar || Q.get("gambar") || "";
 let adv = null;
-const ground = (x,z) => ADV ? (x>200 ? adv?.tingkat.tinggi(x,z)??0 : ADVM.lantai(x,z)) : 0;
+const ground = (x,z) => ADV ? (x>200 ? adv?.tingkat.tinggi(x,z)??0 : ADVM.lantai(x,z,playerId==="eric")) : 0;
 
 // kabut eksponensial biasa (bukan kuadrat): katedral & kota memudar pelan, tebing dan gunung tetap samar terlihat
 THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace("exp( - fogDensity * fogDensity * vFogDepth * vFogDepth )", "exp( - fogDensity * vFogDepth )");
@@ -289,12 +289,16 @@ function pushWalls(p, r) {
     const d = (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz;
     if (d < r) { p.x += e.nx * (r - d); p.z += e.nz * (r - d); }
   }
-  if (adv) {adv.tahan(p, r);if(p===hero.group.position)adv.tingkat.batas(p,r);}            // petualangan: tetap di wilayah yang terbuka
+  if (adv) {adv.tahan(p, r,playerId==="eric" && p===hero.group.position);if(p===hero.group.position)adv.tingkat.batas(p,r);}            // petualangan: tetap di wilayah yang terbuka
 }
 function pushOut(p, r) {
   for (let it = 0; it < 3; it++) {
     pushWalls(p, r);
     for (const b of level.boxes) {
+      if(adv && (b.airKincir || b.khususEric)){
+        const bebas=playerId==="eric" && p===hero.group.position;
+        if(b.airKincir?bebas:!bebas)continue;
+      }
       if(adv&&adv.tingkat.lewati(b,adv.progres.data.kamar))continue;
       const cx = Math.max(b.x0, Math.min(p.x, b.x1)), cz = Math.max(b.z0, Math.min(p.z, b.z1));
       const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
@@ -482,7 +486,7 @@ let askFrom = null;                    // "door" | "menu" | null
 let doorArmed = true;                  // pintu baru bertanya lagi setelah murid menjauh
 let exiting = null;                    // { kind, t }
 function openAsk(from) {
-  if (exiting || adv?.ui.terbuka()) return;
+  if (exiting || adv?.ui.terbuka() || adv?.mati) return;
   if(adv){
     resetInput();
     document.body.classList.add("pKonfirmasi");
@@ -724,12 +728,25 @@ function step(dtReal) {
     if (sprintAcc >= 1) { const n = Math.floor(sprintAcc); sprintAcc -= n; SK.H.mp = Math.max(0, SK.H.mp - n); }
   }
   // lompat
-  const floorY=ground(hp.x,hp.z);
-  if (vy !== 0 || ((!adv || hp.x<=200) && hp.y > ground(px,pz)+.001)) {
+  const air=adv&&playerId==="eric"?ADVM.airTerbuka(hp.x,hp.z):null;
+  const floorY=air??ground(hp.x,hp.z);
+  if (air!==null || vy !== 0 || ((!adv || hp.x<=200) && hp.y > ground(px,pz)+.001)) {
     vy -= GRAV * dt;
     hp.y = Math.max(floorY,hp.y+vy*dt);
+    if(air!==null && hp.y<=air){
+      vy=0;
+      if(!adv.mati){
+        slide.set(0,0,0);speed=0;
+        for(let j=0;j<12;j++){
+          const a=j*Math.PI/6;
+          sprite(sparkTex,hp.clone(),.14,.32+.08*(j%3),
+            new THREE.Vector3(Math.cos(a)*1.8,1.1+j%3,Math.sin(a)*1.8),.85,.12);
+        }
+        adv.kenaAir();
+      }
+    }
     if(adv&&hp.x>500&&hp.y>floorY+.68){hp.y=floorY+.68;vy=Math.min(0,vy)}
-    if(hp.y<=floorY){
+    if(air===null && hp.y<=floorY){
       if(vy < -3) sprite(sparkTex,tmp.copy(hp).setY(floorY+.05),.5,.25,null,.5,3);
       vy=0;
     }
@@ -849,7 +866,7 @@ function step(dtReal) {
     else if (camHold <= 0 && speed > 0.4) camYaw += Math.sin(behind) * CAM_TURN * Math.min(1, speed / RUN_SPEED) * dt;   // lari ke arah kamera: tidak berbalik mendadak
   }
   // kamera orang ketiga: mengikuti halus, tidak pernah masuk ke tembok/menara
-  camTarget.lerp(tmp.copy(hp).setY(ground(hp.x,hp.z)+1.5), Math.min(1, dtReal * 9));
+  camTarget.lerp(tmp.copy(hp).setY((air===null?ground(hp.x,hp.z):hp.y)+1.5), Math.min(1, dtReal * 9));
   if (ADV && hp.x>200) {
     const mid=Math.round(hp.x/48)*48;
     if(mid===528){
@@ -1036,6 +1053,10 @@ if (ADV) {
   let simpanan = null; try { simpanan = window.localStorage; } catch (_) { }
   adv = ADVM.buatPetualang({
     scene, camera, SK, hero, unit: playerUnit, dummies, simpanan,
+    beranda(){
+      if(EMBED)tellGame("accurant3d-exit",{to:"beranda"});
+      else location.assign("../index.html");
+    },
     opsi,audio,grafis:aturGrafis,reset:resetInput,pulang:()=>openAsk("menu"),
     optimize: Q.has("full") ? null : optimizeHero,
     pushOut: (p, r) => pushOut(p, r), terhalang: (p) => boltBlocked(p), kirim: tellGame, sibuk: () => !!(exiting || askFrom),

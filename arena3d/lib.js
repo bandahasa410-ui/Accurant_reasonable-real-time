@@ -72,7 +72,39 @@ export function texBlocks({ size = 512, base = [118, 126, 138], rows = 13, cols 
   });
 }
 // batu jalan bulat (cobblestone) basah
-export function texCobble({ size = 1024, rows = 24, base = [104, 110, 122] } = {}) {
+// Satu atlas 5,12 m. Alfa memuat nomor kolom (bukan transparansi).
+// Penempatan batu lepas juga memakai batas piksel ini, termasuk di lipatan UV.
+export const ubinMeter=5.12;
+const rol=rng(8161);
+export const susunan=Array.from({length:16},(_,j)=>{
+  const awal=Array.from({length:12},(_,i)=>Math.round(i*512/12+(j%2?21:6)+rol()*10-5));
+  return awal.map((x,i)=>[x,awal[i+1]??awal[0]+512]);
+});
+let bersih;
+function andesitBersih(){
+  if(bersih)return bersih;
+  const acak=rng(4433),data=new Uint8ClampedArray(512*512*4);
+  for(const [j,baris] of susunan.entries())for(const [i,[a,b]] of baris.entries()){
+    const c=147+21*(acak()-.5),r=4+acak()*4;
+    for(let y=0;y<32;y++)for(let x=a;x<b;x++){
+      const p=4*((x&511)+512*(32*j+y));
+      const dx=Math.min(x-a,b-1-x),dy=Math.min(y,31-y);
+      const u=r-dx,v=r-dy;
+      const d=r-Math.hypot(Math.max(0,u),Math.max(0,v))-Math.min(0,Math.max(u,v))+.65*(acak()-.5);
+      const k=d<1?103:d<2?119:d<3?c+(y<16?9:-11):c;
+      const gris=k+13*(acak()-.5)+2*Math.sin(.6*x+.21*y);
+      data.set([gris+4,gris,gris-8,x>=512?0:i+1],p);
+    }
+  }
+  bersih=new THREE.DataTexture(new Uint8Array(data.buffer),512,512);
+  bersih.colorSpace=THREE.SRGBColorSpace;
+  bersih.generateMipmaps=true;bersih.wrapS=bersih.wrapT=THREE.RepeatWrapping;
+  bersih.minFilter=THREE.LinearMipmapLinearFilter;bersih.magFilter=THREE.LinearFilter;
+  bersih.anisotropy=4;bersih.needsUpdate=true;
+  return bersih;
+}
+export function texCobble({ size = 1024, rows = 24, base = [104, 110, 122], bersih=false } = {}) {
+  if(bersih)return andesitBersih();
   return canvasTex(size, size, (g, w, h) => {
     g.fillStyle = "#23262c"; g.fillRect(0, 0, w, h);
     const rh = h / rows;

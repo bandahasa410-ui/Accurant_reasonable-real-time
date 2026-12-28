@@ -3,11 +3,12 @@ import {langitGLSL} from "../world.js";
 import {pepohonan} from "./panorama.js";
 import * as T from "three";
 import {rng,canvasTex,texCobble,M4,mist} from "../lib.js";
+import {ruas} from "./ruas.js";
 import {permukaan,batasJalur,batasBata,variasi} from "./tanah.js";
 import {pasangBata,tumbuhDiSela} from "./bata.js";
 import {benteng} from "./kerajaan.js";
 import {jembatan} from "./jembatan.js";
-import {tinggi,dekDanau,jarakJalan,danau,jurang} from "./medan.js";
+import {tinggi,dekDanau,mukaDanau,jarakJalan,danau,jurang} from "./medan.js";
 const {sin,cos,PI}=Math, TAU=PI*2;
 const batu=new T.DodecahedronGeometry(1), kayu=new T.CylinderGeometry(.62,1,1,7),
       kotak=new T.BoxGeometry();
@@ -112,10 +113,10 @@ export function permukaanAir(lake=false,sungai=false){
   };
   return m;
 }
-function air(group) {
+function air(group,ubin) {
   const m=new T.Mesh(new T.CircleGeometry(1,128),permukaanAir(true));
-  m.rotation.x=-PI/2;m.scale.set(33,64,1);m.renderOrder=1;m.position.set(112,-2.48,5);m.receiveShadow=true;group.add(m);
-  jembatan(group,112,0,0,70,5.2,3,dekDanau,-3.93);
+  m.rotation.x=-PI/2;m.scale.set(33,64,1);m.renderOrder=1;m.position.set(112,mukaDanau,5);m.receiveShadow=true;group.add(m);
+  jembatan(group,112,0,0,70,5.2,3,dekDanau,-3.93,false,ubin);
   const {tambah:add,selesai}=kelompok(group);
   for(let i=0;i<36;i++) add(kotak,i%3?0x796350:0x6a5745,112,0,54.25+i*.5,3.8,.2,.48);
   for(let i=0;i<5;i++) for(const s of [-1,1]) add(kayu,0x4e4235,112+s*1.81,-1.56,54.3+4*i,.17,4.5,.17);
@@ -125,10 +126,10 @@ function air(group) {
 export function cakrawala(quality,uniforms){
   skyUniforms=uniforms;hemat=quality==="hemat";
   const group=new T.Group();
-  const ubin=texCobble({size:256,rows:11});
+  const ubin=texCobble({bersih:true});
   permukaan(group,hemat,ubin);
   const jalanBata=pasangBata(group,hemat);
-  gunung(group);air(group);
+  gunung(group);air(group,ubin);
   const tanah=new T.Mesh(new T.PlaneGeometry(1800,1800),new T.MeshLambertMaterial({color:0x55604b}));
   tanah.rotation.x=-PI/2;tanah.position.y=-7;group.add(tanah);
   const istana=benteng(group,hemat,ubin);
@@ -280,6 +281,11 @@ export function vegetasi(w,o,pepohonan) {
       }
     }
   }
+  // Saring setelah pengacakan agar urutan pohon dan tanaman lain tetap sama.
+  for(let i=herbs.length-1;i>=0;i--){
+    const [x,,z,s]=herbs[i],jalan=ruas(X+x,Z+z);
+    if(jalan.rapat && jalan.tepi<.29+s*.42)herbs.splice(i,1);
+  }
   rumpun(o.group,r,herbs);selesai();
   detailTanah(o.group,herbs,trees,h,r,X,Z);
   detailDekat(o,X,Z,24);
@@ -332,7 +338,7 @@ function detailTanah(group,herbs,trees,h,r,X,Z){
   n=0;
   for(const [u,v,scale] of trees)for(let j=0;j<(hemat?10:26);j++){
     const a=r()*TAU,d=scale*(.66+r()*2.1),x=u+cos(a)*d,z=v+sin(a)*d;
-    if(jarakJalan(x+X,z+Z)<.7||danau(x+X,z+Z)<1)continue;
+    if(ruas(x+X,z+Z).tepi<.26||jarakJalan(x+X,z+Z)<.7||danau(x+X,z+Z)<1)continue;
     const tilt=h(x,z+.5)-h(x,z-.5),roll=h(x+.5,z)-h(x-.5,z);
     const factor=.046+r()*.086;
     litter.setMatrixAt(n,M4(x,h(x,z)+.019,z,-tilt,0,roll,factor).multiply(new T.Matrix4().makeRotationY(a)));

@@ -1,7 +1,8 @@
 // Satu permukaan untuk seluruh peta 384 m. Semua sampel memakai koordinat dunia.
 import * as T from "three";
-import {rng} from "../lib.js";
-import {danau,jurang,tinggi,jalan,jalurRaja} from "./medan.js";
+import {ruas,plaza} from "./ruas.js";
+import {rng,susunan,ubinMeter,texCobble} from "../lib.js";
+import {danau,jurang,tinggi,jalan,dekRaja,dekKincir,dekDanau} from "./medan.js";
 
 const {abs,min,max,floor,sqrt}=Math;
 export const halus=t=>(t=max(0,min(t,1)),t*t*(3-2*t));
@@ -16,11 +17,9 @@ export function variasi(x,z){
 // Jarak bertanda ke bahu jalan. Plaza dan keempat jalan berbagi batas dengan batu.
 export function batasBata(x,z){
   const u=abs(x),v=abs(z);
-  const a=u-10.8,b=abs(z-1)-7.3;
-  // Lengkung sudut alun-alun dan mulut jalan, termasuk sisi yang bertemu.
-  const plaza=min(0,max(a,b))+Math.hypot(max(a,0),max(b,0))-1.7;
+  const alun=plaza(x,z);
   const jalan=min(max(u-3,v-48),max(v-2,u-48));
-  return min(plaza,jalan)-.5*max(0,1-abs(plaza-jalan)/2)**2;
+  return min(alun,jalan)-.5*max(0,1-abs(alun-jalan)/2)**2;
 }
 export function bahuBata(x,z){
   const tepi=batasBata(max(-45,min(45,x)),max(-45,min(45,z)));
@@ -66,39 +65,56 @@ export function bobotTanah(x,z,d){
   return [rumput*(1-kerikil),padat*(1-kerikil),(1-rumput-padat)*(1-kerikil),kerikil];
 }
 
-// Lanjutkan dek sampai simpang Y. Kedua cabang memudar di atas tanah asli.
-const simpang=jalurRaja[3];
-const cabang=jalan.flatMap(l=>l.slice(1).flatMap(([a,b],i)=>{
-  let [x,z]=l[i];
-  if(a===simpang[0] && b===simpang[1]) [a,b,x,z]=[x,z,a,b];
-  if(b<=z || x!==simpang[0] || z!==simpang[1])return [];
-  const panjang=Math.hypot(a-x,b-z);
-  return [[(a-x)/panjang,(b-z)/panjang]];
-}));
-export function bobotSemen(x,z,d){
-  if(z< -100 ? d>5 || z< -167 || z> -108 || x<71 || x>103 : max(abs(x),abs(z))>38)return 0;
-  const tepi=variasi(x*.8,z*.8)+.45*variasi(x*2,z*2);
-  if(z>= -100){
-    const jarak=max(abs(x),abs(z));
-    return halus((.46-bahuBata(x,z))/1.04)*(1-halus((jarak-24+tepi*3)/12));
+// Satu texel per batu, mengikuti 75 pengulangan atlas. Tidak bergantung LOD.
+// Simpan keputusan utuh untuk tiap batu. Hanya batu bernat tanah perlu mesh.
+export function bobotSemen(x,z){
+  if(z< -10.88 && z>=-54 && abs(x)<5){
+    const tepi=variasi(x*.8,z*.8)+.45*variasi(x*2,z*2);
+    return halus((.46-bahuBata(x,z))/1.04)*(1-halus((-z-24+tepi*3)/12));
   }
-  const u=x-simpang[0],v=z-simpang[1];
-  const maju=max(0,...cabang.map(([a,b])=>a*u+b*v));
-  const lebar=campur(3.6,1.86,halus((z+166)/24));
-  return halus((lebar+.48-d+tepi*.44)/.96)*(1-halus((maju+tepi*2)/13));
+  const {tepi,nat,rapat}=ruas(x,z);
+  return tepi<=0 ? nat*rapat:0;
+}
+let pola;
+export function polaRuas(){
+  if(pola)return pola;
+  const isi=new Uint8Array(900*1200),lepas=[];
+  const r=rng(907);
+  for(let j=-640;j<350;j++){
+    const z=j*.32,baris=susunan[j&15];
+    const barat=z< -100?14:-11,timur=z< -100?21:29;
+    for(let t=barat;t<timur;t++)for(let i=0;i<12;i++){
+      const [a,b]=baris[i],x=t*ubinMeter+(a+b)*.005;
+      const {tepi,nat,rapat}=ruas(x,z);
+      if(!rapat||tepi>.5)continue;
+      const dek=(x>=76.4&&x<=147&&abs(z)<2.61)||(abs(x)<2.58&&z>=90&&z<=102)||
+        (abs(x-96)<3.61&&z<=-165);
+      const berkas=variasi(x*1.29,z*1.31);
+      if(!dek && (tepi+.43*variasi(x*.67,z*.64)+.17*berkas>0 ||
+         rapat<max(.025,min(.975,.5+.81*berkas+.44*(r()-.5)))))continue;
+      const id=(j+672)*900+(t+42)*12+i;
+      if(nat>=.5+.6*berkas+.39*(r()-.5))isi[id]=255;
+      else {
+        const aus=1-nat;
+        if(aus>.66&&berkas>.29)continue;
+        lepas.push([x,z,(b-a)*.01,.32,.22+.48*aus+.28*(1-rapat),false]);
+      }
+    }
+  }
+  return pola={isi,lepas};
 }
 
 function splatMap(n){
-  const semen=new Uint8Array(n*n),grid=jarak(n),data=new Uint8Array(n*n*4);
+  const grid=jarak(n),data=new Uint8Array(n*n*4);
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
     const x=(i+.5)*384/n-216,z=(j+.5)*384/n-216,h=j*n+i;
     const jarakRuas=sqrt(grid[h]);
-    semen[h]=Math.round(255*bobotSemen(x,z,jarakRuas));
+
     const w=bobotTanah(x,z,jarakRuas),d=max(abs(x),abs(z));
     // Simpan oklusi di jumlah empat kanal. Bahu dan ujung mengikuti pasangan
     // batu yang sama, tanpa batas persegi atau pembacaan tekstur tambahan.
     let cahaya=1;
-    if(d<54){
+    if(d<54 && z< -10.88 && abs(x)<5){
       const rapat=halus((.55-bahuBata(x,z))/1.83)*(1-halus((d-46)/7));
       cahaya-=(.44-.32*variasi(x*.81,z*.73))*rapat;
     }
@@ -106,8 +122,8 @@ function splatMap(n){
   }
   const tex=new T.DataTexture(data,n,n);
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
-  const mask=new T.DataTexture(semen,n,n,T.RedFormat);
-  mask.magFilter=mask.minFilter=T.LinearFilter;mask.needsUpdate=true;
+  const mask=new T.DataTexture(polaRuas().isi,900,1200,T.RedFormat);
+  mask.magFilter=mask.minFilter=T.NearestFilter;mask.needsUpdate=true;
   return {splat:tex,mask};
 }
 
@@ -140,7 +156,7 @@ function butir(){
   tex.needsUpdate=true;return tex;
 }
 
-function bahan(hemat,ubin){
+function bahan(hemat,ubin=texCobble({bersih:true})){
   const mat=new T.MeshLambertMaterial({map:butir(),vertexColors:true});
   const {splat,mask}=splatMap(hemat?512:768);
   mat.userData.splat=splat;
@@ -158,13 +174,21 @@ function bahan(hemat,ubin){
       vec4 k=w*(.98+1.64*(grain-.49)+.63*(lebar-.46));
       vec3 base=k.r*vec3(.147,.166,.066)+k.g*vec3(.299,.207,.123)
                +k.b*vec3(.195,.131,.075)+k.a*vec3(.192,.169,.132);
-      float bobot=texture2D(semen,(uv+216.)/384.).r;
-      // UV dek setelah rotasi 90 derajat, satu pengulangan tiap 5 meter.
-      vec2 dek=vec2(-184.-meter.y,99.6-meter.x)/5.;
-      vec3 batu=texture2D(ubin,dek).rgb;
-      bobot=clamp(bobot+2.4*bobot*(1.-bobot)*(grain.g-.5),0.,1.);
-      // Di desa sudah ada batu 3D, cukup isi sela dengan adukan semen.
-      if(meter.y> -100.) batu=vec3(.108,.103,.093)*(.8+.4*grain.b);
+      // Alfa LOD 0 menyatakan kolom utuh, juga saat kamera menjauh.
+      vec2 posisi=(meter+vec2(0.,.16))/${ubinMeter};
+      ivec2 sel=ivec2(floor(fract(posisi)*512.));
+      int kolom=int(round(texelFetch(ubin,sel,0).a*255.))-1;
+      ivec2 id=(ivec2(floor(posisi))+42)*ivec2(12,16)+ivec2(kolom,sel.y/32);
+      float bobot=texelFetch(semen,clamp(id,ivec2(0),ivec2(899,1199)),0).r;
+      vec3 batu=texture2D(ubin,posisi).rgb;
+      if(meter.y< -10.88 && meter.y> -54. && abs(meter.x)<5.){
+        bobot=(1.-smoothstep(24.,36.,-meter.y+(grain.g-.5)*2.))*
+              (1.-smoothstep(2.5,3.46,abs(meter.x)+(lebar.r-.5)));
+        batu=vec3(.108,.103,.093)*(.8+.4*grain.b);
+      }else{
+        // Netralisir warna rumput/lembah pada ubin, tanpa menyentuh cahaya dan bayangan.
+        batu/=max(vColor.rgb,vec3(.05));
+      }
       diffuseColor.rgb*=mix(base,batu,bobot);
     `);
   };
@@ -173,6 +197,9 @@ function bahan(hemat,ubin){
 
 // Hitung normal dari posisi dunia agar pencahayaan menyambung di tepi sel.
 export function elevasi(x,z){
+  if(abs(x-96)<=6 && z===-166)return dekRaja(-18);
+  if(abs(x)<=4 && abs(z-96)===5)return dekKincir(z-96);
+  if(abs(z)<=4 && abs(x-112)===35)return dekDanau(x-112);
   const dasar=halus((4.2-abs(z-96))/3.3)*halus((24-abs(x))/2);
   return tinggi(x,z)-.008-.96*dasar;
 }
@@ -183,9 +210,16 @@ export function permukaan(group,hemat,ubin){
     const {position:p,uv,normal}=geo.attributes,col=[];
     const X=48*a+24,Z=48*b+24;
     for(let i=0;i<p.count;i++){
-      const x=p.getX(i)+X,z=p.getZ(i)+Z;
+      let x=p.getX(i)+X,z=p.getZ(i)+Z;
+      // Geser satu baris simpul grid ke tepi dek, bahkan pada grid 4/3 m.
+      const snap=(v,b)=>abs(v-Math.round(b*n/96)*96/n)<.001?b:v;
+      if(abs(x-96)<=6)z=snap(z,-166);
+      if(abs(x)<=4)z=snap(snap(z,91),101);
+      if(abs(z)<=4)x=snap(snap(x,77),147);
+      p.setX(i,x-X);p.setZ(i,z-Z);
       p.setY(i,elevasi(x,z));uv.setXY(i,x,z);
       N.set(elevasi(x-.6,z)-elevasi(x+.6,z),1.2,elevasi(x,z-.6)-elevasi(x,z+.6)).normalize();
+      if((z===-166&&abs(x-96)<=6)||(abs(z-96)===5&&abs(x)<=4)||(abs(z)<=4&&abs(x-112)===35))N.set(0,1,0);
       normal.setXYZ(i,N.x,N.y,N.z);
       const v=1+.37*variasi(x*.14,z*.14)+.28*variasi(x*.46,z*.46);
       const barat=halus((-x-53)/22)*halus((-z-63)/23);

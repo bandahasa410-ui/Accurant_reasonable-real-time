@@ -70,6 +70,10 @@ for(let i=2;i<jalurRaja.length;i++){
   const [x,z]=jalurRaja[i-1],[a,b]=jalurRaja[i];
   for(let j=0;j<=100;j++){
     const u=Math.round(x+(a-x)*j/100),v=Math.round(z+(b-z)*j/100);
-    assert.equal(mask[idx(u,v)],2,"Jalan ke desa "+u+","+v);
+    // Sejak 384.12 pusat plaza ditempati kolam (r=1,83 m).
+    if(u===0 && Math.abs(v)<=2){
+      assert.equal(mask[idx(u,v)],1,"Kolam harus tetap padat");
+      for(const sisi of [-3,3])assert.equal(mask[idx(sisi,v)],2,"Lintasan mengitari kolam");
+    }else assert.equal(mask[idx(u,v)],2,"Jalan ke desa "+u+","+v);
   }
 }

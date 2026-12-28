@@ -102,9 +102,11 @@ for(let i=0;i<2;i++){
   t.sk.H.hp=10;t.sk.H.mp=5;t.advance(.08);A.aksi();await pilih("Tidur");
   await new Promise(r=>setTimeout(r,1150));
   assert.equal(t.sk.H.hp,t.sk.H.maxHp);assert.equal(t.sk.H.mp,t.sk.H.maxMp);
+  assert.equal(buatProgres(localStorage).data.menginap,i+1);
   jalan("KeyW",()=>p.z<-.39);jalan("KeyD",()=>p.x>531.88);
   jalan("KeyS",()=>p.z>4.57,false,cekTangga);
   diam(530.57,5.86);A.aksi();await pilih("Kembalikan kunci");assert(!buatProgres(localStorage).data.kamar);
+  assert(!buatProgres(localStorage).data.menginap);
 }
 diam(528,6.9);A.aksi();t.advance(.38);assert(A.dunia.aktif.has("lapangan_uji"));
 console.log("Hotel Sumbing • 10 kali naik turun, dua kunci, pintu terkunci, tidur dan pengembalian lulus");
@@ -127,3 +129,78 @@ assert(A.dunia.aktif.has("lapangan_uji"));
 assert(buatProgres(localStorage).data.misi.ujian_guild);
 assert.equal(A.dunia.aktif.size,[...A.dunia.aktif.values()].filter(a=>a.w.bangun!=="ruang").length);
 console.log("Daftar Guild, balkon, tukar taring dan bijih dengan Ranu, tiga pintu keluar dan pemuatan ulang lulus");
+
+// Ulang dengan jalan, lari, dan lompat sambil bergerak. Uji fisika memakai
+// input asli agar dorongan tepi tidak tersembunyi oleh setHero setiap frame.
+function gerak(key,n,mode){
+  t.input.keys.add(key);t.setSprint(mode===1);
+  if(mode===2)t.tryJump();
+  for(let j=0;j<n;j++){t.setCam(0,.18,4.7);t.step(1/30)}
+  t.input.keys.clear();t.setSprint(false);
+}
+for(const mode of [0,1,2]){
+  for(const [x,z,key] of [[77.1,0,"KeyD"],[0,92,"KeyS"],[102,0,"KeyS"],[77.5,0,"KeyW"],[0,96,"KeyA"]]){
+    diam(x,z);gerak(key,25,mode);
+    assert(!A.mati);
+    if(x>70)assert(Math.abs(p.z)<2.1);
+    else assert(Math.abs(p.x)<2.1);
+  }
+}
+diam(-7,93.5);
+assert.equal(p.y,.107);
+diam(-7,90.6);gerak("KeyS",21,2);
+assert(p.z>92 && p.z<=93.505 && !A.mati);
+t.advance(.3);assert.equal(p.y,.107);
+// Lompat diagonal melintasi air terbuka di samping dermaga, bukan berjalan
+// di atas papan sepanjang lompatan.
+const {airTerbuka}=await import("../arena3d/petualang/medan.js");
+diam(-9.95,91.7);t.tryJump();t.input.keys.add("KeyW");
+let melintas=false;
+for(let i=0;i<20;i++){
+  t.setCam(-2.16,.25,4.7);t.step(1/30);
+  if(airTerbuka(p.x,p.z)!==null)melintas=true;
+  assert(!A.mati);
+}
+t.input.keys.clear();t.advance(.24);
+assert(melintas && p.y===.107,p.toArray().join(","));
+diam(-8.75,92);gerak("KeyS",17,1);
+assert(p.z<93.1&&!A.mati);
+const P=A.progres;
+assert(P.kunci(1));assert(!P.data.menginap);
+gagal=true;assert(!P.menginap(1));assert(!P.data.menginap);gagal=false;
+assert(P.menginap(1));gagal=true;assert(!P.kunci(0));gagal=false;
+assert.equal(P.data.menginap,1);
+const keluar=()=>pesan.filter(e=>e.type==="accurant3d-exit");
+for(const mode of [0,1,2]){
+  for(const [x,z,key,y] of [[-7,93.1,"KeyS",-.02],[76.5,5,"KeyD",-2.48]]){
+    diam(x,z);
+    gerak(key,3,mode);
+    if(mode===2)assert(!A.mati && p.y>.1);
+    gerak(key,mode===1?31:45,mode===1?1:0);
+    assert(A.mati,"Jatuh di "+p.toArray());
+    assert.equal(p.y,y);
+    t.advance(2.3);
+    assert(!A.mati && p.x===528 && p.y===0 && t.sk.H.hp>0);
+    assert.equal(keluar().length,0);
+  }
+}
+assert(P.kunci(0));assert(P.kunci(2)); // Pesan tanpa tidur
+diam(-7,93.1);gerak("KeyS",20,0);assert(A.mati);
+t.advance(4);
+assert.equal(keluar().length,1);assert.equal(keluar()[0].to,"beranda");
+const simpan=buatProgres(localStorage).data;
+assert.equal(simpan.kamar,2);assert(!simpan.menginap);
+assert.deepEqual(simpan.tas,tas);assert(simpan.misi.ujian_guild);
+console.log("Eric • pagar, tiang, lompat ke papan, enam kali kembali ke hotel dan satu kali ke beranda lulus");
+
+// Alamat beranda harus ditangani juga oleh induk iframe.
+const {runInNewContext}=await import("node:vm");
+let keBeranda=0,terima;
+const iframe=element();iframe.contentWindow={};
+const induk={window:{addEventListener:(n,cb)=>{if(n==="message")terima=cb}},
+  document:{body:element(),getElementById:get,createElement:tag=>tag==="iframe"?iframe:element()},
+  setelanArena:()=>"",goToHomeScreen:()=>keBeranda++};
+runInNewContext(fs.readFileSync(new URL("../js/realtime.js",import.meta.url),"utf8"),induk);
+induk.window.AccurantRealtime.open("petualang");
+terima({source:iframe.contentWindow,data:keluar()[0]});
+assert.equal(keBeranda,1);assert(!induk.window.AccurantRealtime.isOpen());

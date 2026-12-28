@@ -22,6 +22,7 @@ export function rapikan(d) {
   const s = kosong();
   if (!d || typeof d !== "object" || d.v !== VERSI) return s;
   if(d.kamar===1||d.kamar===2)s.kamar=d.kamar;
+  if(s.kamar && d.menginap===s.kamar)s.menginap=s.kamar;
   s.level = bulat(d.level, 1, 999, 1);
   s.exp = bulat(d.exp, 0, expNaik(s.level) - 1, 0);
   const daftar = (a) => [...new Set((Array.isArray(a) ? a : []).filter(x => typeof x === "string"))];
@@ -154,11 +155,21 @@ export function buatProgres(simpanan, kabar = () => { }) {
 
   return {
     get data() { return s; },
+    menginap(no) {
+      if(!no||no!==s.kamar)return false;
+      const lama=s.menginap;
+      s.menginap=no;
+      if(simpan())return true;
+      if(lama)s.menginap=lama;else delete s.menginap;
+      return false;
+    },
     kunci(no) {
       if(![0,1,2].includes(no)||(no&&s.kamar))return false;
-      const lama=s.kamar;
+      const lama=s.kamar,inap=s.menginap;
+      delete s.menginap;
       if(no)s.kamar=no;else delete s.kamar;
       if(simpan())return true;
+      if(inap)s.menginap=inap;
       if(lama)s.kamar=lama;else delete s.kamar;
       return false;
     }, simpan, tukar, cekSyarat, mulaiMisi, kalahkan, bukaPeti, pakai, sudahMati, tahapKini,

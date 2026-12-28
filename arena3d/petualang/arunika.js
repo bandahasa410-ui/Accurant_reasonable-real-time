@@ -2,7 +2,7 @@
 // Objek diam disatukan per bahan. Rumput, daun dan batu memakai instancing.
 import {jembatan} from "./jembatan.js";
 import {pancuran} from "./pancuran.js";
-import { tinggi,dekKincir } from "./medan.js";
+import { tinggi,dekKincir,dermaga,mukaSungai } from "./medan.js";
 import { vegetasi,permukaanAir,eye,hemat } from "./bentang.js";
 import {interior} from "./ruang.js";
 import {balai} from "./balai.js";
@@ -379,11 +379,13 @@ function bangun(w) {
   }
   function lembah() {
     for(const s of [-1,1]) {
+      const awal=boxes.length;
       if(s>0) batas(13.27,0,21.46,8,0,false);
       else {
         batas(-16.45,0,15.1,8,0,false); batas(-3.82,0,2.56,8,0,false);
         batas(-7,.75,3.82,6.5,0,false);
       }
+      for(let i=awal;i<boxes.length;i++)boxes[i].airKincir=true;
       for(let i=0;i<57;i++){
         const x=acak()*48-24;
         if(Math.abs(x)<3.4 || (s<0 && x>-9 && x<-5))continue;
@@ -391,16 +393,22 @@ function bangun(w) {
         seri(bulat,i%2?0x706752:0x777761,x,.01,s*(4+acak()),r,r*.7,r*.91,i,i);
       }
     }
-    box("air",0,-.08,0,48,.12,8.1);
-    jembatan(group,0,0,-PI/2,10,5.13,1,dekKincir,-1.3);
-    for(const s of [-1,1])batas(s*2.55,0,.33,8.8,1.72,false);
+    box("air",0,mukaSungai-.06,0,48,.12,8.1);
+    jembatan(group,0,0,-PI/2,10,5.13,1,dekKincir,-1.3,false,L.texCobble({bersih:true}),[0,96]);
+    for(const s of [-1,1]){
+      batas(s*2.55,0,.33,8.8,1.72,false);
+      batas(s*2.565,0,.49,10,1.72,false);boxes.at(-1).khususEric=true;
+    }
     for(let i=0;i<270;i++)acak(); // tata letak kebun lama
     rumah(-12,-15,9,7,0,"lumbung","sabak",4.15);
     kincir(12,15);
     pos(-14,16);pagar(-12,11,9,0);
     // Dermaga kecil dengan penambat dan jalan tanah ke lumbung.
-    box("kayu",-7,.047,-3.78,3.75,.12,2.57);
-    for(const x of [-8.75,-5.25]) sil("rangka",x,.24,-2.7,.15,1.16);
+    box("kayu",dermaga.x,dermaga.y-.06,dermaga.z-96,dermaga.lebar,.12,dermaga.panjang);
+    for(const x of [-8.75,-5.25]){
+      sil("rangka",x,.24,-2.7,.15,1.16);
+      batas(x,-2.7,.3,.3,.82,false);boxes.at(-1).khususEric=true;
+    }
     for(let i=0;i<44;i++) {
       const x=acak()*44-22;
       if(Math.abs(x)<3.5 || x>-9.6&&x<-4.6) continue;

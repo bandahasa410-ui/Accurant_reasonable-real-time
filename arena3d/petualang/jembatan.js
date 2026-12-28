@@ -1,8 +1,11 @@
 import * as T from "three";
-import {Batch, M4, V3, rng, texBlocks, texCobble} from "../lib.js";
+import {Batch, M4, V3, rng, texBlocks, texCobble, ubinMeter} from "../lib.js";
 
 // Kurva yang sama dipakai telapak kaki, lantai, pagar dan ujung lengkung batu.
-export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana=false,ubin){
+export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana=false,ubin,asal=[x,z]){
+  // Asal absolut untuk sel yang belum terpasang, termasuk Kincir dan Raja.
+  const uv=(u,v)=>[(asal[0]+u*Math.cos(arah)+v*Math.sin(arah))/ubinMeter,
+                   (asal[1]-u*Math.sin(arah)+v*Math.cos(arah)+.16)/ubinMeter];
   const root=new T.Group();root.name="Jembatan batu";
   root.position.set(x,0,z);root.rotation.y=arah;group.add(root);
   const r=rng(831),a=panjang/2,w=lebar/2,span=panjang/jumlah;
@@ -11,7 +14,7 @@ export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana
     new T.Color(istana?0x838995:r()<.085?0x777950:0x938b79).multiplyScalar(.68+r()*.48)]);
   function lantai(u,v){
     dek.quad(V3(u,profil(u),w),V3(v,profil(v),w),V3(v,profil(v),-w),V3(u,profil(u),-w),
-      [u/5,0],[v/5,0],[v/5,lebar/5],[u/5,lebar/5]);
+      uv(u,w),uv(v,w),uv(v,-w),uv(u,-w));
   }
   const n=Math.ceil(panjang/.79),step=panjang/n;
   for(let i=0;i<n;i++){
@@ -29,8 +32,10 @@ export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana
     }
   }
   for(let i=0;i<=jumlah;i++){
-    const x=i*span-a,h=profil(x)-dasar;
-    stone(x,dasar+h/2-.05,0,Math.min(span*.15,2.55),h-.09,lebar+.56);
+    // Kepala penyangga harus berada di bawah sisi terendah dek yang miring.
+    const x=i*span-a,l=Math.min(span*.15,2.55);
+    const h=Math.min(profil(Math.max(-a,x-l/2)),profil(Math.min(a,x+l/2)))-dasar;
+    stone(x,dasar+h/2-.05,0,l,h-.09,lebar+.56);
     stone(x,dasar+.85,0,Math.min(span*.19,3.05),.41,lebar+.83);
   }
   for(let j=0;j<jumlah;j++){
@@ -52,8 +57,9 @@ export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana
   const batu=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),list.length);
   list.forEach(([m,c],i)=>{batu.setMatrixAt(i,m);batu.setColorAt(i,c)});
   const mesh=(g,map)=>new T.Mesh(g.build(),new T.MeshLambertMaterial({map,side:T.DoubleSide}));
-  for(const o of [batu,mesh(badan,texBlocks({size:256,base:[119,113,100],moss:.62})),mesh(dek,ubin??texCobble({size:256,rows:11}))]){
+  for(const o of [batu,mesh(badan,texBlocks({size:256,base:[119,113,100],moss:.62})),mesh(dek,ubin??texCobble({bersih:true}))]){
     o.receiveShadow=o.castShadow=true;root.add(o);
   }
+  root.children[2].material.userData.keepMap=true;
   return root;
 }

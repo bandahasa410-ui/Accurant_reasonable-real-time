@@ -13,21 +13,22 @@ for(let x=-216;x<168;x+=2.7)for(let z=-216;z<168;z+=2.7){
   assert(Math.abs(w.reduce((a,b)=>a+b)-1)<1e-6);
 }
 
-const jalur=Array.from({length:4},()=>[0,0,0,0]);
+const jalur=[0,0,0,0];
 const titik=new Set();
 polaBata((x,z,w,h,k,kecil)=>{
   assert(!titik.has(x+","+z));titik.add(x+","+z);
   if(kecil)return;
   const a=Math.abs(x),b=Math.abs(z),d=Math.max(a,b);
-  assert(d<53.36);
-  if(d<46.4)return;
-  const grup=jalur[a>b?(x>0?0:1):(z>0?2:3)];
-  grup[d<48?0:d<49.6?1:d<51.2?2:3]++;
+  // Hanya jalan utara plaza yang masih memakai transisi awal.
+  // Ruas timur, barat, selatan dan simpang luar diuji per arah di ruas.mjs.
+  if(z< -11&&a<5){
+    assert(d<53.36);
+    if(d>=46.4)jalur[d<48?0:d<49.6?1:d<51.2?2:3]++;
+  }else assert((a>=42&&a<=54&&b<68)||(x>2&&x<47&&Math.abs(z-48)<2.4));
 },()=>{});
-for(const [a,b,c,d] of jalur){
-  assert(a>=39 && b>.72*a && b>c && c>d && d>0,JSON.stringify([a,b,c,d]));
-}
-console.log("Kepadatan tiap ujung jalan",jalur);
+const [a,b,c,d]=jalur;
+assert(a>=39 && b>.72*a && b>c && c>d && d>0,JSON.stringify(jalur));
+console.log("Kepadatan ujung utara",jalur);
 for(const hemat of [true,false]){
   const g=new T.Group(),tepi=new Map();
   permukaan(g,hemat,new T.Texture());
@@ -51,16 +52,16 @@ for(const hemat of [true,false]){
   const jalan=new T.Group(),ubah=pasangBata(jalan,hemat);
   assert.equal(jalan.children.reduce((a,m)=>a+m.count,0),titik.size);
   assert(jalan.children.every(m=>m.isInstancedMesh&&m.instanceMatrix.array.every(Number.isFinite)));
-  ubah(new T.Vector3(0,2,0));
+  ubah(new T.Vector3(47,2,61));
   assert(jalan.children.some(m=>m.geometry.index.count>6));
   ubah(new T.Vector3(140,2,90));
   assert(jalan.children.every(m=>m.geometry.index.count===6));
   console.log(hemat?"hemat":"tajam",sama,"titik tepi identik,",titik.size,"batu dan kerikil");
 }
 const w=(x,z)=>bobotSemen(x,z,jarakJalan(x,z));
-for(const p of [[96,-166],[96,-138],[91,-122],[0,0],[0,24]])assert(w(...p)>.97);
-for(const p of [[76,-106],[96,-99],[0,40],[48,0]])assert.equal(w(...p),0);
-for(const p of [[86,-116.67],[92.5,-115.1],[0,31]])assert(w(...p)>0&&w(...p)<1);
+for(const p of [[96,-166],[96,-138],[91,-122],[0,0],[0,24],[0,40],[48,0],[0,31]])assert(w(...p)>.97);
+for(const p of [[76,-106],[96,-99],[0,113],[48,-61]])assert.equal(w(...p),0);
+for(const p of [[86,-116.67],[92.5,-115.1],[0,109]])assert(w(...p)>0&&w(...p)<1);
 
 const {pancuran}=await import("../arena3d/petualang/pancuran.js");
 for(const hemat of [true,false]){

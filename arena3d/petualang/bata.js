@@ -2,15 +2,17 @@
 // Batu dan kerikil memakai satu atlas dan satu material di kedua LOD.
 import * as T from "three";
 import {M4,rng} from "../lib.js";
-import {bahuBata,halus,variasi,bobotSemen} from "./tanah.js";
+import {bahuBata,halus,variasi,bobotSemen,polaRuas} from "./tanah.js";
 const {abs,max,min,floor}=Math;
 const warna=[0x948d79,0x8e887d,0x9b9283,0x827e71,0x918775,0xa39b87,0x847d73];
 const skala=(x,z)=>max(0,(max(abs(x),abs(z))-48)/5.35);
 
 // Posisi yang sama untuk hemat dan tajam, termasuk lubang tempat rumput tumbuh.
 export function polaBata(pasang,celah){
+  for(const batu of polaRuas().lepas)pasang(...batu);
+  // Pertahankan penempatan lama pada cabang abu-abu ke utara plaza.
   const r=rng(72842);
-  for(let j=-168;j<=168;j++){
+  for(let j=-168;j<=-33;j++){
     const baris=rng(985741+137*j),v=j*.32;
     let kiri=-54+baris()*.42;
     while(kiri<54){
@@ -27,12 +29,13 @@ export function polaBata(pasang,celah){
       const aus=max(t,bahu,.58*cekung);
       const ujung=halus(t+.36*t*(1-t)*variasi(x*1.7,z*1.7));
       if(r()<max(bahu,ujung)){
-        if(tepi<.55 && r()<.24)celah(x,z);
-        else if(r()<.35)pasang(x,z,.054+r()*.105,.05+r()*.074,.81,true);
+        if(tepi<.55 && r()<.24){if(z< -11 && abs(x)<5)celah(x,z)}
+        else if(r()<.35){const w=.054+r()*.105,h=.05+r()*.074;if(z< -11 && abs(x)<5)pasang(x,z,w,h,.81,true)}
         continue;
       }
       const k=1.035-aus*(.11+.24*r());
-      pasang(x,z,lebar*k,(.289+.065*r())*k,aus,false);
+      const h=(.289+.065*r())*k;
+      if(z< -11 && abs(x)<5)pasang(x,z,lebar*k,h,aus,false);
     }
   }
 }
@@ -115,14 +118,17 @@ export function pasangBata(group,hemat){
     const a=floor((x+6)/12),b=floor((z+6)/12),id=a+13*b;
     if(!petak.has(id))petak.set(id,[]);
     const acak=()=>r()-.5;
-    const miring=.048+.102*k,putar=(r()<.5?Math.PI:0)+acak()*(.54+k*.73);
-    const y=.013+.009*acak()-k*(.008+.016*r());
+    const lama=z< -11 && abs(x)<5;
+    const miring=lama ? .048+.102*k : .026+.045*k;
+    const putar=(r()<.5?Math.PI:0)+acak()*(lama ? .54+k*.73 : .07+.34*k);
+    const y=lama ? .013+.009*acak()-k*(.008+.016*r()) : .017-.011*k+.008*acak();
+    if(!lama){w*=1.055;h*=1.04}
     const m=M4(x+.018*acak(),kecil ? .004+r()*.009:y,z+.014*acak(),
       miring*acak(),putar,miring*acak(),w,kecil ? .48:1,h);
     const c=new T.Color(warna[floor(r()*warna.length)]).multiplyScalar(.97+.16*acak()+.21*variasi(x*.59,z*.59));
     // Debu makin tebal di bahu dan di ujung yang terbenam.
-    const semen=bobotSemen(x,z,0);
-    c.lerp(tanah,(1-semen)*(.12+.58*k+.21*variasi(x*.8,z*.8)));
+    if(lama)c.lerp(tanah,(1-bobotSemen(x,z))*(.12+.58*k+.21*variasi(x*.8,z*.8)));
+    else c.multiplyScalar(1.32).lerp(tanah,.15*k);
     petak.get(id).push([m,c]);
   },()=>{});
   for(const isi of petak.values()){
