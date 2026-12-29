@@ -1,3 +1,6 @@
+// ACCURANT-DIAG-FLIGHT • untuk arena3d/main.js versi 384.13 (eaa34f4).
+// Pasang sebagai satu commit terpisah [debug-flight]. Lepas dengan git revert SHA_commit_ini.
+// Pindahkan perubahan secara selektif jika cabang sudah memperbarui main.js.
 import { jedaDasar, arahDada, kena } from "./tembak.js";
 import * as THREE from "three";
 import * as L from "./lib.js";
@@ -245,6 +248,7 @@ function setBoundary(poly) {
   }
 }
 function loadLevel(key) {
+  if (terbang) statusTerbang(false);
   if (!LEVELS[key]) key = "latih";
   // bersihkan arena lama
   if (level) { scene.remove(level.group); L.disposeTree(level.group); }
@@ -284,19 +288,21 @@ function loadLevel(key) {
 
 /* ---------- tabrakan: murid tidak menembus tembok, tiang, peti, boneka ---------- */
 const HR = 0.32;                       // jari-jari badan murid
-function pushWalls(p, r) {
+function pushWalls(p, r, ujiDarat=false) {
+  if (terbang && p===hero.group.position) return;
   for (const e of edges) {
     const d = (p.x - e.ax) * e.nx + (p.z - e.az) * e.nz;
     if (d < r) { p.x += e.nx * (r - d); p.z += e.nz * (r - d); }
   }
-  if (adv) {adv.tahan(p, r,playerId==="eric" && p===hero.group.position);if(p===hero.group.position)adv.tingkat.batas(p,r);}            // petualangan: tetap di wilayah yang terbuka
+  if (adv) {adv.tahan(p, r,playerId==="eric" && (ujiDarat || p===hero.group.position));if(p===hero.group.position)adv.tingkat.batas(p,r);}            // petualangan: tetap di wilayah yang terbuka
 }
-function pushOut(p, r) {
+function pushOut(p, r, ujiDarat=false) {
+  if (terbang && p===hero.group.position) return;
   for (let it = 0; it < 3; it++) {
-    pushWalls(p, r);
+    pushWalls(p, r, ujiDarat);
     for (const b of level.boxes) {
       if(adv && (b.airKincir || b.khususEric)){
-        const bebas=playerId==="eric" && p===hero.group.position;
+        const bebas=playerId==="eric" && (ujiDarat || p===hero.group.position);
         if(b.airKincir?bebas:!bebas)continue;
       }
       if(adv&&adv.tingkat.lewati(b,adv.progres.data.kamar))continue;
@@ -319,7 +325,7 @@ function pushOut(p, r) {
       if (d < m && d > 1e-5) { p.x = dm.g.position.x + dx / d * m; p.z = dm.g.position.z + dz / d * m; }
     }
   }
-  pushWalls(p, r);                     // tembok selalu menang: tidak pernah terdorong keluar arena
+  pushWalls(p, r, ujiDarat);                     // tembok selalu menang: tidak pernah terdorong keluar arena
 }
 // titik kamera boleh di sini? (di dalam batas arena, tidak di dalam tembok/menara)
 function camFree(p, m) {
@@ -405,7 +411,15 @@ addEventListener("keydown", e => {
   if(e.code==="Escape" && SK?.keyboardAim()){e.preventDefault();SK.cancelAim();return;}
   if (e.key === "Escape") { if (!(adv && adv.ui.kembali())) toggleAsk(); return; }
   if (adv && (adv.ui.mengatur() || askFrom || exiting)) return;
-  if (adv && !e.repeat) { if (e.code === "KeyT") adv.aksi(); if (e.code === "KeyM") adv.ui.bukaPeta(); if (e.code === "KeyB" && !adv.ui.kembali()) adv.ui.bukaTas(); if (e.code === "KeyH") adv.pakaiItem("perban"); }
+  if (e.code==="KeyV" && !e.altKey && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault(); if (!e.repeat) gantiTerbang(); return;
+  }
+  if (terbang && (e.code==="Space" || e.code==="KeyC")) {
+    e.preventDefault();
+    if (!e.repeat && siapTerbang()) vertikal.set(e.code,e.code==="Space"?1:-1);
+    return;
+  }
+  if (adv && !e.repeat) { if (!terbang && e.code === "KeyT") adv.aksi(); if (e.code === "KeyM") adv.ui.bukaPeta(); if (e.code === "KeyB" && !adv.ui.kembali()) adv.ui.bukaTas(); if (e.code === "KeyH") adv.pakaiItem("perban"); }
   if (moveCodes.has(e.code)) {
     if (e.metaKey || e.altKey) return;
     e.preventDefault();
@@ -424,7 +438,7 @@ addEventListener("keydown", e => {
 });
 let ctrlStart=null;
 addEventListener("keyup",e=>{
-  input.keys.delete(e.code);
+  vertikal.delete(e.code); input.keys.delete(e.code);
   if(e.code==="KeyK")input.atkHeld=false;
   if(ctrlStart!==null && (e.code==="ControlLeft"||e.code==="ControlRight")){
     if(performance.now()-ctrlStart<190 && !askFrom && !adv?.jeda())setSprint(!sprintOn);
@@ -432,6 +446,7 @@ addEventListener("keyup",e=>{
   }
 });
 function resetInput(){
+  vertikal.clear();
   input.keys.clear();input.atkHeld=false;mouseFire=ctrlStart=null;pointers.clear();
   input.jx=input.jy=0;joy.classList.remove("on");queued=null;setSprint(false);
   speed=0; keyboardMoving=false;
@@ -444,11 +459,137 @@ const btnJump = document.getElementById("btnJump"), btnRun = document.getElement
 btnJump.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); tryJump(); });
 btnRun.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); setSprint(!sprintOn); });
 function setSprint(on) {
-  if (on && SK && SK.H.mp < 1) { runMsg("MP habis, belum bisa lari"); on = false; }
+  if (!terbang && on && SK && SK.H.mp < 1) { runMsg("MP habis, belum bisa lari"); on = false; }
   sprintOn = on; btnRun.classList.toggle("on", on);
 }
 function runMsg(t) { const el = document.getElementById("castName"); if (!el) return; el.textContent = t; el.classList.add("on", "warn"); clearTimeout(runMsg.t); runMsg.t = setTimeout(() => el.classList.remove("on", "warn"), 1100); }
+// ACCURANT-DIAG-FLIGHT • kontrol lokal, selalu mati saat mulai bermain.
+// V = terbang / mendarat, Spasi = naik, C = turun, Ctrl = cepat.
+// Tidak ada penulisan konfigurasi terbang ke data simpanan.
+let terbang = false;
+const asalTerbang = new THREE.Vector3();
+const vertikal = new Map();
+const gayaTerbang = document.createElement("style");
+gayaTerbang.textContent = `
+  .accFly { position:fixed; z-index:3; touch-action:none; user-select:none; cursor:pointer;
+    -webkit-tap-highlight-color:transparent; box-sizing:border-box; color:#ffeac0;
+    border:1.5px solid #d5ac72; font:700 11px system-ui,sans-serif; padding:0;
+    background:linear-gradient(#463729ee,#1e1919f5); letter-spacing:.04em;
+    box-shadow:inset 0 0 0 2px #241b16,inset 0 0 0 3px #b387504f,0 2px 7px #0006 }
+  #accFlight {left:calc(max(22px,env(safe-area-inset-left)) + 114px);
+    bottom:max(24px,calc(env(safe-area-inset-bottom) + 10px));width:84px;height:46px;border-radius:23px}
+  #accFlight::before {content:"✧";display:block;font-size:17px;line-height:16px}
+  #accFlight[aria-pressed=true],.accFly:active {color:#edffef;border-color:#a4e3c1;
+    background:linear-gradient(#286553,#0e3029);box-shadow:inset 0 0 0 2px #172720,0 1px 10px #65ecb263}
+  #accRise,#accDive {border-radius:50%;font-size:10px;display:none}
+  #accRise::before,#accDive::before {content:"▲";display:block;font-size:14px}
+  #accDive::before {content:"▼"}
+  body.accFlying :is(#accRise,#accDive){display:block}
+  body.accFlying :is(#btnJump,#pAksi,#pPulang),
+  body:is(.pJeda,.pKonfirmasi,.duel-end) .accFly {visibility:hidden}
+  @media(max-width:580px){#accFlight{width:72px;left:max(12px,env(safe-area-inset-left));bottom:32px}
+    body:not(.portrait) #joyHint{display:none}}
+`;
+document.head.appendChild(gayaTerbang);
+function tombolTerbang(id, label, hint) {
+  const el = document.createElement("button");
+  el.type = "button"; el.className = "accFly"; el.id = id;
+  el.textContent = label; el.title = hint; el.setAttribute("aria-label",hint);
+  el.addEventListener("contextmenu", e => e.preventDefault());
+  document.body.appendChild(el);
+  return el;
+}
+const sakelar = tombolTerbang("accFlight","TERBANG","Terbang dan tembus batas (V)");
+const naik = tombolTerbang("accRise","NAIK","Tahan untuk naik (Spasi)");
+const turun = tombolTerbang("accDive","TURUN","Tahan untuk turun (C)");
+sakelar.setAttribute("aria-pressed","false");
+function tataTerbang() {
+  if (!terbang) return;
+  // Ikuti skala dan inset tombol lompat milik game.
+  const b = btnJump.getBoundingClientRect(), d = Math.max(44,b.width);
+  for (const el of [naik,turun]) {
+    el.style.width = el.style.height = d+"px";
+    el.style.left = b.left+(b.width-d)/2+"px";
+    el.style.top = b.top+(b.height-d)/2-(el===naik ? d+7 : 0)+"px";
+  }
+}
+addEventListener("resize",tataTerbang);
+function siapTerbang() {
+  return !exiting && !playerKO && (!duel || duel.running) && !movementPaused();
+}
+function statusTerbang(on) {
+  terbang = on;
+  vertikal.clear();
+  vy = 0;
+  if (!on && sprintOn && SK?.H.mp < 1) setSprint(false);
+  document.body.classList.toggle("accFlying",on);
+  sakelar.textContent = on ? "DARAT" : "TERBANG";
+  sakelar.setAttribute("aria-pressed",String(on));
+  sakelar.title = on ? "Mendarat atau kembali ke titik lepas landas (V)" : "Terbang dan tembus batas (V)";
+  sakelar.setAttribute("aria-label",sakelar.title);
+  tataTerbang();
+}
+function daratAman(p) {
+  // Lantai interior bertumpuk memakai pemilih tingkat sendiri.
+  // Jangan mengubah tingkat atau melompat langsung ke ruangan dari luar.
+  if (adv && (asalTerbang.x>200 || p.x>200 || adv.luar(p) ||
+      ADVM.airTerbuka(p.x,p.z)!==null)) return false;
+  if (adv) adv.dunia.update(p,time,0,true);
+  const cek = p.clone();
+  pushOut(cek,HR,true);
+  if (Math.hypot(cek.x-p.x,cek.z-p.z)>.001) return false;
+  if (level.circles.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<c.r+HR-.001)) return false;
+  return !dummies.some(d=>!d.ko && Math.hypot(d.g.position.x-p.x,d.g.position.z-p.z)<d.r+HR-.001);
+}
+function akhiriTerbang(paksaAsal=false) {
+  if (!terbang) return;
+  const p = hero.group.position;
+  const kembali = paksaAsal || !daratAman(p);
+  statusTerbang(false);
+  if (kembali) {
+    p.copy(asalTerbang);
+    if (!paksaAsal) runMsg("Pijakan tidak aman · kembali ke awal terbang");
+  }
+  if (adv && !paksaAsal && kembali) adv.dunia.update(p,time,0,true);
+  p.y = ground(p.x,p.z);
+  camTarget.set(p.x,p.y+1.5,p.z);
+  speed = 0; slide.set(0,0,0);
+}
+function gantiTerbang() {
+  if (!siapTerbang()) return;
+  if (terbang) { akhiriTerbang(); return; }
+  const p=hero.group.position;
+  if (vy!==0 || (adv && (adv.luar(p) || ADVM.airTerbuka(p.x,p.z)!==null))) {
+    runMsg("Berpijak dulu untuk lepas landas"); return;
+  }
+  asalTerbang.copy(p);
+  statusTerbang(true);
+  p.y = Math.max(p.y,ground(p.x,p.z)) + 1;
+  camCur = camDist;
+}
+sakelar.addEventListener("click",()=>{sakelar.blur?.(); gantiTerbang();});
+for (const [el,arah] of [[naik,1],[turun,-1]]) {
+  el.addEventListener("pointerdown",e=>{
+    e.preventDefault(); e.stopPropagation();
+    if (!terbang || !siapTerbang()) return;
+    try { el.setPointerCapture?.(e.pointerId); } catch { return; }
+    vertikal.set(e.pointerId,arah);
+  });
+  for (const jenis of ["pointerup","pointercancel","lostpointercapture"])
+    el.addEventListener(jenis,e=>vertikal.delete(e.pointerId));
+}
+function gerakTerbang(p,dt,diam) {
+  if (diam) {vertikal.clear(); return;}
+  let arah=0;
+  for (const v of vertikal.values()) arah+=v;
+  const cepat=sprintOn || input.keys.has("ControlLeft") || input.keys.has("ControlRight");
+  const lantai = adv && p.x<=200 ? ADVM.airTerbuka(p.x,p.z) ?? ground(p.x,p.z) : 0;
+  p.y = Math.max(lantai+.35, p.y+Math.sign(arah)*dt*(cepat?12:5));
+}
+// Akhir kontrol ACCURANT-DIAG-FLIGHT
+
 function tryJump() {
+  if (terbang) return;
   if (exiting || askFrom || hero.group.position.y > ground(hero.group.position.x,hero.group.position.z)+0.01 || vy !== 0 || (adv && adv.jeda())) return;
   if (SK && (SK.locked() || SK.rooted())) return;
   if (duel && !duel.running) return;
@@ -508,6 +649,7 @@ function startExit() {
     document.querySelector("#doorAsk p").textContent="Progres gagal disimpan. Periksa penyimpanan browser lalu coba lagi.";
     return;
   }
+  akhiriTerbang(true);
   const kind = askFrom === "door" && level.exit ? "door" : "menu";
   closeAsk();
   exiting = { kind, t: 0 };
@@ -663,7 +805,7 @@ function step(dtReal) {
   const dt = Math.min(dtReal, 0.05) * slow;
   time += dt;
   const paused = !exiting && movementPaused();
-  if (paused && input.keys.size) resetInput();
+  if (paused && (input.keys.size || vertikal.size)) resetInput();
   const { dir, mag, keyboard=false } = exiting ? exitMove(dtReal) : moveInput(paused);
 
   // serangan berjalan?
@@ -700,9 +842,9 @@ function step(dtReal) {
 
   // gerak dengan percepatan halus; LARI lebih cepat (makan MP)
   const locked = SK && (SK.locked() || SK.rooted() || (duel && !duel.running && !exiting));
-  const sprinting = (sprintOn || input.keys.has("ControlLeft") || input.keys.has("ControlRight") || input.keys.has("ShiftLeft") || input.keys.has("ShiftRight")) && mag > 0 && !(SK && SK.heavy()) && !(SK && SK.H.mp < 1);
-  if (sprintOn && SK && SK.H.mp < 1) { setSprint(false); runMsg("MP habis, lari berhenti"); }
-  const want = rooted || atk || locked ? 0 : (mag > 0 ? (sprinting ? SPRINT_SPEED : RUN_SPEED) * (SK ? SK.speedMul() : 1) * Math.max(0.55, mag) : 0);
+  const sprinting = (sprintOn || input.keys.has("ControlLeft") || input.keys.has("ControlRight") || input.keys.has("ShiftLeft") || input.keys.has("ShiftRight")) && mag > 0 && !(SK && SK.heavy()) && (terbang || !(SK && SK.H.mp < 1));
+  if (!terbang && sprintOn && SK && SK.H.mp < 1) { setSprint(false); runMsg("MP habis, lari berhenti"); }
+  const want = rooted || atk || locked ? 0 : (mag > 0 ? (terbang ? (sprinting ? 22 : 9) : sprinting ? SPRINT_SPEED : RUN_SPEED) * (SK ? SK.speedMul() : 1) * Math.max(0.55, mag) : 0);
   // Keyboard berhenti saat tombol dilepas. Joystick tetap punya perlambatan halus.
   if (!want && (keyboard || keyboardMoving || paused)) speed=0;
   else speed += (want - speed) * Math.min(1, dt * (want > speed ? 9 : 12));
@@ -723,14 +865,15 @@ function step(dtReal) {
   }
   if (slide.lengthSq() > 1e-6) { const sl = slide.clone().multiplyScalar(Math.min(1, dt * 8)); hp.add(sl); slide.sub(sl); pushOut(hp, HR); }   // terdorong skill lawan
   // lari: 1 MP tiap 2 meter yang benar-benar ditempuh
-  if (sprinting && SK && !exiting) {
+  if (!terbang && sprinting && SK && !exiting) {
     sprintAcc += Math.hypot(hp.x - px, hp.z - pz) * SPRINT_MP_PER_M;
     if (sprintAcc >= 1) { const n = Math.floor(sprintAcc); sprintAcc -= n; SK.H.mp = Math.max(0, SK.H.mp - n); }
   }
   // lompat
-  const air=adv&&playerId==="eric"?ADVM.airTerbuka(hp.x,hp.z):null;
+  const air=!terbang&&adv&&playerId==="eric"?ADVM.airTerbuka(hp.x,hp.z):null;
   const floorY=air??ground(hp.x,hp.z);
-  if (air!==null || vy !== 0 || ((!adv || hp.x<=200) && hp.y > ground(px,pz)+.001)) {
+  if (terbang) gerakTerbang(hp,dt,paused || locked || rooted);
+  else if (air!==null || vy !== 0 || ((!adv || hp.x<=200) && hp.y > ground(px,pz)+.001)) {
     vy -= GRAV * dt;
     hp.y = Math.max(floorY,hp.y+vy*dt);
     if(air!==null && hp.y<=air){
@@ -753,7 +896,7 @@ function step(dtReal) {
   } else hp.y=floorY;
 
   // bobot animasi (semua dicampur halus)
-  runW += (Math.min(1, speed / (RUN_SPEED * 0.5)) - runW) * Math.min(1, dt * 12);
+  runW += ((terbang ? 0 : Math.min(1, speed / (RUN_SPEED * 0.5))) - runW) * Math.min(1, dt * 12);
   let atkSum = 0;
   for (const a of ATK) {
     const target = atk && ATK[atk.i] === a && !a.fadeOut ? 1 : 0;
@@ -763,7 +906,7 @@ function step(dtReal) {
     a.act.setEffectiveWeight(a.w); atkSum += a.w;
   }
   const loco = Math.max(0, 1 - atkSum);
-  airW += ((hp.y > floorY + 0.05 ? 1 : 0) - airW) * Math.min(1, dt * 14);
+  airW += ((terbang ? 0 : hp.y > floorY + 0.05 ? 1 : 0) - airW) * Math.min(1, dt * 14);
   ACT.jump.setEffectiveWeight(loco * airW);
   ACT.idle.setEffectiveWeight(loco * (1 - airW) * (1 - runW));
   const stride = loco * (1 - airW) * runW;
@@ -772,7 +915,7 @@ function step(dtReal) {
   ACT.run.setEffectiveWeight(stride * sprintMix);
   ACT.run.setEffectiveTimeScale(Math.max(0.6, speed / (ACT.jog ? SPRINT_SPEED : RUN_SPEED)));
   mixer.update(playerKO ? 0 : dt);
-  hero.bones.root.rotation.x += ((playerKO ? -1.45 : 0) - hero.bones.root.rotation.x) * Math.min(1, dt * 4);   // kalah: rebah
+  hero.bones.root.rotation.x += ((playerKO ? -1.45 : terbang ? Math.min(.32,speed*.022) : 0) - hero.bones.root.rotation.x) * Math.min(1, dt * 4);   // kalah: rebah
 
   // condong ke arah belokan saat lari
   const leanT = Math.max(-0.16, Math.min(0.16, -yawVel * 0.045)) * runW;
@@ -848,9 +991,9 @@ function step(dtReal) {
   const ex = level.exit;
   if (ex) {
     const d = Math.hypot(hp.x - ex.x, hp.z - ex.z);
-    ex.near = d < ex.r && !exiting;
+    ex.near = !terbang && d < ex.r && !exiting;
     if (!exiting) {
-      if (d < ex.r) { if (doorArmed && !askFrom) { openAsk("door"); doorArmed = false; } }
+      if (!terbang && d < ex.r) { if (doorArmed && !askFrom) { openAsk("door"); doorArmed = false; } }
       else if (d > ex.r + 0.6) { doorArmed = true; if (askFrom === "door") closeAsk(); }
     }
   }
@@ -866,8 +1009,8 @@ function step(dtReal) {
     else if (camHold <= 0 && speed > 0.4) camYaw += Math.sin(behind) * CAM_TURN * Math.min(1, speed / RUN_SPEED) * dt;   // lari ke arah kamera: tidak berbalik mendadak
   }
   // kamera orang ketiga: mengikuti halus, tidak pernah masuk ke tembok/menara
-  camTarget.lerp(tmp.copy(hp).setY((air===null?ground(hp.x,hp.z):hp.y)+1.5), Math.min(1, dtReal * 9));
-  if (ADV && hp.x>200) {
+  camTarget.lerp(tmp.copy(hp).setY((!terbang && air===null?ground(hp.x,hp.z):hp.y)+1.5), Math.min(1, dtReal * 9));
+  if (!terbang && ADV && hp.x>200) {
     const mid=Math.round(hp.x/48)*48;
     if(mid===528){
       camTarget.x=THREE.MathUtils.clamp(camTarget.x,mid-5.55,mid+5.55);
@@ -883,7 +1026,7 @@ function step(dtReal) {
   off.set(Math.sin(camYaw) * cp, Math.sin(camPitch), Math.cos(camYaw) * cp);
   let allow = camDist;
   const M = 0.3, N = 24;
-  for (let k = 1; k <= N; k++) {
+  for (let k = 1; !terbang && k <= N; k++) {
     const s = k / N * camDist;
     if (!camFree(probe.copy(camTarget).addScaledVector(off, s), M)) {
       let lo = (k - 1) / N * camDist, hi = s;
@@ -919,7 +1062,7 @@ SK = createSkills({
   self: () => (bot || ADV ? playerUnit : null), foe: () => (bot ? bot.unit : null),
   blocked: (p) => boltBlocked(p),
   pushWalls: (p, r) => pushWalls(p, r),
-  moveHero: (p, wallsOnly) => { hero.group.position.set(p.x, ground(p.x,p.z), p.z); if (wallsOnly) pushWalls(hero.group.position, HR); else pushOut(hero.group.position, HR); },
+  moveHero: (p, wallsOnly) => { hero.group.position.set(p.x, terbang ? hero.group.position.y : ground(p.x,p.z), p.z); if (wallsOnly) pushWalls(hero.group.position, HR); else pushOut(hero.group.position, HR); },
   getYaw: () => heroYaw,
   setYaw: (y) => { heroYaw = y; hero.group.rotation.y = y; },
   camYaw: () => camYaw,
@@ -984,6 +1127,7 @@ function setupDuel() {
   restartDuel();
 }
 function restartDuel() {
+  if (terbang) statusTerbang(false);
   const sp = level.spawn, foeSpot = { x: -sp.x * 0.85, z: -sp.z * 0.85 };
   hero.group.position.set(sp.x, 0, sp.z); heroYaw = sp.yaw; hero.group.rotation.y = heroYaw;
   camYaw = sp.camYaw; camPitch = 0.2; camDist = 5.4; camTarget.set(sp.x, 1.5, sp.z);
@@ -1010,6 +1154,7 @@ function duelStep(dtReal) {
 }
 function duelOver(won) {
   if (!duel || duel.over) return;
+  akhiriTerbang(true);
   duel.running = false; duel.over = won ? "win" : "lose"; duel.overT = 0;
   if (!won) { playerKO = true; atk = null; setSprint(false); }
   tellGame("accurant3d-result", { won, foe: LAWAN, murid: SK.murid.id, time: Math.round(duel.t) });
@@ -1060,8 +1205,9 @@ if (ADV) {
     opsi,audio,grafis:aturGrafis,reset:resetInput,pulang:()=>openAsk("menu"),
     optimize: Q.has("full") ? null : optimizeHero,
     pushOut: (p, r) => pushOut(p, r), terhalang: (p) => boltBlocked(p), kirim: tellGame, sibuk: () => !!(exiting || askFrom),
-    tumbang: (on) => { playerKO = on; if (on) { atk = null; input.atkHeld = false; setSprint(false); } else hero.bones.root.rotation.x = 0; },
+    tumbang: (on) => { if (on) akhiriTerbang(true); playerKO = on; if (on) { atk = null; input.atkHeld = false; setSprint(false); } else hero.bones.root.rotation.x = 0; },
     pindah: (x, z, yaw) => {
+      if (terbang) statusTerbang(false);
       hero.group.position.set(x, ground(x,z), z); heroYaw = yaw; hero.group.rotation.y = yaw; camYaw = yaw + Math.PI; camPitch = 0.2; camDist = 5.4; camCur = camDist;
       camTarget.set(x, 1.5+ground(x,z), z); atk = null; queued = null; camHold = 0; speed = 0; vy = 0; slide.set(0, 0, 0);
       for (let i = bolts.length - 1; i >= 0; i--) removeBolt(i);
@@ -1083,6 +1229,7 @@ if (EMBED) addEventListener("load", () => { try { window.focus(); } catch (_) { 
 
 // dipanggil game sebelum iframe ditutup: hentikan loop & lepaskan WebGL
 window.__rtDispose = () => {
+  if (terbang) statusTerbang(false);
   audio?.tutup();
   renderer.setAnimationLoop(null);
   try { renderer.dispose(); renderer.forceContextLoss(); } catch (_) { }
@@ -1103,4 +1250,3 @@ window.__test = {
 };
 if (Q.has("shot")) { step(1 / 30); renderer.render(scene, camera); }
 window.done = true;
-
