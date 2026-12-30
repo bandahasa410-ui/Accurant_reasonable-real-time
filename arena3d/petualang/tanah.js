@@ -30,7 +30,7 @@ export function batasJalur(x,z,d){
   const a=abs(x),b=abs(z);
   // Jalan utara/selatan menyempit perlahan setelah persimpangan distrik.
   const ns=campur(3,1.75,halus((b-48)/13));
-  const lebar=1.84+.19*variasi(x*.127,z*.127);
+  const lebar=z< -158&&abs(x-96)>5?1.34+.48*max(0,1-min(Math.hypot(x+23,z+179),Math.hypot(x-119,z+161))/5):1.84+.19*variasi(x*.127,z*.127);
   return min(d-lebar,batasBata(x,z),max(a-ns,b-65),
     max(abs(z-86)-1.13,abs(x+4.4)-4.4));
 }
@@ -206,8 +206,9 @@ export function elevasi(x,z){
   return tinggi(x,z)-.008-.96*dasar;
 }
 export function permukaan(group,hemat,ubin){
-  const mat=bahan(hemat,ubin),n=hemat?48:72,N=new T.Vector3();
+  const mat=bahan(hemat,ubin),N=new T.Vector3();
   for(let a=-4;a<=3;a+=2)for(let b=-4;b<=3;b+=2){
+    const n=b===-4||b===-2&&a===2?96:48;
     const geo=new T.PlaneGeometry(96,96,n,n).rotateX(-Math.PI/2);
     const {position:p,uv,normal}=geo.attributes,col=[];
     const X=48*a+24,Z=48*b+24;
@@ -226,8 +227,13 @@ export function permukaan(group,hemat,ubin){
       const v=1+.37*variasi(x*.14,z*.14)+.28*variasi(x*.46,z*.46);
       const barat=halus((-x-53)/22)*halus((-z-63)/23);
       const selatan=halus((z-60)/39)*halus((91-abs(x))/26);
-      const gelap=halus((-z-164)/3)*halus((45-abs(x-96))/5);
-      col.push(v*(1-.29*barat+.24*selatan-.61*gelap),v*(1-.15*barat+.1*selatan-.53*gelap),v*(1-.14*barat-.4*gelap));
+      const dingin=halus((p.getY(i)-18)/12)*halus((-z-130)/34);
+      const snow=halus((p.getY(i)-31+3*variasi(x*.5,z*.5))/10)*halus((N.y-.38)/.45)*dingin;
+      const rock=max(dingin,halus((.9-N.y)/.42),halus((-z-155)/30)*.3);
+      const padang=halus((-z-100)/14)*halus((x+28)/15);
+      col.push(v*(1-.29*barat+.24*selatan+.09*padang+.19*rock+3.64*snow),
+        v*(1-.15*barat+.1*selatan+.13*padang+.23*rock+3.54*snow),
+        v*(1-.14*barat+1.48*rock+7.9*snow));
     }
     geo.setAttribute("color",new T.Float32BufferAttribute(col,3));
     const m=new T.Mesh(geo,mat);m.name="Medan Arunika";m.receiveShadow=true;

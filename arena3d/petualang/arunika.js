@@ -41,6 +41,7 @@ const bahan = {
   kaca: () => ({ color: 0xffce74, emissive: 0xee9339, emissiveIntensity: .73 }),
 };
 // Peta tekstur dipakai ulang saat bolak-balik melalui pintu.
+export const penempatanPilar=new Set(); // Tambahkan ID wilayah untuk memakai kembali kelompok batu.
 const cache = new Map();
 function tulisan(teks) {
   return L.canvasTex(512,108,(g,w,h)=>{
@@ -433,7 +434,9 @@ function bangun(w) {
   function rimba() {
     for(const s of [-1,1]) for(let i=0;i<10;i++)
       pohon(s*(19+acak()*4),-21+4.6*i,.79+acak()*.65,i%4!==0);
-    if(w.id==="sarang_pohon"){
+    if(penempatanPilar.has(w.id))pilarSarang();
+  }
+  function pilarSarang(){
       for(let i=0;i<11;i++){
         const a=-PI*.8+i*PI*.16;
         const x=Math.sin(a)*10,z=-5-Math.cos(a)*12;
@@ -443,7 +446,6 @@ function bangun(w) {
         sil("batu",x,h,z,1.07,.38,1.07,8);
         circles.push({x,z,r:.86,h});
       }
-    }
   }
   function pinggir(){
     const [a,b]=w.sel;
@@ -586,19 +588,6 @@ function bangun(w) {
           box("rangka",0,.52,s*.81,1.78,.12,.33);
         }
       });
-    }else if(w.id==="air_terjun"){
-      for(let j=0;j<11;j++){
-        const x=2+j*2;
-        seri(bulat,0x696954,x,2,-13,3,4+acak()*5,3,.1*j);
-      }
-      batas(12,-13,23,6,10);
-      for(let j=0;j<3;j++){
-        const z=-9+j*3,y=5.1-j*2.6;
-        box("batu",13,y-4.5,z,16,8,3.3);
-        box("air",13,y-.42,z,9,.21,3.5);
-        for(let i=0;i<21;i++)box(i%4?"air":"putih",9+i*.4,y-1.74,z+1.86,.43,2.94,.17,0,-.15);
-        batas(13,z,16,3.3,y);
-      }
     }else if(w.id==="gandum"){
       kincir(12,-9);pagar(-13,-11,15,0);pagar(-13,11,15,0);
       for(let i=0;i<8;i++){

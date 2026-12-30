@@ -7,6 +7,7 @@ import {M4,rng} from "../lib.js";
 import {tinggi} from "./medan.js";
 import {forest} from "./kanopi.js";
 
+import {penanda} from "./utara.js";
 const entries=new Map(panorama.map(([id,trees,marks])=>[id,{trees,marks}]));
 export function pepohonan(group,quality){
  const list=[],r=rng(368);
@@ -16,7 +17,9 @@ export function pepohonan(group,quality){
    for(const [u,v,size,kind] of row.trees){
      const x=w.sel[0]*48+u,z=w.sel[1]*48+v;
      const hero=w.id==="ek_tua"&&u===2&&v===-4;
-     list.push({x,z,y:tinggi(x,z),type:hero?"tua":kind,a:hero?Math.PI/2:r()*6.28,s:size/2.48});
+     const yaw=hero?Math.PI/2:r()*6.28;
+     const old=w.id==="luar_5_1"&&penanda.find(t=>t[0]===u&&t[1]===v);
+     list.push({x,z,y:tinggi(x,z),type:hero?"tua":kind,a:old?old[3]:yaw,s:size/2.48});
    }
  }
  return forest(group,list,quality);

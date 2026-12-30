@@ -1,3 +1,4 @@
+import {bersih,penanda} from "./utara.js";
 import {G,jarakLOD} from "./grafis.js";
 // Lapisan permanen untuk siluet jauh, jalur dan air. Detail dekat menyusul per sel.
 import {langitGLSL} from "../world.js";
@@ -268,11 +269,18 @@ export function vegetasi(w,o,pepohonan) {
       : w.bioma==="tambang"?"pinus":i%6===0?"mati":i%3?"ek":"beech";
     tree(x,z,.75+r()*.76,jenis);
   }
+  // Saring setelah generator selesai agar tidak menggeser urutan acak.
+  const hapus=(x,z)=>bersih(X+x,Z+z)||Z+z< -100&&jarakJalan(X+x,Z+z)<2.9;
+  o.circles=o.circles.filter(c=>!c.pohon||!hapus(c.x,c.z));
+  for(let i=trees.length-1;i>=0;i--)if(hapus(trees[i][0],trees[i][1]))trees.splice(i,1);
+  if(w.id==="luar_5_1")for(const [x,z,s] of penanda){
+    trees.push([x,z,s,"ek"]);o.circles.push({pohon:true,x,z,r:.69*s,h:h(x,z)+5*s});
+  }
   tumbuhDiSela(X,Z,herbs);
   // Kelompok rumput memakai derau dunia agar kerapatan tidak berubah di batas sel.
   for(let i=0;i<(hemat?1120:1700);i++){
     const x=r()*48-24,z=r()*48-24,u=X+x,v=Z+z,d=danau(u,v);
-    if(d<.976 || jurang(u,v)<1.19 || batasBata(u,v)<.31 ||
+    if((v< -158&&h(x,z)<0)||(u>96&&v< -47&&bersih(u,v)&&h(x,z)>4)||d<.976 || jurang(u,v)<1.19 || batasBata(u,v)<.31 ||
        batasJalur(u,v,jarakJalan(u,v))<r()*.51-.13 || !boleh(x,z,.22))continue;
     if(w.bangun==="lembah" && Math.abs(z)<5)continue;
     const rumpunLiar=variasi(u*.27,v*.27);
