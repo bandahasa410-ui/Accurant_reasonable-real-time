@@ -766,7 +766,33 @@ function startCast(name, yaw, fn, slot) {
 }
 
 /* ---------- loop ---------- */
-let last = performance.now();
+let last = performance.now(), hilang=false, ditutup=false;
+renderer.domElement.addEventListener("webglcontextlost",e=>{
+  if(ditutup)return;
+  e.preventDefault();
+  hilang=true;
+  loadingEl.classList.add("show");
+});
+renderer.domElement.addEventListener("webglcontextrestored",()=>{
+  if(ditutup)return;
+  // Listener internal Three sudah membangun ulang state dan cache WebGL.
+  const bahan=new Set();
+  scene.traverse(o=>{
+    if(o.instanceMatrix)o.instanceMatrix.needsUpdate=true;
+    if(o.instanceColor)o.instanceColor.needsUpdate=true;
+    for(const m of [o.material,o.customDepthMaterial].flat())if(m)bahan.add(m);
+  });
+  for(const m of bahan){
+    for(const t of Object.values(m))if(t?.isTexture&&t.image)t.needsUpdate=true;
+    m.needsUpdate=true;
+  }
+  renderer.shadowMap.needsUpdate=true;
+  renderer.compile(scene,camera);
+  last=performance.now();
+  hilang=false;
+  loadingEl.classList.remove("show");
+  renderer.render(scene,camera);
+});
 const tmp = new THREE.Vector3(), off = new THREE.Vector3(), probe = new THREE.Vector3();
 const RUN_SPEED = 4.0;                 // jalan cepat / jogging
 const SPRINT_SPEED = 6.6;              // LARI: lebih cepat, makan MP
@@ -1218,6 +1244,7 @@ if (ADV) {
 const fpsEl = document.getElementById("fps");
 let fc = 0, ft = 0;
 if (!Q.has("shot")) renderer.setAnimationLoop(() => {
+  if(hilang||ditutup)return;
   const now = performance.now(), elapsed = (now - last) / 1000, dt = Math.min(0.1, elapsed); last = now;
   step(dt);
   renderer.render(scene, camera);
@@ -1229,6 +1256,7 @@ if (EMBED) addEventListener("load", () => { try { window.focus(); } catch (_) { 
 
 // dipanggil game sebelum iframe ditutup: hentikan loop & lepaskan WebGL
 window.__rtDispose = () => {
+  ditutup=true;
   if (terbang) statusTerbang(false);
   audio?.tutup();
   renderer.setAnimationLoop(null);

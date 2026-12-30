@@ -87,17 +87,15 @@ export function buatDunia(env) {
     if (buka) { lepasSegel(a); if (!a.terisi) { a.terisi = true; env.isi(a.w, a); hitungTembok(); } }
   }
   function muat(w) {
-    siluet(w,false);
     const k = K.get(w.id), bangunan = PEMBANGUN[w.bangun](w, k.x1 - k.x0, k.z1 - k.z0);
     bangunan.group.position.set(k.cx, 0, k.cz); env.scene.add(bangunan.group);
     const a = { w, k, bangunan, segel: null, terisi: false, boxes: [] };
-    aktif.set(w.id, a); cocokkan(a); hitungTembok();
+    aktif.set(w.id, a); cocokkan(a); hitungTembok(); siluet(w,false);
   }
   function lepas(a) {
     siluet(a.w,true);
     if (a.terisi) env.kosongkan(a);
     lepasSegel(a); env.scene.remove(a.bangunan.group);
-    a.bangunan.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
     L.disposeTree(a.bangunan.group);
     aktif.delete(a.w.id); hitungTembok();
   }
@@ -107,7 +105,7 @@ export function buatDunia(env) {
 
     for (const a of [...aktif.values()]) if (jarakKotak(a.k, p.x, p.z) > DUNIA.radiusLepas) lepas(a);
     const antre = WILAYAH.filter(w => !aktif.has(w.id) && jarakKotak(K.get(w.id), p.x, p.z) < DUNIA.radiusMuat).sort((a, b) => jarakKotak(K.get(a.id), p.x, p.z) - jarakKotak(K.get(b.id), p.x, p.z));
-    for (const w of semua ? antre : antre.slice(0, 1)) muat(w);    // satu wilayah per frame supaya tidak tersendat
+    for (const w of semua ? antre : antre.slice(0, Math.max(1,antre.filter(w=>jarakKotak(K.get(w.id),p.x,p.z)<2).length))) muat(w);    // satu wilayah per frame supaya tidak tersendat
     for (const a of aktif.values()) { if (a.bangunan.update) a.bangunan.update(t, dt); if (a.segel) a.segel.m.opacity = 0.34 + 0.1 * Math.sin(t * 2); }
   }
   /** Setelah progres berubah: buka wilayah yang syaratnya sudah terpenuhi. */

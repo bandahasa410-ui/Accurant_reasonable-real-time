@@ -766,15 +766,19 @@ export function mergeStatic(root) {
 
 /* ================= bersihkan memori saat ganti arena ================= */
 export function disposeTree(root) {
-  root.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
-    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-    for (const m of ms) {
-      if (m.userData && m.userData.keep) continue;
-      for (const k of ["map", "emissiveMap", "alphaMap"]) if (m[k] && !(m.userData && m.userData.keepMap) && m[k] !== bannerTexCache) m[k].dispose();
-      m.dispose();
+  // Satu material dapat dipakai puluhan mesh dalam satu sel.
+  const lepas=new Set();
+  root.traverse(o=>{
+    if(o.isInstancedMesh)lepas.add(o);
+    if(o.geometry&&!o.geometry.userData?.keep)lepas.add(o.geometry);
+    for(const m of [o.material,o.customDepthMaterial,o.customDistanceMaterial].flat()){
+      if(!m||m.userData?.keep||lepas.has(m))continue;
+      if(!m.userData?.keepMap)for(const t of Object.values(m))
+        if(t?.isTexture&&t!==bannerTexCache&&!t.userData?.keep)lepas.add(t);
+      lepas.add(m);
     }
   });
+  for(const item of lepas)item.dispose();
 }
 
 /* ================= pintu keluar ke Ruang Pelatihan =================
