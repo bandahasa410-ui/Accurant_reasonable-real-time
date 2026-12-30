@@ -12,6 +12,9 @@ import { cakrawala } from "./bentang.js";
 import { airTerbuka,lantai, awal, jalurRaja } from "./medan.js";
 import {buatTingkat,kamar} from "./tingkat.js";
 export { airTerbuka,lantai };
+import {G} from "./grafis.js";
+export {G,pantau,simpan,preset} from "./grafis.js";
+export {layar} from "./layar.js";
 export {benda,vertikalPadat} from "./padat.js";
 export {bacaOpsi,buatAudio} from "./pengaturan.js";
 // Ujung jalur di muka daun pintu. Pusat bangunan berada 4 m di belakangnya.
@@ -352,6 +355,7 @@ export function buatPetualang(env) {
 
     dekat = null; let bd = DEKAT;
     for (const t of tamu) {
+      if(t.jenis==="npc")t.m.g.visible=Math.hypot(t.x-hp.x,t.z-hp.z)<G.npc;
       if (t.m.update && !jeda) t.m.update(dt);
       if (t.jenis === "peti") { const buka = P.petiDibuka(t.o.id); if (buka && t.k < 1) { t.k = Math.min(1, t.k + dt * 2.2); t.m.buka(t.k); } if (buka) continue; }
       if(t.w.bangun==="ruang"){

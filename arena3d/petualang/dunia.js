@@ -1,3 +1,4 @@
+import {G,jarakLOD} from "./grafis.js";
 /* ============================================
    PEMUAT DUNIA: membaca data/dunia.js, memuat wilayah di dekat murid, melepas yang jauh,
    dan menjaga murid tetap di dalam wilayah yang terbuka.
@@ -89,7 +90,9 @@ export function buatDunia(env) {
   function muat(w) {
     const k = K.get(w.id), bangunan = PEMBANGUN[w.bangun](w, k.x1 - k.x0, k.z1 - k.z0);
     bangunan.group.position.set(k.cx, 0, k.cz); env.scene.add(bangunan.group);
-    const a = { w, k, bangunan, segel: null, terisi: false, boxes: [] };
+    const casters=[];
+    bangunan.group.traverse(o=>{if(o.castShadow)casters.push(o)});
+    const a = { casters,w, k, bangunan, segel: null, terisi: false, boxes: [] };
     aktif.set(w.id, a); cocokkan(a); hitungTembok(); siluet(w,false);
   }
   function lepas(a) {
@@ -106,7 +109,7 @@ export function buatDunia(env) {
     for (const a of [...aktif.values()]) if (jarakKotak(a.k, p.x, p.z) > DUNIA.radiusLepas) lepas(a);
     const antre = WILAYAH.filter(w => !aktif.has(w.id) && jarakKotak(K.get(w.id), p.x, p.z) < DUNIA.radiusMuat).sort((a, b) => jarakKotak(K.get(a.id), p.x, p.z) - jarakKotak(K.get(b.id), p.x, p.z));
     for (const w of semua ? antre : antre.slice(0, Math.max(1,antre.filter(w=>jarakKotak(K.get(w.id),p.x,p.z)<2).length))) muat(w);    // satu wilayah per frame supaya tidak tersendat
-    for (const a of aktif.values()) { if (a.bangunan.update) a.bangunan.update(t, dt); if (a.segel) a.segel.m.opacity = 0.34 + 0.1 * Math.sin(t * 2); }
+    for (const a of aktif.values()) { if(a.bayang!==G.gedung){a.bayang=G.gedung;for(const o of a.casters)o.castShadow=G.gedung} if (a.bangunan.update) a.bangunan.update(t, dt); if (a.segel) a.segel.m.opacity = 0.34 + 0.1 * Math.sin(t * 2); }
   }
   /** Setelah progres berubah: buka wilayah yang syaratnya sudah terpenuhi. */
   const segarkan = () => { for (const a of aktif.values()) cocokkan(a); };

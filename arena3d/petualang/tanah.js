@@ -1,3 +1,4 @@
+import {G,jarakLOD} from "./grafis.js";
 // Satu permukaan untuk seluruh peta 384 m. Semua sampel memakai koordinat dunia.
 import * as T from "three";
 import {ruas,plaza} from "./ruas.js";
@@ -163,13 +164,14 @@ function bahan(hemat,ubin=texCobble({bersih:true})){
   mat.addEventListener("dispose",()=>{splat.dispose();mask.dispose()});
   mat.onBeforeCompile=s=>{
     s.uniforms.splat={value:splat};
+    s.uniforms.biasTanah={get value(){return (3-G.tanah)*.65}};s.uniforms.biasJalan={get value(){return (3-G.jalan)*.65}};
     s.uniforms.semen={value:mask};s.uniforms.ubin={value:ubin};
-    s.fragmentShader="uniform sampler2D splat, semen, ubin;\n"+s.fragmentShader.replace("#include <map_fragment>",`
+    s.fragmentShader="uniform float biasTanah,biasJalan;uniform sampler2D splat, semen, ubin;\n"+s.fragmentShader.replace("#include <map_fragment>",`
       vec2 meter=vMapUv;
       vec4 lebar=texture2D(map,meter*.038);
       vec2 uv=meter+(lebar.rb-.5)*.94;
       vec4 w=texture2D(splat,(uv+216.)/384.);
-      vec4 grain=texture2D(map,meter*.221)*.64+
+      vec4 grain=texture2D(map,meter*.221,biasTanah)*.64+
                  texture2D(map,mat2(.256,.181,-.181,.256)*meter)*.36;
       vec4 k=w*(.98+1.64*(grain-.49)+.63*(lebar-.46));
       vec3 base=k.r*vec3(.147,.166,.066)+k.g*vec3(.299,.207,.123)
@@ -180,7 +182,7 @@ function bahan(hemat,ubin=texCobble({bersih:true})){
       int kolom=int(round(texelFetch(ubin,sel,0).a*255.))-1;
       ivec2 id=(ivec2(floor(posisi))+42)*ivec2(12,16)+ivec2(kolom,sel.y/32);
       float bobot=texelFetch(semen,clamp(id,ivec2(0),ivec2(899,1199)),0).r;
-      vec3 batu=texture2D(ubin,posisi).rgb;
+      vec3 batu=texture2D(ubin,posisi,biasJalan).rgb;
       if(meter.y< -10.88 && meter.y> -54. && abs(meter.x)<5.){
         bobot=(1.-smoothstep(24.,36.,-meter.y+(grain.g-.5)*2.))*
               (1.-smoothstep(2.5,3.46,abs(meter.x)+(lebar.r-.5)));

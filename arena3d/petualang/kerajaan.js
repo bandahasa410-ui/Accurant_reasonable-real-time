@@ -1,3 +1,4 @@
+import {G,jarakLOD} from "./grafis.js";
 import * as T from "three";
 import * as L from "../lib.js";
 import {jembatan} from "./jembatan.js";

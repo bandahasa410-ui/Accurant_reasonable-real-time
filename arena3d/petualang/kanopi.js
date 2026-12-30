@@ -1,3 +1,4 @@
+import {G,jarakLOD} from "./grafis.js";
 // Bentuk ek Bukit Ek Tua. Satu geometri per spesies dan tingkat detail.
 // Batang, daun dan kartu digambar berkelompok untuk semua sel sekaligus.
 import * as T from "three";
@@ -390,7 +391,7 @@ export function forest(group,locations,quality){
  const frustum=new T.Frustum(),vp=new T.Matrix4();
  const near=low?5:sharp?10:7,mid=low?15:sharp?31:23;
  return (t,camera)=>{
-   clock.value=t;
+   if(G.angin)clock.value=t;
    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
    for(const {items,set,meshes} of pool){
      for(const mesh of meshes)mesh.count=0;
@@ -399,7 +400,8 @@ export function forest(group,locations,quality){
        const d=Math.hypot(x,z),boost=p.type==="tua"?1.4:1;
        // Batang di belakang kamera masih dapat menaungi tanah yang tampak.
        if((low||d>32)&&!frustum.intersectsSphere(p.bound))continue;
-       const a=smooth(d/boost,near,near+4),b=smooth(d/boost,mid,mid+10);
+       if(d>G.jarak+20)continue;
+       const a=smooth(jarakLOD(d/boost,G.daun),near,near+4),b=smooth(jarakLOD(d/boost,G.batang),mid,mid+10);
        put(set.wood,p.matrix,0,1-b,p.dx,p.dz);
        put(set.fine,p.matrix,0,1-a);put(set.blades,p.matrix,0,1-a);
        put(set.cards,p.matrix,1-a,1-b);
@@ -411,7 +413,7 @@ export function forest(group,locations,quality){
        }
      }
      for(const mesh of meshes){
-       mesh.visible=mesh.count>0;
+       mesh.castShadow=G.pohon&&!!mesh.customDepthMaterial;mesh.visible=mesh.count>0;
        if(!mesh.visible)continue;
        for(const attribute of [mesh.instanceMatrix,mesh.geometry.attributes.rangeLOD]){
          attribute.clearUpdateRanges();attribute.addUpdateRange(0,attribute.itemSize*mesh.count);

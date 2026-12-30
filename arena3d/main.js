@@ -49,8 +49,10 @@ const LEVELS = {
 if (ADV) LEVELS.petualang = { name: "Petualangan", build: ADVM.bangunLevel };
 
 /* ---------- renderer & scene ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: Q.has("shot") });
+const renderer = new THREE.WebGLRenderer({ antialias: !ADV, powerPreference: "high-performance", preserveDrawingBuffer: Q.has("shot") });
+let tampilan;
 function aturGrafis(k){
+  if(tampilan)return tampilan.cepat(k);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, k==="hemat"?1:k==="tajam"?2.5:low?1.5:2));
   renderer.shadowMap.enabled=k!=="hemat";
   renderer.shadowMap.needsUpdate=true;
@@ -98,7 +100,9 @@ if (ADV) {
 }
 
 /* ---------- dunia terbuka (dibangun sekali, dipindah sesuai arena) ---------- */
-const world = ADV ? ADVM.buatLangit(GAMBAR || (low ? "hemat" : "")) : buildWorld();
+if(ADV)tampilan=ADVM.layar(renderer,camera,scene,sun,GAMBAR);
+const gambar=()=>tampilan?tampilan.render():renderer.render(scene,camera);
+const world = ADV ? ADVM.buatLangit("tajam") : buildWorld();
 scene.add(world.group);
 scene.add(world.sky);
 
@@ -175,8 +179,10 @@ function radialTex(stops) {
 const glowTex = radialTex([[0, "rgba(255,255,255,1)"], [0.2, "rgba(190,220,255,0.95)"], [0.5, "rgba(90,150,255,0.45)"], [1, "rgba(40,90,255,0)"]]);
 const sparkTex = radialTex([[0, "rgba(255,255,255,1)"], [0.4, "rgba(160,200,255,0.8)"], [1, "rgba(60,120,255,0)"]]);
 const addMat = (map, op = 1) => new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op });
+let urutanEfek=0;
 const fx = [];       // partikel sementara
 function sprite(map, pos, size, life, vel, op = 1, grow = 0) {
+  if(ADV&&vel&&((++urutanEfek*37)%100>=ADVM.G.partikel||(!ADVM.G.bentur&&life===.35)))return;
   const s = new THREE.Sprite(addMat(map, op)); s.position.copy(pos); s.scale.setScalar(size); scene.add(s);
   fx.push({ s, life, max: life, vel: vel || new THREE.Vector3(), size, grow, op });
   return s;
@@ -211,6 +217,7 @@ function burst(pos, n = 14, color = sparkTex) {
 function removeBolt(i) { const b = bolts[i]; scene.remove(b.core); b.glow.material.dispose(); bolts.splice(i, 1); }
 // angka kerusakan
 function dmgText(pos, txt) {
+  if(ADV&&!ADVM.G.angka)return;
   const c = document.createElement("canvas"); c.width = 128; c.height = 64;
   const g = c.getContext("2d"); g.font = "800 48px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
   g.lineWidth = 7; g.strokeStyle = "rgba(10,14,30,0.9)"; g.strokeText(txt, 64, 34); g.fillStyle = "#cfe3ff"; g.fillText(txt, 64, 34);
@@ -995,7 +1002,7 @@ function step(dtReal) {
     if(b.leaf)b.core.rotateY(dt*9);
     boltLight.color.set(b.leaf?0xafff62:0x7fb0ff);
     boltLight.position.copy(pos); boltLight.intensity = 3;
-    if(Math.random()<.9)sprite(b.leaf?daunTex:sparkTex,pos,.14,.18,b.dir.clone().multiplyScalar(-.5),.8,-.5);
+    if(Math.random()<.9&&(!ADV||ADVM.G.jejak))sprite(b.leaf?daunTex:sparkTex,pos,.14,.18,b.dir.clone().multiplyScalar(-.5),.8,-.5);
     const bdmg=11+Math.floor(Math.random()*6);
     const absorbed=SK?.absorb(pos,bdmg)||bot?.sk.absorb(pos,bdmg);
     if(hit||spent||absorbed){
@@ -1034,6 +1041,13 @@ function step(dtReal) {
 
   if (SK) SK.update(dt);
   if (bot) bot.update(dt);
+  if(adv){
+    boltLight.visible=ADVM.G.sinar;
+    if(hero.group.userData.bayang!==ADVM.G.karakter){
+      hero.group.userData.bayang=ADVM.G.karakter;
+      hero.group.traverse(o=>{if(o.isMesh){o.userData.caster??=o.castShadow;o.castShadow=o.userData.caster&&ADVM.G.karakter}});
+    }
+  }
   if (adv) { adv.update(dt, dtReal, camYaw); sun.position.set(hp.x - 14, 32+floorY, hp.z + 18); sun.target.position.set(hp.x, floorY, hp.z); }   // bayangan ikut murid di dunia luas
   if (duel) duelStep(dtReal);
 
@@ -1268,11 +1282,16 @@ if (ADV) {
 
 const fpsEl = document.getElementById("fps");
 let fc = 0, ft = 0;
+let batasFrame=0;
 if (!Q.has("shot")) renderer.setAnimationLoop(() => {
   if(hilang||ditutup)return;
-  const now = performance.now(), elapsed = (now - last) / 1000, dt = Math.min(0.1, elapsed); last = now;
+  const now=performance.now(),cap=ADVM?.G.fps;
+  if(cap&&now+.45<batasFrame)return;
+  batasFrame=cap?(now-batasFrame>1000/cap?now:batasFrame)+1000/cap:0;
+  const elapsed=(now-last)/1000,dt=Math.min(.1,elapsed);last=now;
+  if(adv&&!document.hidden)ADVM.pantau(elapsed);
   step(dt);
-  renderer.render(scene, camera);
+  gambar();
   fc++; ft += elapsed; if (ft > 1) { fpsEl.textContent = Math.round(fc / ft) + " fps"; fc = 0; ft = 0; }
 });
 loadingEl.classList.remove("show");
@@ -1281,7 +1300,7 @@ if (EMBED) addEventListener("load", () => { try { window.focus(); } catch (_) { 
 
 // dipanggil game sebelum iframe ditutup: hentikan loop & lepaskan WebGL
 window.__rtDispose = () => {
-  ditutup=true;
+  ditutup=true; tampilan?.lepas();
   if (terbang) statusTerbang(false);
   audio?.tutup();
   renderer.setAnimationLoop(null);
@@ -1290,16 +1309,16 @@ window.__rtDispose = () => {
 
 // untuk uji otomatis
 window.__test = {
-  input, tryAttack, bolts, hero, dummies, loadLevel, world, scene, camera, renderer,
+  grafis:ADVM,input, tryAttack, bolts, hero, dummies, loadLevel, world, scene, camera, renderer,
   get sk() { return SK; }, cast: (i, aim) => SK.cast(i, aim),
   get bot() { return bot; }, get duel() { return duel; }, get playerUnit() { return playerUnit; }, tryJump: () => tryJump(), setSprint: (on) => setSprint(on), aimYawFor: (r) => aimYawFor(r),
   get level() { return level; }, get adv() { return adv; },
   get camYaw() { return camYaw; }, get heroYaw() { return heroYaw; },
   setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; camCur = d; },
   setHero: (x, z, yaw) => { hero.group.position.set(x, ground(x,z), z); if (yaw !== undefined) { heroYaw = yaw; hero.group.rotation.y = yaw; } camTarget.set(x, 1.5+ground(x,z), z); },
-  setSlow: v => slow = v, step, render: () => renderer.render(scene, camera),
-  advance(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n; i++) step(1 / 30); renderer.render(scene, camera); },
+  setSlow: v => slow = v, step, render: () => gambar(),
+  advance(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n; i++) step(1 / 30); gambar(); },
   state: () => ({ level: levelKey, atk: atk && { i: atk.i, t: +atk.t.toFixed(2) }, speed: +speed.toFixed(2), pos: [+hero.group.position.x.toFixed(2), +hero.group.position.z.toFixed(2)], cam: [+camera.position.x.toFixed(2), +camera.position.y.toFixed(2), +camera.position.z.toFixed(2)], calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
 };
-if (Q.has("shot")) { step(1 / 30); renderer.render(scene, camera); }
+if (Q.has("shot")) { step(1 / 30); gambar(); }
 window.done = true;

@@ -1,3 +1,4 @@
+import {G,jarakLOD} from "./grafis.js";
 // Lapisan permanen untuk siluet jauh, jalur dan air. Detail dekat menyusul per sel.
 import {langitGLSL} from "../world.js";
 import {pepohonan} from "./panorama.js";
@@ -75,7 +76,14 @@ function detailDekat(o,x,z,limit){
   o.update=(time,dt)=>{
     update(time,dt);
     const d=Math.hypot(Math.max(0,Math.abs(eye.x-x)-24),Math.max(0,Math.abs(eye.z-z)-24));
-    for(const obj of fine)obj.visible=d<(hemat?limit*.56:limit);
+    for(const obj of fine){
+      const k=obj.userData.jenis;
+      obj.visible=d<(k?G.jarakRumput:G.dekor);
+      if(!k)continue;
+      const n=Math.floor(obj.userData.jumlah*G[k]/100);
+      if(obj.isInstancedMesh)obj.count=n;
+      else obj.geometry.setDrawRange(0,12*n);
+    }
   };
 }
 export function permukaanAir(lake=false,sungai=false){
@@ -83,13 +91,16 @@ export function permukaanAir(lake=false,sungai=false){
   if(lake||sungai){m.transparent=true;m.depthWrite=false;m.side=T.FrontSide}
   m.customProgramCacheKey=()=>"air"+hemat+lake+sungai;
   m.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,skyUniforms);
+    Object.assign(s.uniforms,skyUniforms,{
+      pantul:{get value(){return G.refleksi/3}},jernih:{get value(){return G.bening/100}},
+      ombak:{get value(){return G.riak/4}},kilau:{get value(){return G.air/4}}
+    });
     s.vertexShader="varying vec3 arWater;\n"+s.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n arWater=(modelMatrix*vec4(position,1.)).xyz;");
-    s.fragmentShader=(hemat?langitGLSL.replace("i < 5","i < 2"):langitGLSL)+"\nvarying vec3 arWater;\n"+
+    s.fragmentShader="uniform float pantul,jernih,ombak,kilau;\n"+(hemat?langitGLSL.replace("i < 5","i < 2"):langitGLSL)+"\nvarying vec3 arWater;\n"+
       s.fragmentShader.replace("#include <opaque_fragment>",`
         vec2 p=arWater.xz;
-        vec2 drift=vec2(uTime*.23,-uTime*.17);
+        vec2 drift=vec2(uTime*.23,-uTime*.17)*ombak;
         vec2 swirl=vec2(noise(p*.44+drift),noise(p*.77-drift));
         vec2 v=p*vec2(2.9,4.7)+swirl*1.37;
         float a=noise(v+drift*2.)-.5;
@@ -98,15 +109,15 @@ export function permukaanAir(lake=false,sungai=false){
         vec3 eye=normalize(cameraPosition-arWater);
         vec3 reflected=reflect(-eye,n);
         float fresnel=.23+.6*pow(1.-clamp(dot(eye,n),.0,1.),3.);
-        outgoingLight=mix(outgoingLight,langitArah(reflected),fresnel);
-        outgoingLight+=vec3(.49,.42,.31)*pow(max(0.,dot(reflected,normalize(vec3(-.45,.9,.54)))),92.);
+        if(pantul>0.)outgoingLight=mix(outgoingLight,langitArah(reflected),fresnel*pantul);
+        outgoingLight+=kilau*vec3(.49,.42,.31)*pow(max(0.,dot(reflected,normalize(vec3(-.45,.9,.54)))),92.);
         ${lake||sungai?`
         float bank=${sungai?"abs(p.y-96.)*.25":"length((p-vec2(112.,5.))/vec2(32.,62.))"};
         float edge=smoothstep(.87,.965,bank+.009*a);
         float froth=smoothstep(.926,.963,bank+.024*b+.022*(swirl.x-.5));
         outgoingLight=mix(outgoingLight,vec3(.14,.20,.148),edge*.44);
         outgoingLight+=vec3(.38,.43,.39)*froth*smoothstep(.30,.67,swirl.y+.52*a);
-        diffuseColor.a=mix(.93,.37,edge)+froth*.18;
+        diffuseColor.a=mix(1.,mix(.93,.37,edge)+froth*.18,jernih);
         `:""}
         #include <opaque_fragment>
       `);
@@ -136,7 +147,7 @@ export function cakrawala(quality,uniforms){
   const trees=pepohonan(group,quality);
   const layers=mist(group,[[95,-1.75,24],[119,-1.4,-26],[128,-1.6,32],[12,.5,48],[-14,.75,48]],
     {size:33,opacity:.14});
-  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;jalanBata(eye);istana(t,eye);layers.update(t);angin.value=t;trees(t,camera);};
+  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;jalanBata(eye);istana(t,eye);layers.update(t);if(G.goyang)angin.value=t;trees(t,camera);};
   return group;
 }
 
@@ -202,7 +213,7 @@ function herba(){
   };
   return m;
 }
-function rumpun(group,r,items){
+function rumpun(group,r,items,jenis){
   const pos=[],uv=[],idx=[],tint=[];
   for(const [x,y,z,h,k] of items){
     const a=r()*PI,lebar=k===0 ? .7+.34*r():.58;
@@ -223,7 +234,7 @@ function rumpun(group,r,items){
   g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
   g.setIndex(idx);g.computeVertexNormals();
   g.setAttribute("color",new T.Float32BufferAttribute(tint,3));
-  const mesh=new T.Mesh(g,semak??=herba());mesh.receiveShadow=true;group.add(mesh);
+  const mesh=new T.Mesh(g,semak??=herba());mesh.userData={dekat:true,jenis,jumlah:items.length};mesh.receiveShadow=true;group.add(mesh);
 }
 
 export function vegetasi(w,o,pepohonan) {
@@ -286,7 +297,7 @@ export function vegetasi(w,o,pepohonan) {
     const [x,,z,s]=herbs[i],jalan=ruas(X+x,Z+z);
     if(jalan.rapat && jalan.tepi<.29+s*.42)herbs.splice(i,1);
   }
-  rumpun(o.group,r,herbs);selesai();
+  for(const jenis of ["rumput","semak","bunga"])rumpun(o.group,r,herbs.filter(h=>(h[4]===1?"bunga":[2,5].includes(h[4])?"semak":"rumput")===jenis),jenis);selesai();
   detailTanah(o.group,herbs,trees,h,r,X,Z);
   detailDekat(o,X,Z,24);
 }
@@ -329,7 +340,7 @@ function detailTanah(group,herbs,trees,h,r,X,Z){
     blades.setMatrixAt(n,M4(x,y-.04,z,0,r()*TAU,0,f,f,f));
     blades.setColorAt(n++,new T.Color(k===2?0x637340:r()<.21?0xab9d61:0x79804a).multiplyScalar(.71+.57*r()));
   }
-  blades.count=n;blades.receiveShadow=true;blades.userData.dekat=true;
+  blades.userData={jenis:"rumput",jumlah:n};blades.count=n;blades.receiveShadow=true;blades.userData.dekat=true;
   group.add(blades);
   const leaf=new T.BufferGeometry();
   leaf.setAttribute("position",new T.Float32BufferAttribute([0,0,-1,-.48,0,-.1,0,.15,.07,.48,0,-.1,0,.03,1],3));
