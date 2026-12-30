@@ -1,3 +1,4 @@
+export {statistik} from "./menuGrafis.js";
 /* ============================================
    ACCURANT STAGE - MODE PETUALANGAN
    Menyambungkan slot dunia, monster, NPC, misi, tas, dan simpanan ke arena 3D (main.js, ?arena=petualang).
@@ -355,8 +356,16 @@ export function buatPetualang(env) {
 
     dekat = null; let bd = DEKAT;
     for (const t of tamu) {
-      if(t.jenis==="npc")t.m.g.visible=Math.hypot(t.x-hp.x,t.z-hp.z)<G.npc;
-      if (t.m.update && !jeda) t.m.update(dt);
+      if(t.jenis==="npc"){
+        const d=Math.hypot(t.x-hp.x,t.z-hp.z);
+        t.m.g.visible=d<G.npc;
+        if(!jeda){
+          t.tunda=(t.tunda||0)+dt;
+          if(t.m.g.visible&&(d<9||t.tunda>=1/[6,10,15,30,120][G.anim])){
+            t.m.update(t.tunda);t.tunda=0;
+          }
+        }
+      }else if (t.m.update && !jeda) t.m.update(dt);
       if (t.jenis === "peti") { const buka = P.petiDibuka(t.o.id); if (buka && t.k < 1) { t.k = Math.min(1, t.k + dt * 2.2); t.m.buka(t.k); } if (buka) continue; }
       if(t.w.bangun==="ruang"){
         if(tingkat.tangga||!!t.o.kamar!==tingkat.atas)continue;

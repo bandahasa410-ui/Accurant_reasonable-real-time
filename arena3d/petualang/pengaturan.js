@@ -1,3 +1,5 @@
+import {bukaGrafis} from "./menuGrafis.js";
+import {salin} from "./grafis.js";
 // Preferensi khusus Petualangan. Tidak mengubah slot progres maupun arena duel.
 const KUNCI="accurant_stage_opsi_petualangan";
 export function bacaOpsi(bawaan){
@@ -131,22 +133,27 @@ export function buatPengaturan({buat,btnPeta,opsi,audio,grafis,reset,terbuka,jed
     if(k==="efek")slider.addEventListener("change",audio.ketuk);
   }
   const baris=buat("div","","pGrafis",panel);
-  buat("span","","",baris).textContent="Grafis";
+  const rinci=buat("button","pRinci","",baris);rinci.textContent="Grafis ›";
+  rinci.onclick=()=>bukaGrafis(ok=>{
+    pilih();pesan.textContent=ok?"":"Penyimpanan diblokir. Grafis berlaku selama sesi ini.";
+  });
   const kualitas=["hemat","tajam"].map(k=>{
     const b=buat("button","p"+k,"",baris);b.textContent=k==="hemat"?"Hemat":"Tajam";
     b.addEventListener("click",()=>{
-      if(opsi.gambar===k)return;
       opsi.gambar=k;grafis(k);pilih();rekam();
     });
     return b;
   });
   function pilih(){
-    kualitas.forEach(b=>b.setAttribute("aria-pressed",String(b.id==="p"+opsi.gambar)));
+    kualitas.forEach(b=>b.setAttribute("aria-pressed",String(b.id===(salin().id===0?"phemat":salin().id===3?"ptajam":""))));
   }
   pilih();
   const tutup=buat("button","pTutupOpsi","",panel);tutup.textContent="Tutup";
   const aktif=()=>gelap.classList.contains("on");
-  function selesai(){gelap.classList.remove("on");reset();jeda();tombol.focus?.({preventScroll:true})}
+  function selesai(){
+    const menu=document.getElementById("accGrafis");
+    if(menu?.open){menu.close();return}
+    gelap.classList.remove("on");reset();jeda();tombol.focus?.({preventScroll:true})}
   tutup.addEventListener("click",selesai);
   tombol.addEventListener("click",()=>{
     if(terbuka())return;

@@ -73,7 +73,7 @@ export function bentuk(x,z,h){
       const bahu=halus(1-d/(z> -77?18:26));
       const bukit=max(h,(y+3+n*.94+2*sin(x*.16+z*.071))*bahu);
       h=campur(h,bukit,t);
-      if(z>=-57&&d<w+7)h=campur(h,y-.53+1.37*halus((d-w+.94)/1.43),t*halus((w+7-d)/5.8));
+      if(z<=-57&&d<w+7)h=campur(h,y-.53+1.37*halus((d-w+.94)/1.43),t*halus((w+7-d)/5.8));
       if(z>=-57&&z< -47){
         const k=salur(riam,x,z);
         h=campur(h,k.y-.46+1.45*halus((k.d-3.7)/1.5),halus((9-k.d)/3)*halus((-z-47)/1.7));
@@ -101,7 +101,12 @@ export function bentuk(x,z,h){
     if(a&&a.d<a.w+8)ville=campur(ville,a.y-.55+1.61*halus((a.d-a.w+1)/1.54),halus((a.w+8-a.d)/7));
   }
   const ravin=campur(ville,-12.2+n,opposite);
-  return campur(h,ravin,m*cliff);
+  const land=campur(h,ravin,m*cliff);
+  if(x>130&&z< -198){
+    const a=salur(timur,x,z);
+    return campur(land,a.y-.55+1.54*halus((a.d-a.w+1)/1.54),halus((a.w+5-a.d)/4));
+  }
+  return land;
 }
 // Snapshot panorama a9ce989, lokal sel (48,-144), skala dan sudut dalam radian.
 export const penanda=[[1.607,-.574,1.285,4.2856964917134945],[8.637,2.317,1.423,.5460557553293444],

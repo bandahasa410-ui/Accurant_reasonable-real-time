@@ -33,7 +33,7 @@ export function efekEric(T,gl,read,hero,tip,scene) {
       if(!nodes.has(node)) {
         const bucket=buckets.get(n.mesh);
         bucket.count++;
-        nodes.set(node,{name:n.name,bucket});
+        nodes.set(node,{name:n.name,bucket,urutan:nodes.size});
       }
       const s=clip.samplers[sampler], t=read(s.input), val=read(s.output);
       end=Math.max(end,t[t.length-1]);
@@ -113,6 +113,13 @@ export function efekEric(T,gl,read,hero,tip,scene) {
       if(time>=f.end){ stop(f); continue; }
       for(const mesh of root.children) mesh.count=0;
       for(const n of f.nodes) {
+        const g=hero.userData.visual;
+        if(g){
+          if(!g.ledak&&n.name.includes("_Ledakan"))continue;
+          if(!g.jejak&&n.name.includes("_Jejak"))continue;
+          if(!g.bentur&&/_(Kena|Hantaman)/.test(n.name))continue;
+          if(/_(Helai|Arus|Gugur|Hembus)/.test(n.name)&&((n.urutan*37)%100)>=20+20*g.skill)continue;
+        }
         scale.fromArray(n.scale.evaluate(time));
         if(scale.lengthSq()<1e-7) continue;
         pos.fromArray(n.translation.evaluate(time));

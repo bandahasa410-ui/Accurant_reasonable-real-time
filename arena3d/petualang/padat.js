@@ -53,10 +53,15 @@ export function benda(p,r,mode="dorong",tinggi=1.68){
   }
   if(Math.abs(p.x-96)<8&&p.z< -164&&p.z> -204){
     const z=clamp(p.z,-202,-166),y=dekRaja(-184-z);
+    for(const u of [-166,-178,-190,-202]){
+      const top=Math.min(dekRaja(-184-clamp(u-.9,-202,-166)),dekRaja(-184-clamp(u+.9,-202,-166)));
+      kontak(96,u,3.88,.9,-8,top-.096);
+      kontak(96,u,4.015,1.14,-7.355,-6.945);
+    }
     for(const s of [-1,1]){
       const x=96+s*3.6;
       kontak(x,-184,.24,18,y-.6,y+.79);
-      for(const u of [-166,-178,-190,-202])kontak(x,u,.9,.9,-8,dekRaja(-184-u)-.12);
+
       for(const u of [-166.2,-199.4]){
         const h=dekRaja(-184-u),a=96+s*3.63;
         kontak(a,u,.575,.575,h-.17,h+1.39);

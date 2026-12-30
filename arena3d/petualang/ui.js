@@ -129,6 +129,26 @@ body.pKonfirmasi #doorAsk #doorExit,#pTutupOpsi {background:linear-gradient(#f3d
 .pGrafis button[aria-pressed=true]{border-color:#ebc17d;background:linear-gradient(#30604d,#15362d);color:#fff0c7}
 .pGrafis button[aria-pressed=true]::before{content:"✓ ";color:#a9edb4}
 #pTutupOpsi{width:100%}
+#accGrafis{margin:auto;width:min(735px,96vw);height:min(600px,94dvh);padding:0;color:#f8eccf;font:14px system-ui;
+ background:linear-gradient(140deg,#38291ffa,#111317fa);border:4px double #c59d61;border-radius:15px;overflow:hidden;touch-action:pan-y}
+#accGrafis[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#accGrafis::backdrop{background:#09090b9c}
+#accGrafis header,#accGrafis footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;background:#191616e0}
+#accGrafis header canvas{width:32px;height:32px}
+#accGrafis header b{font:700 21px Georgia,serif;color:#ffdb97;margin-right:auto}
+#accGrafis header span,#accGrafis output{color:#edc981;font-size:12px}
+#accGrafis section{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 18px 10px}
+#accGrafis summary{cursor:pointer;border-bottom:1px solid #be955247;color:#f9d193;font:700 17px Georgia;padding:13px 0}
+#accGrafis label{display:grid;grid-template-columns:1fr 34% 50px;align-items:center;gap:8px;padding:6px 0;min-height:40px}
+#accGrafis small,#accGrafis p{display:block;font-size:12px;color:#c4b8aa;margin-top:3px}
+#accGrafis input,#accGrafis select,#accGrafis button{cursor:pointer;accent-color:#e5b368;min-width:0;min-height:38px;touch-action:manipulation}
+#accGrafis input[type=range]{touch-action:none}
+#accGrafis input[type=checkbox]{width:22px;justify-self:end}
+#accGrafis button,#accGrafis select{border:1px solid #997349;border-radius:7px;background:#30231e;color:#f9e8bd;padding:0 10px;font:600 13px system-ui}
+#accGrafis button:last-child{color:#23190e;background:linear-gradient(#ffdf97,#be8845)}
+#accGrafis footer{justify-content:flex-end;gap:5px}
+#accGrafis footer output:not(:empty){width:100%}
+@media(max-width:550px){#accGrafis label{grid-template-columns:1fr 31% 34px}#accGrafis button,#accGrafis select{font-size:12px;padding:0 5px}#accGrafis header span{width:100%}}
 @media(max-height:380px) {
  #pOpsi{padding:10px 20px 13px} #pOpsi h2{margin-bottom:6px;padding-bottom:6px;font-size:19px}
  .pVolume input{height:32px}.pGrafis{margin:1px 0 9px}

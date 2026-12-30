@@ -1,3 +1,4 @@
+import {bibir} from "./utara.js";
 import {G,jarakLOD} from "./grafis.js";
 // Satu permukaan untuk seluruh peta 384 m. Semua sampel memakai koordinat dunia.
 import * as T from "three";
@@ -58,7 +59,7 @@ export function bobotTanah(x,z,d){
   const lintasan=1-halus((tepi+.76)/1.6);
   const pasir=halus((1.103-danau(x,z))/.077);
   const batu=max(pasir,halus((1.28-jurang(x,z))/.26),
-    halus((-z-164)/3)*halus((45-abs(x-96))/5));
+    halus((-z-164)/3)*halus((bibir(x)+2-z)/3));
   const aus=halus((.58-abs(tepi+.36))/.59);
   const kerikil=max(batu,aus*(.39+.47*besar)+.32*halus((sedang+.9*besar-.29)*3.4));
   const rumput=(1-lintasan)*(1-.55*halus((besar-sedang-.18)*2.1));
@@ -163,10 +164,11 @@ function bahan(hemat,ubin=texCobble({bersih:true})){
   mat.userData.splat=splat;
   mat.addEventListener("dispose",()=>{splat.dispose();mask.dispose()});
   mat.onBeforeCompile=s=>{
+    s.vertexShader="varying vec2 geologi;\n"+s.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n geologi=vec2(position.y,normal.y);");
     s.uniforms.splat={value:splat};
     s.uniforms.biasTanah={get value(){return (3-G.tanah)*.65}};s.uniforms.biasJalan={get value(){return (3-G.jalan)*.65}};
     s.uniforms.semen={value:mask};s.uniforms.ubin={value:ubin};
-    s.fragmentShader="uniform float biasTanah,biasJalan;uniform sampler2D splat, semen, ubin;\n"+s.fragmentShader.replace("#include <map_fragment>",`
+    s.fragmentShader="varying vec2 geologi;uniform float biasTanah,biasJalan;uniform sampler2D splat, semen, ubin;\n"+s.fragmentShader.replace("#include <map_fragment>",`
       vec2 meter=vMapUv;
       vec4 lebar=texture2D(map,meter*.038);
       vec2 uv=meter+(lebar.rb-.5)*.94;
@@ -192,6 +194,15 @@ function bahan(hemat,ubin=texCobble({bersih:true})){
         batu/=max(vColor.rgb,vec3(.05));
       }
       diffuseColor.rgb*=mix(base,batu,bobot);
+      if(meter.y< -46.){
+        float h=geologi.x,up=geologi.y;
+        float rock=max(1.-smoothstep(.53,.88,up),smoothstep(12.,23.,h));
+        float grainRock=grain.r*.49+lebar.g*.41+.32+.062*sin(h*.87+meter.x*.84+grain.b*9.+lebar.b*11.);
+        vec3 mineral=mix(vec3(.18,.166,.144),vec3(.26,.296,.33),smoothstep(8.,30.,h));
+        float snow=smoothstep(24.,38.,h+lebar.r*8.-grain.g*5.)*smoothstep(.06,.67,up+.21*grain.r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mineral*grainRock,rock);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.72,.78)*(.83+.3*grain.r),snow);
+      }
     `);
   };
   return mat;
@@ -206,7 +217,23 @@ export function elevasi(x,z){
   return tinggi(x,z)-.008-.96*dasar;
 }
 export function permukaan(group,hemat,ubin,n=hemat?48:72){
-  const mat=bahan(hemat,ubin),N=new T.Vector3();
+  const mat=bahan(hemat,ubin),N=new T.Vector3(),potongan=[];
+  // Indeks kasar memakai simpul tepi resolusi penuh, tanpa celah di antara LOD.
+  const indeks=new Map();
+  function ringkas(k){
+    if(indeks.has(k))return indeks.get(k);
+    const arr=[],id=(x,z)=>z*(n+1)+x;
+    for(let j=0;j<n;j+=k)for(let i=0;i<n;i+=k){
+      const a=id(i,j),b=id(i+k,j),c=id(i+k,j+k),d=id(i,j+k);
+      if(i*j&&i+k<n&&j+k<n){arr.push(a,d,b,b,d,c);continue}
+      const u=id(i+k/2,j+k/2);
+      for(const [v,w,langkah] of [[a,d,i===0?n+1:d-a],[d,c,j+k===n?1:k],[c,b,i+k===n?-n-1:b-c],[b,a,j===0?-1:-k]]){
+        for(let p=v;p!==w;p+=langkah)arr.push(u,p,p+langkah);
+      }
+    }
+    const index=new T.Uint16BufferAttribute(arr,1);
+    indeks.set(k,index);return index;
+  }
   for(let a=-4;a<=3;a+=2)for(let b=-4;b<=3;b+=2){
 
     const geo=new T.PlaneGeometry(96,96,n,n).rotateX(-Math.PI/2);
@@ -238,5 +265,13 @@ export function permukaan(group,hemat,ubin,n=hemat?48:72){
     geo.setAttribute("color",new T.Float32BufferAttribute(col,3));
     const m=new T.Mesh(geo,mat);m.name="Medan Arunika";m.receiveShadow=true;
     m.position.set(X,0,Z);group.add(m);
+    if(n===96)potongan.push({geo,X,Z,asli:geo.index});
   }
+  return eye=>{
+    for(const {geo,X,Z,asli} of potongan){
+      const d=Math.hypot(Math.max(0,abs(eye.x-X)-48),Math.max(0,abs(eye.z-Z)-48));
+      const k=d>120+22*G.medan?4:d>34+18*G.medan?2:1;
+      geo.setIndex(k===1?asli:ringkas(k));
+    }
+  };
 }

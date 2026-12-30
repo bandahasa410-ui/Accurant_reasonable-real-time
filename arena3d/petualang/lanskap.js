@@ -10,22 +10,33 @@ const {sin,cos,PI,max,min,abs,hypot}=Math;
 function luar(g){
   const hijau=new T.Color(0x72774e),batu=new T.Color(0x777878),es=new T.Color(0xe3ebed);
   const alas=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  const pinus=[],r=rng(1204),lapis=[];
+  const pinus=[],r=rng(1204),lapis=[],lereng=[];
+  // Hilangkan baris interior saja. Keempat sambungan dan batas dunia tetap rapat.
+  const n=384,m=84;
+  const indices=[1,2,3,4].map(jarak=>{
+    const arr=[];
+    for(let j=0;j<m;j+=jarak)for(let i=0;i<n;i++){
+      const a=j*(n+1)+i,b=a+jarak*(n+1);
+      arr.push(a,b,a+1,b,b+1,a+1);
+    }
+    return new T.Uint16BufferAttribute(arr,1);
+  });
   for(let sisi=0;sisi<4;sisi++){
-    const n=384,m=95;
+
     const geo=new T.PlaneGeometry(1,1,n,m),p=geo.attributes.position,c=[];
     for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
-      const u=384*i/n-192,v=192+j+max(0,j-70)**2*.13;
+      const u=384*i/n-192,v=192+139*(j/m)**1.4;
       const a=u*v/192,x=-24+[a,v,-a,-v][sisi],z=-24+[-v,a,v,-a][sisi];
-      const f=halus((v-192)/67),q=sin(x*.044+sin(z*.07))+cos(z*.075+x*.04)+sin(x*.22-z*.075)*.44;
-      const h=tinggi(x,z),y=h+(12+4.4*q-h)*f*halus((v-248)/50);
+      const q=sin(x*.044+sin(z*.07))+cos(z*.075+x*.04)+sin(x*.22-z*.075)*.44;
+      const h=tinggi(x,z),campur=halus((v-266)/49);
+      const y=h+(16+6.4*q-h)*campur;
       p.setXYZ(j*(n+1)+i,x,y-.01,z);
       const t=hijau.clone().lerp(batu,halus((y-8)/15)).lerp(es,halus((y-32+q*3)/10)).multiplyScalar(.78+.16*q+.18*r());
       c.push(t.r,t.g,t.b);
       if(j>5&&y>3&&y<22&&q>.62&&r()<.032&&(z> -215||x< -67||x>164||z< -282))pinus.push([x,y,z,2+r()*5]);
     }
     geo.setAttribute("color",new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();
-    g.add(new T.Mesh(geo,alas));
+    lereng.push(geo);g.add(new T.Mesh(geo,alas));
   }
   for(let i=0;i<83;i++){
     const x=137+r()*29,z=-164+r()*47,y=tinggi(x,z);
@@ -39,17 +50,17 @@ function luar(g){
     }
   });g.add(pine);
   for(let k=0;k<4;k++){
-    const n=384,m=17,geo=new T.PlaneGeometry(1,1,n,m),p=geo.attributes.position,c=[];
+    const n=320,m=15,geo=new T.PlaneGeometry(1,1,n,m),p=geo.attributes.position,c=[];
     const base=new T.Color([0x526153,0x627474,0x768791,0x90a1b1][k]);
     for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
       const a=i*2*PI/n,t=j/m,nord=halus((-sin(a)-.34)/.54);
       const d=222+68*k+t*123+nord*62+9*sin(11*a+k)*t;
-      const b=a+.041*t*sin(5*a+k);
+      const b=a+.041*t*sin(5*a+k)+.017*sin(9*a-6*t+k);
       const q=.22*sin(7*b+3*k)+.13*cos(19*b+k)+.09*sin(37*b-2*k)+.053*cos(75*b+k)+.023*sin(139*b+k+t*7);
-      const w=sin(PI*t),y=-16+(39+28*k+31*nord)*(1+q)*w**1.34;
+      const w=sin(PI*t),y=-16+(39+28*k+31*nord)*(1+q+.08*cos(52*a+16*t+2*k))*w**1.34;
       p.setXYZ(j*(n+1)+i,-24+d*cos(a),y,-24+d*sin(a));
       const neige=.79*nord*halus((y-57-12*k+7*sin(a*107)+3*cos(48*t+82*a))/21);
-      const tint=base.clone().multiplyScalar(.84+.12*sin(b*83)+.09*cos(b*129)+.08*w)
+      const tint=base.clone().multiplyScalar(.84+.12*sin(b*83)+.09*cos(b*129)+.08*w+.14*sin(26*t+a*54))
         .lerp(es,neige*.88).lerp(new T.Color(0xb5c2cd),.09+.1*k+.36*(1-w));
       c.push(tint.r,tint.g,tint.b);
     }
@@ -57,7 +68,10 @@ function luar(g){
     const o=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false}));
     g.add(o);lapis.push(o);
   }
-  return ()=>{lapis[1].visible=G.gunung>=1;lapis[2].visible=G.gunung>=2;pine.count=Math.floor(pinus.length*(.47+.13*G.gunung))*2};
+  return ()=>{
+    const index=indices[[3,2,1,1,0][G.gunung]];
+    for(const geo of lereng)geo.setIndex(index);
+    lapis[1].visible=G.gunung>=1;lapis[2].visible=G.gunung>=2;pine.count=Math.floor(pinus.length*(.47+.13*G.gunung))*2};
 }
 
 // Tekstur aliran memakai jarak sepanjang pita, sehingga arus tidak berbalik di kelokan.
@@ -69,7 +83,7 @@ function sungai(group,l,jatuh=false,dasar=false){
     for(let j=i===1?0:1;j<=n;j++)rows.push([...a.map((v,k)=>v+(b[k]-v)*j/n),s+len*j/n]);
     s+=len;
   }
-  const N=12;
+  const N=8;
   rows.forEach(([x,z,y,w,d],i)=>{
     const a=rows[max(i-2,0)],b=rows[min(rows.length-1,i+2)];
     const ang=Math.atan2(b[0]-a[0],b[1]-a[1]);
@@ -77,7 +91,7 @@ function sungai(group,l,jatuh=false,dasar=false){
       const t=j*2/N-1,k=pos.length/3;
       const v=t*w*(1+.034*sin(3*t+2*d));
       const foam=jatuh?(.71+.13*sin(j*11+d*.72)+.09*sin(j*5)):abs(t)**4*.26;
-      pos.push(x+v*cos(ang),y+.022*sin(d*4+t*10),z-v*sin(ang));
+      pos.push(x+v*cos(ang),y+.018*sin(d*4+t*10)*(jatuh?1:0),z-v*sin(ang));
       uv.push(t*w,d);warna.push(foam,abs(t),d);
       if(i&&j)idx.push(k-N-2,k-1,k,k-N-2,k,k-N-1);
     }
@@ -99,8 +113,16 @@ function sungai(group,l,jatuh=false,dasar=false){
       diffuseColor.rgb=mix(water,vec3(.76,.84,.84),clamp(vColor.r*(.75+f*.18)+r*(.28+vColor.r),0.,1.));
     `);
   };
+  const tingkat=[1,2,4].map(k=>{
+    const a=[];
+    for(let i=1;i<rows.length;i++)for(let j=k;j<=N;j+=k){
+      const n=i*(N+1)+j;
+      a.push(n-N-1-k,n-k,n,n-N-1-k,n,n-N-1);
+    }
+    return new T.Uint16BufferAttribute(a,1);
+  });
   const o=new T.Mesh(geo,mat);o.name=jatuh?"Tirai air":"Sungai";group.add(o);
-  return t=>{u.value=t};
+  return t=>{u.value=t;geo.setIndex(tingkat[2-G.permukaan])};
 }
 export function lanskap(group){
   const pegunungan=luar(group),r=rng(704),air=[],rocks=[],kerikil=[],percikan=[],busa=[];
@@ -110,14 +132,22 @@ export function lanskap(group){
   for(let x=-96;x<140;x+=1.2+r()*1.8){
     for(const sisi of [-1,1]){
       const z=sisi===1?garis(utara,x):bibir(x);
-      if(abs(x-96)<5||sisi===1&&(abs(x+10)<5||abs(x-126)<3))continue;
+      if(x>128||abs(x-96)<5||sisi===1&&(abs(x+10)<5||abs(x-126)<3))continue;
       const h=tinggi(x,z-sisi),a=r()*PI;
       for(let i=0;i<4;i++){
         const w=1.36+r()*2.73;
         const v=(i+r()*.78)/4;
-        add(x+r(),h-(h+10)*v-1.72,z+sisi*(1.2+3.8*v),w,2.5+r()*2.34,1.92+r(),i%3,a);
+        const u=x+r(),b=z+sisi*(.34+3.45*v);
+        const t=2.15+r()*2.47;
+        add(u,min(tinggi(u,b)+.45,h-(h+10)*v-t*.67),b,w,t,2.55+r(),i%3,a);
       }
     }
+  }
+  // Bukaan hulu dan bongkah di bahu jeram.
+  for(const l of [barat,timur,cermin])for(let i=0;i<32;i++){
+    const [x,z,y]=l[0],a=PI*.55+PI*.92*i/32;
+    const u=x+2.2*cos(a),v=z+3.1*sin(a);
+    add(u,tinggi(u,v)-.6,v,1.18,1.24+r(),.9,i%3,a);
   }
   const dasar=[];
   for(let x=132;x>=-95;x-=2){
@@ -151,8 +181,14 @@ export function lanskap(group){
     }
   }
   const geo=new T.DodecahedronGeometry(1,0);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    p.setXYZ(i,x*(1+.17*sin(z*14+y*17)),y*(1+.27*cos(z*9+x*11)),z+.15*sin(y*5));
+  }
+  geo.computeVertexNormals();
   const map=texRock(),mat=new T.MeshLambertMaterial({map,flatShading:true,color:0xffffff});
-  const maillage=[rocks,kerikil].map(list=>{
+  const bebatuan=[rocks,kerikil].map(list=>{
     const mesh=new T.InstancedMesh(geo,mat,list.length);
     list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c).multiplyScalar(6.4))});
     group.add(mesh);mesh.receiveShadow=true;return mesh;
@@ -179,7 +215,7 @@ export function lanskap(group){
   return (t,eye)=>{
     pegunungan();air.forEach(f=>f(t));
     embun.visible=G.uap;if(G.uap)kabut.update(t);
-    maillage[1].count=Math.floor(kerikil.length*(.18+G.batu*.205));
+    bebatuan[1].count=Math.floor(kerikil.length*(.18+G.batu*.205));
     foam.count=0;
     for(const [x,y,z,w] of busa)for(let i=0;i<3+G.buih;i++){
       const f=1+.16*sin(t*2+i);

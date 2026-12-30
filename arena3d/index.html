@@ -134,6 +134,7 @@
   body:is(.btn-kecil, .btn-besar) #btnJump { transform-origin: calc(100% + max(22px, env(safe-area-inset-right)) + 204px) calc(100% + 22px); }
   body:is(.btn-kecil, .btn-besar) #btnRun { transform-origin: calc(-6px - max(22px, env(safe-area-inset-left))) calc(100% + 128px); }
   body:is(.btn-kecil, .btn-besar) #pObat { transform-origin: calc(-70px - max(22px, env(safe-area-inset-left))) calc(100% + 128px); }   /* Perban (petualangan) */
+  body.petualangan:not(.fps-on) #fps { display:none }
   body.embed.fps-on #fps { display: block; opacity: .85; }
   #btnRun.on { border-color: #8fc0ff; background: radial-gradient(circle at 50% 38%, #6fa4ff, #2050c0 72%); box-shadow: 0 0 14px rgba(90,150,255,.8); }
   /* duel: hitung mundur & hasil */

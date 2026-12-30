@@ -538,7 +538,7 @@ function bangun(w) {
       batas(0,-17,86,12,32);
       for(const s of [-1,1]){
         batas(s*7.6,-13,7.7,8,28);
-        for(const z of [-9,24]) batas(s*3.63,z,1.17,1.17,9);
+        // Tungku, tiang dan pagar berada di indeks padat permanen.
       }
     }else if(w.id==="kuil_lumut"){
       const y=grond(0,-7);

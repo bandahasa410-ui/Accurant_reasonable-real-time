@@ -145,6 +145,7 @@ function optimizeHero(h) {
   }
 }
 if (!Q.has("full")) optimizeHero(hero);
+if(ADV)hero.group.userData.visual=ADVM.G;
 scene.add(hero.group);
 let heroYaw = Math.PI;
 hero.group.rotation.y = heroYaw;
@@ -180,10 +181,20 @@ const glowTex = radialTex([[0, "rgba(255,255,255,1)"], [0.2, "rgba(190,220,255,0
 const sparkTex = radialTex([[0, "rgba(255,255,255,1)"], [0.4, "rgba(160,200,255,0.8)"], [1, "rgba(60,120,255,0)"]]);
 const addMat = (map, op = 1) => new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: op });
 let urutanEfek=0;
+const cadangan=[];
+function lepasEfek(f){
+  scene.remove(f.s);
+  if(!f.text&&cadangan.length<96){
+    cadangan.push(f.s);return;
+  }
+  if(f.text)f.s.material.map?.dispose();
+  f.s.material.dispose();
+}
 const fx = [];       // partikel sementara
 function sprite(map, pos, size, life, vel, op = 1, grow = 0) {
   if(ADV&&vel&&((++urutanEfek*37)%100>=ADVM.G.partikel||(!ADVM.G.bentur&&life===.35)))return;
-  const s = new THREE.Sprite(addMat(map, op)); s.position.copy(pos); s.scale.setScalar(size); scene.add(s);
+  const s = cadangan.pop()??new THREE.Sprite(addMat(map, op));
+  s.material.map=map;s.material.opacity=op;s.position.copy(pos); s.scale.setScalar(size); scene.add(s);
   fx.push({ s, life, max: life, vel: vel || new THREE.Vector3(), size, grow, op });
   return s;
 }
@@ -262,7 +273,7 @@ function loadLevel(key) {
   for (const d of dummies) { scene.remove(d.g); L.disposeTree(d.g); }
   dummies.length = 0;
   for (let i = bolts.length - 1; i >= 0; i--) removeBolt(i);
-  for (const f of fx) { scene.remove(f.s); if (f.text && f.s.material.map) f.s.material.map.dispose(); f.s.material.dispose(); }
+  for (const f of fx) lepasEfek(f);
   fx.length = 0;
   // bangun arena baru
   level = LEVELS[key].build(); levelKey = key;
@@ -306,7 +317,16 @@ function pushWalls(p, r, ujiDarat=false) {
 function pushOut(p, r, ujiDarat=false) {
   const pemain=adv && (ujiDarat||p===hero.group.position) && p.x<200;
   if (terbang && p===hero.group.position) {
-    if(pemain)ADVM.benda(p,r);
+    if(pemain){
+      for(let i=0;i<2;i++){
+        ADVM.benda(p,r);
+        for(const b of level.boxes){
+          if(!b.cam||p.y>b.h||b.khususEric||b.airKincir)continue;
+          const x=p.x-THREE.MathUtils.clamp(p.x,b.x0,b.x1),z=p.z-THREE.MathUtils.clamp(p.z,b.z0,b.z1),d=Math.hypot(x,z);
+          if(d>0&&d<r){p.x+=x*(r/d-1);p.z+=z*(r/d-1)}
+        }
+      }
+    }
     return;
   }
   for (let it = 0; it < 3; it++) {
@@ -582,7 +602,9 @@ function gantiTerbang() {
   }
   asalTerbang.copy(p);
   statusTerbang(true);
-  p.y = Math.max(p.y,ground(p.x,p.z)) + 1;
+  const naik=Math.max(p.y,ground(p.x,p.z))+1;
+  if(adv&&p.x<200)ADVM.vertikalPadat(p,naik,HR);
+  else p.y=naik;
   camCur = camDist;
 }
 sakelar.addEventListener("click",()=>{sakelar.blur?.(); gantiTerbang();});
@@ -602,7 +624,11 @@ function gerakTerbang(p,dt,diam) {
   for (const v of vertikal.values()) arah+=v;
   const cepat=sprintOn || input.keys.has("ControlLeft") || input.keys.has("ControlRight");
   const lantai = adv && p.x<=200 ? ADVM.airTerbuka(p.x,p.z) ?? ground(p.x,p.z) : 0;
-  const target=Math.max(lantai+.35, p.y+Math.sign(arah)*dt*(cepat?12:5));
+  let target=Math.max(lantai+.35, p.y+Math.sign(arah)*dt*(cepat?12:5));
+  if(adv&&p.x<200)for(const b of level.boxes){
+    if(!b.cam||b.airKincir||b.khususEric||p.y<b.h)continue;
+    if(p.x>b.x0-HR&&p.x<b.x1+HR&&p.z>b.z0-HR&&p.z<b.z1+HR)target=Math.max(target,b.h+.015);
+  }
   if(adv&&p.x<=200)ADVM.vertikalPadat(p,target,HR);
   else p.y=target;
 }
@@ -815,7 +841,7 @@ renderer.domElement.addEventListener("webglcontextrestored",()=>{
   last=performance.now();
   hilang=false;
   loadingEl.classList.remove("show");
-  renderer.render(scene,camera);
+  gambar();
 });
 const tmp = new THREE.Vector3(), off = new THREE.Vector3(), probe = new THREE.Vector3();
 const RUN_SPEED = 4.0;                 // jalan cepat / jogging
@@ -851,7 +877,10 @@ function exitMove(dtReal) {
 }
 
 function step(dtReal) {
-  if(adv && (adv.ui.mengatur() || askFrom))return;
+  if(adv && (adv.ui.mengatur() || askFrom)){
+    world.update(time,camera);
+    return;
+  }
   const dt = Math.min(dtReal, 0.05) * slow;
   time += dt;
   const paused = !exiting && movementPaused();
@@ -1022,7 +1051,7 @@ function step(dtReal) {
   // partikel
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i]; f.life -= dt;
-    if (f.life <= 0) { scene.remove(f.s); if (f.text && f.s.material.map) f.s.material.map.dispose(); f.s.material.dispose(); fx.splice(i, 1); continue; }
+    if (f.life <= 0) { lepasEfek(f); fx.splice(i, 1); continue; }
     const k = f.life / f.max;
     f.s.position.addScaledVector(f.vel, dt);
     if (!f.text) f.s.scale.setScalar(Math.max(0.01, f.size * (1 + f.grow * (1 - k))));
@@ -1099,12 +1128,24 @@ function step(dtReal) {
       allow = lo; break;
     }
   }
-  camCur = allow < camCur ? allow : camCur + (allow - camCur) * Math.min(1, dtReal * 5);
+  // Pindah ke sudut yang bebas sebelum masuk ke tubuh karakter.
+  if(adv&&hp.x<200&&allow<.85){
+    for(const v of [.48,.86,1.24]){
+      const u=Math.cos(v);
+      tmp.set(Math.sin(camYaw)*u,Math.sin(v),Math.cos(camYaw)*u);
+      let s=0;
+      while(s<Math.min(2.2,camDist)&&camFree(probe.copy(camTarget).addScaledVector(tmp,s+.13),M))s+=.13;
+      if(s>allow){off.copy(tmp);allow=s}
+      if(s>=1.36)break;
+    }
+  }
+  const jarakAman=allow<camDist?Math.max(.05,allow-.17):allow;
+  camCur=Math.min(allow,camCur+(jarakAman-camCur)*(1-Math.exp(-dtReal*(allow<camCur?15:5))));
   camera.position.copy(camTarget).addScaledVector(off, camCur);
   hero.group.visible = camCur > 0.6;           // kamera terjepit tembok: murid disembunyikan, kamera tidak masuk ke tembok
   if(ADV&&camCur<.01)camera.lookAt(probe.copy(camTarget).sub(off));else camera.lookAt(camTarget);
   camera.rotateX(0.12 * (1 - Math.min(1, Math.max(0, camPitch) / 0.9)));
-  if (SK) SK.camShake(camera);
+  if (SK) SK.camShake(camera,ADVM?.G.guncang!==false);
   if (bot) placeTag();
   if (adv) { camera.updateMatrixWorld(); adv.papanNama(); }
 
@@ -1289,9 +1330,14 @@ if (!Q.has("shot")) renderer.setAnimationLoop(() => {
   if(cap&&now+.45<batasFrame)return;
   batasFrame=cap?(now-batasFrame>1000/cap?now:batasFrame)+1000/cap:0;
   const elapsed=(now-last)/1000,dt=Math.min(.1,elapsed);last=now;
-  if(adv&&!document.hidden)ADVM.pantau(elapsed);
+  if(adv&&!document.hidden&&!adv.ui.mengatur())ADVM.pantau(elapsed);
+  if(adv&&ADVM.G.bayang===1){
+    const p=hero.group.position,k=Math.floor(p.x/10)+1024*Math.floor(p.z/10);
+    if(sun.userData.sel!==k){sun.userData.sel=k;renderer.shadowMap.needsUpdate=true}
+  }
   step(dt);
   gambar();
+  if(adv){ADVM.statistik.frame++;ADVM.statistik.calls=renderer.info.render.calls}
   fc++; ft += elapsed; if (ft > 1) { fpsEl.textContent = Math.round(fc / ft) + " fps"; fc = 0; ft = 0; }
 });
 loadingEl.classList.remove("show");
@@ -1301,6 +1347,7 @@ if (EMBED) addEventListener("load", () => { try { window.focus(); } catch (_) { 
 // dipanggil game sebelum iframe ditutup: hentikan loop & lepaskan WebGL
 window.__rtDispose = () => {
   ditutup=true; tampilan?.lepas();
+  for(const s of cadangan)s.material.dispose();cadangan.length=0;
   if (terbang) statusTerbang(false);
   audio?.tutup();
   renderer.setAnimationLoop(null);

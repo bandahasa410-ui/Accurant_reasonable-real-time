@@ -1493,9 +1493,10 @@ export function createSkills(ctx) {
     if (castT > 0 && castEl) { castT -= dt; if (castT <= 0) castEl.classList.remove("on"); }
     updateHud();
   }
-  function camShake(camera) {
+  function camShake(camera,aktif=true) {
     if (shakeT <= 0) return; shakeT -= 1 / 60;
-    camera.position.x += (Math.random() - 0.5) * shakeAmp; camera.position.y += (Math.random() - 0.5) * shakeAmp;
+    const amp=aktif?shakeAmp:0;
+    camera.position.x += (Math.random() - 0.5) * amp; camera.position.y += (Math.random() - 0.5) * amp;
     if (shakeT <= 0) shakeAmp = 0;
   }
   // dipanggil saat arena dimuat ulang

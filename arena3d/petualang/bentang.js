@@ -105,7 +105,7 @@ export function cakrawala(quality,uniforms){
   skyUniforms=uniforms;hemat=quality==="hemat";
   const group=new T.Group();
   const ubin=texCobble({bersih:true});
-  permukaan(group,hemat,ubin,96);
+  const kontur=permukaan(group,hemat,ubin,96);
   const jalanBata=pasangBata(group,hemat);
   const aliran=lanskap(group);air(group,ubin);
   const tanah=new T.Mesh(new T.PlaneGeometry(1800,1800),new T.MeshLambertMaterial({color:0x55604b}));
@@ -114,7 +114,7 @@ export function cakrawala(quality,uniforms){
   const trees=pepohonan(group,quality);
   const layers=mist(group,[[95,-1.75,24],[119,-1.4,-26],[128,-1.6,32],[12,.5,48],[-14,.75,48]],
     {size:33,opacity:.14});
-  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;jalanBata(eye);aliran(t,eye);kawasan(eye);istana(t,eye);layers.update(t);if(G.goyang)angin.value=t;trees(t,camera);};
+  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;kontur(eye);jalanBata(eye);aliran(t,eye);kawasan(eye);istana(t,eye);layers.update(t);if(G.goyang)angin.value=t;trees(t,camera);};
   return group;
 }
 
@@ -264,6 +264,15 @@ export function vegetasi(w,o,pepohonan) {
         if(batasJalur(xx+X,zz+Z,jarakJalan(xx+X,zz+Z))>.32 && boleh(xx,zz,.1))
           herbs.push([xx,h(xx,zz),zz,.17+.21*r(),0]);
       }
+    }
+  }
+  if(Z<=-96&&X>=-48&&X<144){
+    const acak=rng(14731+X+Z*13);
+    for(let i=0;i<720;i++){
+      const x=acak()*48-24,z=acak()*48-24,u=X+x,v=Z+z;
+      if(v< -185||v> -111||jarakJalan(u,v)<2||u>129||h(x,z)<.4||!boleh(x,z,.22))continue;
+      if(acak()>.43+variasi(u*.21,v*.21))continue;
+      herbs.push([x,h(x,z),z,.2+.37*acak(),i%17?0:1]);
     }
   }
   // Saring setelah pengacakan agar urutan pohon dan tanaman lain tetap sama.
