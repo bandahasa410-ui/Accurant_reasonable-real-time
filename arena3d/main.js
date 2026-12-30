@@ -1154,7 +1154,7 @@ function step(dtReal) {
 
 function onResize() {
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 1 ? 70 : 55;
+  camera.fov = ADV ? ADVM.G.fov : camera.aspect < 1 ? 70 : 55;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
   document.body.classList.toggle("portrait", innerHeight > innerWidth);
