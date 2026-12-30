@@ -1,4 +1,5 @@
 import { WILAYAH } from "./data/dunia.js";
+import {barat,timur,cermin,riam,selatan,utara} from "./utara.js";
 import { jalan } from "./medan.js";
 
 // Peta utara di atas. Di interior gunakan pintu asal di alun-alun.
@@ -17,7 +18,16 @@ export function gambarPeta(canvas,{x,z,w}){
     g.fillStyle=j%2?"#687e53":"#586e51";g.beginPath();g.moveTo(u,v-7);g.lineTo(u+4,v+4);g.lineTo(u-4,v+4);g.fill();
   }
   g.fillStyle="#779b9e";g.beginPath();g.ellipse(X(112),Z(5),37,71,0,0,2*Math.PI);g.fill();
-  kotak(54,-202,84,36,"#655848");kotak(-24,92,48,8,"#779b9e");kotak(-163,97,38,10,"#655848");
+  g.beginPath();
+  for(const [u,v] of [...selatan.slice(3,-2),...utara.slice(1,-1).reverse()])g.lineTo(X(u),Z(v));
+  g.fillStyle="#515652";g.fill();
+  for(const l of [barat,timur,cermin,riam]){
+    g.beginPath();
+    for(const [x,z] of l)g.lineTo(X(x),Z(Math.max(-216,z)));
+    g.strokeStyle="#497a89";g.lineWidth=3;g.stroke();
+  }
+  g.beginPath();g.ellipse(X(-38),Z(-211),19,6,0,0,2*Math.PI);g.fillStyle="#856246";g.fill();
+  kotak(-24,92,48,8,"#779b9e");kotak(-163,97,38,10,"#655848");
   for(const l of jalan){
     g.beginPath();for(const [x,z] of l)g.lineTo(X(x),Z(z));
     g.lineJoin="round";g.strokeStyle="#977957";g.lineWidth=5;g.stroke();
@@ -32,6 +42,7 @@ export function gambarPeta(canvas,{x,z,w}){
     g.font="bold 15px Georgia";g.lineWidth=4;g.strokeStyle="#e9dcbb";g.fillStyle="#37281b";
     g.strokeText(n,a+dx,b+dy);g.fillText(n,a+dx,b+dy);
   }
+  label(-38,-208,"Arena",0,21);label(151,-193,"Salju",-10,-8);
   label(-144,-144,"Kuil Lumut");label(-48,-144,"Kemah",-9,21);label(0,-148,"Sarang",0,-16);
   label(96,-202,"Gerbang Raja",-8,17);label(0,-96,"Padang Goblin");label(96,-62,"Air terjun");
   label(-142,-4,"Ek Tua");label(112,0,"Danau Cermin");label(0,0,"Arunika",0,-34);

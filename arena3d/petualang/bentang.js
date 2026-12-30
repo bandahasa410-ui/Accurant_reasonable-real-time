@@ -1,3 +1,4 @@
+import {kota} from "./kota.js";
 import {bersih,penanda} from "./utara.js";
 import {G,jarakLOD} from "./grafis.js";
 // Lapisan permanen untuk siluet jauh, jalur dan air. Detail dekat menyusul per sel.
@@ -32,42 +33,7 @@ function kelompok(group) {
   return {tambah,selesai};
 }
 
-function gunung(group){
-  // Sambungkan pinggir lereng ke kaki pegunungan di luar batas.
-  for(const s of [-1,1])for(const swap of [true,false]){
-    const g=new T.PlaneGeometry(1,1,192,2),p=g.attributes.position;
-    for(let i=0;i<=192;i++)for(let j=0;j<=2;j++){
-      const a=-216+i*2,b=-24+192*s,x=swap?a:b,z=swap?b:a;
-      p.setXYZ(j*193+i,(x+24)*(1+j*.082)-24,tinggi(x,z)-.022+j*(j===1?1:-6),(z+24)*(1+j*.082)-24);
-    }
-    g.computeVertexNormals();
-    group.add(new T.Mesh(g,new T.MeshLambertMaterial({color:0x666846,side:T.DoubleSide})));
-  }
-  const r=rng(807);
-  for(let k=0;k<4;k++){
-    const n=hemat?480:720,m=hemat?6:10,g=new T.PlaneGeometry(1,1,n,m),p=g.attributes.position,cols=[];
-    const warna=new T.Color([0x53604d,0x586a61,0x718086,0x88979e][k]);
-    const kabut=new T.Color(0xb1c0ca);
-    for(let i=0;i<=n;i++){
-      const a=i*TAU/n, tepi=192/Math.max(Math.abs(cos(a)),Math.abs(sin(a)));
-      const y=(19+23*k)*(1+.29*sin(a*7+k)+.11*sin(a*19-k)+.054*cos(a*47+2*k)
-                          +.024*sin(a*93-k)+(.02+.009*k)*r());
-      for(let j=0;j<=m;j++){
-        const t=j/m,d=tepi+3+48*k+t*(49+22*k)+sin(a*19)*t*11;
-        const fold=sin(a*39+k+t*2)*.065+sin(a*108+t*7)*.024;
-        p.setXYZ(j*(n+1)+i,-24+cos(a)*d,-7+y*t**1.39*(.95+fold+.04*r()),-24+sin(a)*d);
-        const c=warna.clone().multiplyScalar(.81+.24*r()+fold*1.7+.19*t);
-        c.lerp(kabut,.12+.11*k+.42*(1-t)**2);
-        cols[3*(j*(n+1)+i)]=c.r;cols[3*(j*(n+1)+i)+1]=c.g;cols[3*(j*(n+1)+i)+2]=c.b;
-      }
-    }
-    for(let j=0;j<=m;j++){
-      const i=j*(n+1);p.setXYZ(i+n,p.getX(i),p.getY(i),p.getZ(i));
-    }
-    g.setAttribute("color",new T.Float32BufferAttribute(cols,3));g.computeVertexNormals();
-    group.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})));
-  }
-}
+import {lanskap} from "./lanskap.js";
 let skyUniforms,hemat=false;
 const eye=new T.Vector3();
 export {eye,hemat};
@@ -139,16 +105,16 @@ export function cakrawala(quality,uniforms){
   skyUniforms=uniforms;hemat=quality==="hemat";
   const group=new T.Group();
   const ubin=texCobble({bersih:true});
-  permukaan(group,hemat,ubin);
+  permukaan(group,hemat,ubin,96);
   const jalanBata=pasangBata(group,hemat);
-  gunung(group);air(group,ubin);
+  const aliran=lanskap(group);air(group,ubin);
   const tanah=new T.Mesh(new T.PlaneGeometry(1800,1800),new T.MeshLambertMaterial({color:0x55604b}));
-  tanah.rotation.x=-PI/2;tanah.position.y=-7;group.add(tanah);
-  const istana=benteng(group,hemat,ubin);
+  tanah.rotation.x=-PI/2;tanah.position.y=-29;group.add(tanah);
+  const istana=benteng(group,hemat,ubin),kawasan=kota(group,ubin);
   const trees=pepohonan(group,quality);
   const layers=mist(group,[[95,-1.75,24],[119,-1.4,-26],[128,-1.6,32],[12,.5,48],[-14,.75,48]],
     {size:33,opacity:.14});
-  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;jalanBata(eye);istana(t,eye);layers.update(t);if(G.goyang)angin.value=t;trees(t,camera);};
+  group.userData.waktu=(t,camera)=>{eye.copy(camera.position);group.visible=eye.x<200;if(!group.visible)return;jalanBata(eye);aliran(t,eye);kawasan(eye);istana(t,eye);layers.update(t);if(G.goyang)angin.value=t;trees(t,camera);};
   return group;
 }
 

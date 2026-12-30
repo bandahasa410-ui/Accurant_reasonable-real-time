@@ -205,10 +205,10 @@ export function elevasi(x,z){
   const dasar=halus((4.2-abs(z-96))/3.3)*halus((24-abs(x))/2);
   return tinggi(x,z)-.008-.96*dasar;
 }
-export function permukaan(group,hemat,ubin){
+export function permukaan(group,hemat,ubin,n=hemat?48:72){
   const mat=bahan(hemat,ubin),N=new T.Vector3();
   for(let a=-4;a<=3;a+=2)for(let b=-4;b<=3;b+=2){
-    const n=b===-4||b===-2&&a===2?96:48;
+
     const geo=new T.PlaneGeometry(96,96,n,n).rotateX(-Math.PI/2);
     const {position:p,uv,normal}=geo.attributes,col=[];
     const X=48*a+24,Z=48*b+24;

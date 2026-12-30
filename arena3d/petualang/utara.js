@@ -80,16 +80,22 @@ export function bentuk(x,z,h){
       }
     }
   }
-  if(z> -157||x< -121||x>154)return h;
-  const lip=bibir(x),far=garis(utara,x),m=halus((x+121)/26)*halus((154-x)/13);
+  if(x>124&&z< -197){
+    const a=salur(timur,x,z);
+    h=campur(h,a.y-.55+1.6*halus((a.d-a.w+1)/1.54),halus((a.w+9-a.d)/8));
+  }
+  h=campur(h,2,halus((12-abs(x-96))/6)*halus((-z-153)/8));
+  if(z> -157||x< -121||x>147)return h;
+  const lip=bibir(x),far=garis(utara,x),m=halus((x+121)/26)*halus((147-x)/10);
   const rim=halus((lip+9-z)/8)*halus((x+100)/30);
-  h=campur(h,2+.95*sin(.094*x)+.23*n,rim*halus((abs(x-96)-6)/8));
+  h=campur(h,2+.95*sin(.094*x)+.23*n,rim*halus((abs(x-96)-6)/8)*halus((146-x)/16));
+  if(x>109&&z>-187)h=campur(h,2.3+.11*n,halus((137-x)/13)*halus((z-lip+3)/4)*halus((-z-156)/6));
   const cliff=halus((lip-z)/max(3,5.1+n*.88)),opposite=halus((z-far)/max(3,4.6+n));
   const plat=10+min(11,max(0,(-z-207)*.16))+1.02*n+1.32*cos(.074*x-.043*z);
   let ville=campur(plat,11.65,halus((27-Math.hypot(x+38,(z+223)*1.28))/6));
   ville=campur(ville,5+min(9,max(0,(-z-205)*.59)),halus((20-abs(x-96))/10)*halus((z+231)/12));
   ville=campur(ville,16.2,halus((17-abs(x-73))/5)*halus((20-abs(z+240))/6));
-  ville=campur(ville,h,halus((x-116)/33));
+  ville=campur(ville,h,halus((x-116)/26));
   if(z<=far+3){
     const a=alur(x,z);
     if(a&&a.d<a.w+8)ville=campur(ville,a.y-.55+1.61*halus((a.d-a.w+1)/1.54),halus((a.w+8-a.d)/7));

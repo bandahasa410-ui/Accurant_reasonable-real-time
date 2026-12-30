@@ -16,14 +16,14 @@ export function benteng(group,hemat,ubin){
     andesit:{map:L.texBlocks({base:[103,111,121],size:256,rows:10,cols:5,vary:19})},
     sisi:{map:L.texBlocks({base:[139,144,145],rows:7,cols:3,size:256})},
     sabak:{map:L.texRoof()}, besi:{color:0x29242a}, jati:{map:L.texPlanks({base:[87,58,43]})},
-    gunung:{map:L.texRock(),color:0x777e86,flatShading:true},
+
     emas:{color:0xd9a04e}, kaca:{color:0xffc164,emissive:0xea8039,emissiveIntensity:.8}
   };
   for(const [key,m] of Object.entries(bahan)){
     const mat=L.lam({...m,side:T.DoubleSide});
     b.mat(key,mat);detail.mat(key,mat,false);
   }
-  const cube=new T.BoxGeometry(),rock=new T.DodecahedronGeometry();
+  const cube=new T.BoxGeometry();
   let batch=b;
   function box(k,x,y,z,w,h,d,angle=0,rz=0){
     batch.add(k,cube,L.M4(x,y,z,0,angle,rz,w,h,d),4);
@@ -52,17 +52,12 @@ export function benteng(group,hemat,ubin){
       batch=b;
     }
   }
-  // Tebing, tirai batu dan lintasan atas.
-  for(let i=-10;i<=10;i++){
-    const x=i*4.1,z=Math.abs(i)<2?-5:1+acak()*1.7;
-    b.add("gunung",rock,L.M4(x,-6,z,acak(),i,.26,4+acak()*2,9+acak()*3,4.3),5);
-    if(Math.abs(i)>1)b.add("gunung",rock,L.M4(x,-6,6+acak()*3,.2,i,.25,3.7,6+acak()*3,3.5),5);
-  }
-  box("andesit",0,3,-2,84,22,7);
-  for(let i=-6;i<=6;i++){
-    if(!i)continue;
+  // Dinding depan berakhir sebelum ceruk aliran timur.
+  for(const s of [-1,1])box("andesit",s<0?-24:13,3,-2,s<0?36:14,22,7);
+  box("andesit",0,-1.5,-2,12,13,7);
+  for(let i=-6;i<=2;i++){
+    if(i===-1||i===0)continue;
     const x=i*6;
-    b.add("gunung",rock,L.M4(x,-4,4,.12,i,.21,5.6,11+acak()*3,5.3),4);
     const h=7+acak()*4;
     box("andesit",x,14,-8,5.7,h,8);
     const gable=new T.Shape();
@@ -70,8 +65,8 @@ export function benteng(group,hemat,ubin){
     b.add("andesit",new T.ShapeGeometry(gable),L.M4(x,14+h/2,-4),4);
     for(const s of [-1,1])box("sabak",x+1.5*s,15.34+h/2,-8,4.5,.38,8.66,0,-s*.72);
   }
-  box("sisi",0,13,1.58,84,.61,.66);
-  for(let i=-22;i<=22;i++){
+  box("sisi",-11,13,1.58,62,.61,.66);
+  for(let i=-22;i<=10;i++){
     const x=i*1.85;
     box("andesit",x,14.56,1,1.04,1.26,1.14);
     if(Math.abs(x)<10)continue;
@@ -86,9 +81,10 @@ export function benteng(group,hemat,ubin){
   box("andesit",0,10.2,2,12,11.3,2.9);
   for(let i=-3;i<=3;i++)box("andesit",i*1.44,16.3,3,.84,1.23,.86);
   for(const s of [-1,1]){
-    menara(7.6*s,1,21,3.65);menara(33*s,-1,17,3.12);
-    menara(22*s,-11,19,2.73);
-    box("andesit",s*33,5,-18,4,16,33);
+    menara(7.6*s,1,21,3.65);const tepi=s<0?-37:18;
+    menara(tepi,-1,17,3.12);
+    menara(tepi,-16,21,2.73);
+    box("andesit",tepi,6,-12,3,18,23);
   }
   // Lapisan bingkai pintu lengkung.
   for(let i=0;i<6;i++)arch(["sisi","besi","andesit","sisi","besi","jati"][i],0,5,3.47+.079*i,8.35-.48*i,3.24);
@@ -100,8 +96,9 @@ export function benteng(group,hemat,ubin){
   for(let j=0;j<3;j++)box("sisi",0,4.84-j*.11,4.22+j*.57,7.1,.48,.65);
 
   // Akademi di punggung tebing, di belakang tembok utara.
-  const ax=-25,az=-23;
-  for(let i=0;i<12;i++)b.add("gunung",rock,L.M4(ax+(i%6-2.5)*6,6,az-7*Math.floor(i/6),.29,i,-.22,7,14+acak()*5,8),6);
+  const ax=-23,az=-23;
+  box("andesit",ax,12,az-10,24,10,26);
+  box("sisi",ax,17,az-10,24.6,.54,26.6);
   box("andesit",ax,24,az-11,16,16,24);
   for(const s of [-1,1]){
     box("sabak",ax+4*s,35,az-11,10.62,.72,25,0,-s*.69);
@@ -121,7 +118,7 @@ export function benteng(group,hemat,ubin){
   box("sisi",0,15.51,3.5,11,.34,.82);
   arch("andesit",ax,18,az+1.01,14,8.3);
   sil("andesit",ax+4,34,az-12,3,14);
-  sil("sabak",ax+4,48,az-12,3.52,15,0,8);
+  sil("sabak",ax+4,42,az-12,3.52,9,0,8);
   for(let j=0;j<8;j++)sil("sisi",ax+4+3*sin(j*PI/4),37.6,az-12+3*cos(j*PI/4),.55,11,.07,6);
   b.add("kaca",new T.CircleGeometry(2.55,28),L.M4(ax,29,az+1.09));
   for(const r of [.72,2.55])b.add("besi",new T.TorusGeometry(r,.16,5,22),L.M4(ax,29,az+1.18));
@@ -161,12 +158,12 @@ export function benteng(group,hemat,ubin){
   const kabut=L.mist(root,[[-11,-2,20],[11,-3,27],[24,-1,17],[-25,-1,16]],{opacity:.32,size:32});
   return (t,eye)=>{
     const d=Math.hypot(eye.x-kerajaan.x,eye.z-kerajaan.z);
-    root.visible=d<(hemat?149:195);if(!root.visible)return;
-    dekat.visible=d<(hemat?61:88);bridge.visible=d<115;
+    root.visible=true;
+    dekat.visible=jarakLOD(d,G.arsitektur)<Math.min(104,G.bangunan);bridge.visible=true;
     kabut.update(t);
     const lokal=pos.copy(eye).sub(root.position);
     for(const f of fires){
-      f.light.visible=f.light.position.distanceToSquared(lokal)<14**2;
+      f.light.visible=G.obor&&G.lampu>0&&f.light.position.distanceToSquared(lokal)<(7+G.lampu*3)**2;
       L.updateFire(f,t);
     }
     if(!dekat.visible)return;

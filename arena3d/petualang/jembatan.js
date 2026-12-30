@@ -57,7 +57,7 @@ export function jembatan(group,x,z,arah,panjang,lebar,jumlah,profil,dasar,istana
   const batu=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),list.length);
   list.forEach(([m,c],i)=>{batu.setMatrixAt(i,m);batu.setColorAt(i,c)});
   const mesh=(g,map)=>new T.Mesh(g.build(),new T.MeshLambertMaterial({map,side:T.DoubleSide}));
-  for(const o of [batu,mesh(badan,texBlocks({size:256,base:[119,113,100],moss:.62})),mesh(dek,ubin??texCobble({bersih:true}))]){
+  for(const o of [batu,mesh(badan,texBlocks({size:256,base:[119,113,100],moss:istana?0:.62})),mesh(dek,ubin??texCobble({bersih:true}))]){
     o.receiveShadow=o.castShadow=true;root.add(o);
   }
   root.children[2].material.userData.keepMap=true;
