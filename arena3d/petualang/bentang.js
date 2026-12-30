@@ -238,7 +238,7 @@ export function vegetasi(w,o,pepohonan) {
     // Langkah generator lama memengaruhi penempatan pohon dan tabrakan berikutnya.
     const langkah=1+9*(jenis==="mati"?4:8);
     for(let i=0;i<langkah;i++)r();
-    o.circles.push({x,z,r:(jenis==="birch" ? .26:jenis==="pinus" ? .43:.69)*s,h:h(x,z)+5*s});
+    o.circles.push({pohon:true,x,z,r:(jenis==="birch" ? .26:jenis==="pinus" ? .43:.69)*s,h:h(x,z)+5*s});
   }
   function boleh(x,z,f){
     return !(Z+z < -165 && Math.abs(X+x-96)<45) && !o.boxes.some(v=>x>v.x0-f && x<v.x1+f && z>v.z0-f && z<v.z1+f)

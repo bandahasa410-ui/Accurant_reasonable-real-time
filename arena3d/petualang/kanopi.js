@@ -355,7 +355,9 @@ function put(mesh,m,lo,hi,x=0,y=0){
  mesh.geometry.attributes.rangeLOD.setXYZW(i,lo,hi,x,y);
 }
 let timber;
+import {kayu,resetKayu} from "./padat.js";
 export function forest(group,locations,quality){
+ resetKayu();
  const low=quality==="hemat",sharp=quality==="tajam",families=new Map();
  for(const p of locations){
    if(!families.has(p.type))families.set(p.type,[]);
@@ -380,6 +382,7 @@ export function forest(group,locations,quality){
      p.matrix=new T.Matrix4().makeRotationY(a).scale(V(s,s,s)).setPosition(x,y,z);
      const slope=(dx,dz)=>type==="tua"?0:(tinggi(x+dx,z+dz)-tinggi(x-dx,z-dz))*.5;
      p.dx=slope(cos(a),-sin(a));p.dz=slope(sin(a),cos(a));
+     kayu(p,shape.stroke);
    }
    pool.push({items,set,meshes:Object.values(set)});
  }

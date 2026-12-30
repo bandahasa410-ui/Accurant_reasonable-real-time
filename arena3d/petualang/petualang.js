@@ -12,6 +12,7 @@ import { cakrawala } from "./bentang.js";
 import { airTerbuka,lantai, awal, jalurRaja } from "./medan.js";
 import {buatTingkat,kamar} from "./tingkat.js";
 export { airTerbuka,lantai };
+export {benda,vertikalPadat} from "./padat.js";
 export {bacaOpsi,buatAudio} from "./pengaturan.js";
 // Ujung jalur di muka daun pintu. Pusat bangunan berada 4 m di belakangnya.
 const [pintuX,pintuZ]=jalurRaja[0];

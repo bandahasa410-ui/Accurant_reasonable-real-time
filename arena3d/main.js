@@ -297,7 +297,11 @@ function pushWalls(p, r, ujiDarat=false) {
   if (adv) {adv.tahan(p, r,playerId==="eric" && (ujiDarat || p===hero.group.position));if(p===hero.group.position)adv.tingkat.batas(p,r);}            // petualangan: tetap di wilayah yang terbuka
 }
 function pushOut(p, r, ujiDarat=false) {
-  if (terbang && p===hero.group.position) return;
+  const pemain=adv && (ujiDarat||p===hero.group.position) && p.x<200;
+  if (terbang && p===hero.group.position) {
+    if(pemain)ADVM.benda(p,r);
+    return;
+  }
   for (let it = 0; it < 3; it++) {
     pushWalls(p, r, ujiDarat);
     for (const b of level.boxes) {
@@ -315,7 +319,9 @@ function pushOut(p, r, ujiDarat=false) {
         p.x += o[1] * (o[0] + r); p.z += o[2] * (o[0] + r);
       }
     }
+    if(pemain)ADVM.benda(p,r);
     for (const c of level.circles) {
+      if(pemain&&c.pohon)continue;
       const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
       if (d < m && d > 1e-5) { p.x = c.x + dx / d * m; p.z = c.z + dz / d * m; }
     }
@@ -342,6 +348,10 @@ function camFree(p, m) {
     else if(p.y>(kedai?3.16:5.49)||Math.abs(u)>6.74||Math.abs(p.z)>7.32)return false;
   }
   if (p.y < ground(p.x,p.z)+0.3) return false;
+  if(adv&&p.x<200){
+    if(ADVM.benda(p,m,"uji",m))return false;
+    for(const c of level.circles)if(!c.pohon&&p.y<c.h+m&&Math.hypot(c.x-p.x,c.z-p.z)<c.r+m)return false;
+  }
   for (const e of edges) if ((p.x - e.ax) * e.nx + (p.z - e.az) * e.nz < m) return false;
   for (const b of level.boxes) if (b.cam && !adv?.tingkat.lewati(b,adv.progres.data.kamar) && p.y < b.h + m && p.x > b.x0 - m && p.x < b.x1 + m && p.z > b.z0 - m && p.z < b.z1 + m) return false;
   return true;
@@ -536,9 +546,10 @@ function daratAman(p) {
       ADVM.airTerbuka(p.x,p.z)!==null)) return false;
   if (adv) adv.dunia.update(p,time,0,true);
   const cek = p.clone();
+  cek.y=tanahKaki(p);
   pushOut(cek,HR,true);
   if (Math.hypot(cek.x-p.x,cek.z-p.z)>.001) return false;
-  if (level.circles.some(c=>Math.hypot(c.x-p.x,c.z-p.z)<c.r+HR-.001)) return false;
+  if (level.circles.some(c=>!c.pohon&&Math.hypot(c.x-p.x,c.z-p.z)<c.r+HR-.001)) return false;
   return !dummies.some(d=>!d.ko && Math.hypot(d.g.position.x-p.x,d.g.position.z-p.z)<d.r+HR-.001);
 }
 function akhiriTerbang(paksaAsal=false) {
@@ -551,7 +562,7 @@ function akhiriTerbang(paksaAsal=false) {
     if (!paksaAsal) runMsg("Pijakan tidak aman · kembali ke awal terbang");
   }
   if (adv && !paksaAsal && kembali) adv.dunia.update(p,time,0,true);
-  p.y = ground(p.x,p.z);
+  p.y = tanahKaki(p);
   camTarget.set(p.x,p.y+1.5,p.z);
   speed = 0; slide.set(0,0,0);
 }
@@ -584,13 +595,19 @@ function gerakTerbang(p,dt,diam) {
   for (const v of vertikal.values()) arah+=v;
   const cepat=sprintOn || input.keys.has("ControlLeft") || input.keys.has("ControlRight");
   const lantai = adv && p.x<=200 ? ADVM.airTerbuka(p.x,p.z) ?? ground(p.x,p.z) : 0;
-  p.y = Math.max(lantai+.35, p.y+Math.sign(arah)*dt*(cepat?12:5));
+  const target=Math.max(lantai+.35, p.y+Math.sign(arah)*dt*(cepat?12:5));
+  if(adv&&p.x<=200)ADVM.vertikalPadat(p,target,HR);
+  else p.y=target;
 }
 // Akhir kontrol ACCURANT-DIAG-FLIGHT
 
+function tanahKaki(p){
+  const y=ground(p.x,p.z);
+  return adv&&p.x<200?Math.max(y,ADVM.benda(p,HR,"alas")):y;
+}
 function tryJump() {
   if (terbang) return;
-  if (exiting || askFrom || hero.group.position.y > ground(hero.group.position.x,hero.group.position.z)+0.01 || vy !== 0 || (adv && adv.jeda())) return;
+  if (exiting || askFrom || hero.group.position.y > tanahKaki(hero.group.position)+0.01 || vy !== 0 || (adv && adv.jeda())) return;
   if (SK && (SK.locked() || SK.rooted())) return;
   if (duel && !duel.running) return;
   if (ACT.jog) ACT.jump.reset().play();
@@ -883,7 +900,11 @@ function step(dtReal) {
   const px = hp.x, pz = hp.z;
   // Langkah WASD mengikuti kamera langsung, walau tubuh masih berputar.
   if (speed > 0.02) hp.addScaledVector(keyboard ? dir : tmp.set(Math.sin(heroYaw), 0, Math.cos(heroYaw)), speed * dt);
-  if (!exiting || exiting.kind !== "door") pushOut(hp, HR);   // keluar lewat pintu: boleh masuk ke lengkung pintu
+  if (!exiting || exiting.kind !== "door"){
+    const dx=hp.x-px,dz=hp.z-pz,n=adv?Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18)):1;
+    hp.x=px;hp.z=pz;
+    for(let i=0;i<n;i++){hp.x+=dx/n;hp.z+=dz/n;pushOut(hp,HR)}
+  }   // keluar lewat pintu: boleh masuk ke lengkung pintu
   // menabrak tembok: langkah melambat (tidak berlari di tempat sambil menembus tembok)
   if (speed > 0.02 && dt > 0) {
     const moved = Math.hypot(hp.x - px, hp.z - pz) / dt;
@@ -897,11 +918,14 @@ function step(dtReal) {
   }
   // lompat
   const air=!terbang&&adv&&playerId==="eric"?ADVM.airTerbuka(hp.x,hp.z):null;
-  const floorY=air??ground(hp.x,hp.z);
+  const floorY=air??tanahKaki(hp);
   if (terbang) gerakTerbang(hp,dt,paused || locked || rooted);
   else if (air!==null || vy !== 0 || ((!adv || hp.x<=200) && hp.y > ground(px,pz)+.001)) {
     vy -= GRAV * dt;
-    hp.y = Math.max(floorY,hp.y+vy*dt);
+    const targetY=Math.max(floorY,hp.y+vy*dt);
+    if(adv&&hp.x<=200&&vy!==0&&air===null){
+      if(ADVM.vertikalPadat(hp,targetY,HR))vy=0;
+    }else hp.y=targetY;
     if(air!==null && hp.y<=air){
       vy=0;
       if(!adv.mati){
@@ -1035,7 +1059,7 @@ function step(dtReal) {
     else if (camHold <= 0 && speed > 0.4) camYaw += Math.sin(behind) * CAM_TURN * Math.min(1, speed / RUN_SPEED) * dt;   // lari ke arah kamera: tidak berbalik mendadak
   }
   // kamera orang ketiga: mengikuti halus, tidak pernah masuk ke tembok/menara
-  camTarget.lerp(tmp.copy(hp).setY((!terbang && air===null?ground(hp.x,hp.z):hp.y)+1.5), Math.min(1, dtReal * 9));
+  camTarget.lerp(tmp.copy(hp).setY((!terbang && air===null?floorY:hp.y)+1.5), Math.min(1, dtReal * 9));
   if (!terbang && ADV && hp.x>200) {
     const mid=Math.round(hp.x/48)*48;
     if(mid===528){
@@ -1051,8 +1075,9 @@ function step(dtReal) {
   const cp = Math.cos(camPitch);
   off.set(Math.sin(camYaw) * cp, Math.sin(camPitch), Math.cos(camYaw) * cp);
   let allow = camDist;
-  const M = 0.3, N = 24;
-  for (let k = 1; !terbang && k <= N; k++) {
+  if(adv&&hp.x<200&&!camFree(camTarget,.19))camTarget.copy(hp).y+=1.46;
+  const M = 0.26, N = Math.max(24,Math.ceil(camDist/.18));
+  for (let k = 1; (!terbang||adv) && k <= N; k++) {
     const s = k / N * camDist;
     if (!camFree(probe.copy(camTarget).addScaledVector(off, s), M)) {
       let lo = (k - 1) / N * camDist, hi = s;
